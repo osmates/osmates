@@ -21,7 +21,7 @@ osmates vm create dev
 osmates vm start dev
 ```
 
-Add `--no-window` to start without a window. Screenshots and input still work. If the start is refused because too many machines run, add `--queue` to wait for one to stop.
+[Start a machine](power.md#start-a-machine) covers `--no-window` and `--queue`.
 
 Commands take a machine's name or its identifier. `osmates vm list` lists your machines, and `osmates vm info dev` shows one. With `--json`, both give sizes in bytes.
 

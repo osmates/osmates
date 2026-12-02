@@ -10,7 +10,7 @@ Select the machine in the library, then click **Start**.
 osmates vm start dev
 ```
 
-Add `--no-window` to start without a window. Its Dock icon opens the window later.
+Add `--no-window` to start without a window, where screenshots and input still work. Its Dock icon opens the window later.
 
 [OSMates Free](editions.md) runs two machines at once, and Apple allows [two macOS machines](macos.md#run-two-macos-machines-at-once). A third start offers **Wait to Start**, or waits with `--queue`, until a running machine stops. To leave the queue, click **Cancel Start** or run `osmates vm stop`.
 

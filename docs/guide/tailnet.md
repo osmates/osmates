@@ -1,6 +1,6 @@
 # Use your machines from a phone or browser
 
-A phone or another computer in your Tailscale tailnet can open this Mac's machines in a browser, after you sign in with a passkey.
+A phone or computer in your Tailscale tailnet can open this Mac's machines in a browser, after you sign in with a passkey.
 
 ## Before you start
 

@@ -37,7 +37,7 @@ To undo it in Terminal:
 osmates vm undo-session dev
 ```
 
-The current state is saved as a snapshot first. A running machine is turned off without a shutdown and starts again, so unfinished writes to shared folders are lost. Shared folders, copies on your Mac, and data sent over the network stay as they are.
+Undoing works as a [revert](snapshots.md#take-and-revert-snapshots) does, and a running machine starts again. Shared folders, copies on your Mac, and data sent over the network stay as they are.
 
 If another session's snapshot becomes the latest while you confirm, nothing changes, and a new confirmation names that snapshot. In Terminal, run the command again.
 

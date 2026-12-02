@@ -32,7 +32,7 @@ OSMates checks the copy before it removes the original, and a failed move leaves
 
 Snapshots share space with the disk only on one drive. Check that the new drive has more room than the machine used.
 
-A macOS machine on a drive you unplug can start on another Mac. There it gets a new identity, and you [sign in to iCloud again](macos.md#use-icloud).
+A macOS machine on a drive you unplug can start on another Mac, with a [new identity](macos.md#use-icloud).
 
 To see a machine's file, choose **Machine > Show in Finder**. OSMates ignores a copy made in Finder, so [clone the machine](clone.md) instead.
 

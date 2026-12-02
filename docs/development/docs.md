@@ -21,7 +21,7 @@ Update the user guide, generated reference and architecture decisions alongside 
 - A docs fix for the published release merges into `main` first, and is then cherry-picked onto `site`; osmates.com's
   pin moves to it at its next deploy.
 - `scripts/check/docs-style.sh` finds the characters, words, and patterns these rules exclude, outside code. `make lint`
-  runs it and only prints what it finds; `--strict` fails on any hit, and it takes pages as arguments.
+  runs it with `--strict`, which fails on any hit. It takes pages as arguments.
 
 ## Page shape
 

@@ -506,6 +506,7 @@ lint: shell-check ## Check source formatting and conventions.
 	scripts/check/check-interface.sh
 	scripts/check/check-schemas.sh
 	scripts/check/check-links.sh
+	scripts/check/docs-style.sh
 	scripts/build/fetch-llvm-mingw.sh .build/llvm-mingw
 	cd $(AGENT) && cargo fmt --check
 	cd $(AGENT) && rustfmt --edition 2024 --check fuzz/fuzz_targets/*.rs

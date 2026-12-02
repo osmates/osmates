@@ -124,7 +124,7 @@ with `DISCORD_RELEASES_WEBHOOK` set to the webhook URL, then tag it `v0.1.0-beta
 which creates the branch:
 
 ```sh
-git tag -m "OSMates 0.1.0" v0.1.0-beta.1 <commit>
+git tag -m "OSMates 0.1.0" -m "Known issues: osmates/docs@<docs commit>" v0.1.0-beta.1 <commit>
 git push origin v0.1.0-beta.1
 git push origin v0.1.0-beta.1^{commit}:refs/heads/site
 ```

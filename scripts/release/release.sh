@@ -269,10 +269,16 @@ preflight() {
 
 # guide/known-issues.md of osmates/docs at one commit, which docs.json records beside the notes.
 known_issues() {
-    local commit file=guide/known-issues.md ref="${OSMATES_DOCS_COMMIT:-}"
+    local commit main file=guide/known-issues.md ref="${OSMATES_DOCS_COMMIT:-}"
     if [[ -n "${OSMATES_DOCS:-}" ]]; then
         commit="$(git -C "$OSMATES_DOCS" rev-parse --verify --quiet "${ref:-HEAD}^{commit}" 2>/dev/null)" ||
             die "OSMATES_DOCS has no commit ${ref:-HEAD} of $DOCS_REPOSITORY: $OSMATES_DOCS"
+        # A branch or an unpushed commit would put known issues nobody can see in the notes.
+        main="$(git -C "$OSMATES_DOCS" rev-parse --verify --quiet origin/main ||
+            git -C "$OSMATES_DOCS" rev-parse --verify --quiet main)" ||
+            die "OSMATES_DOCS has no main branch: $OSMATES_DOCS"
+        git -C "$OSMATES_DOCS" merge-base --is-ancestor "$commit" "$main" ||
+            die "$commit isn't on the main branch of $DOCS_REPOSITORY; fetch, or pick a commit on main"
         git -C "$OSMATES_DOCS" show "$commit:$file" >"$OUT/known-issues.md" 2>/dev/null ||
             die "$DOCS_REPOSITORY has no $file at $commit"
     else
@@ -283,6 +289,8 @@ known_issues() {
             die "$DOCS_REPOSITORY has no $file at $commit"
     fi
     [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "$DOCS_REPOSITORY gave no commit: $commit"
+    [[ "$(head -n 1 "$OUT/known-issues.md")" == "# "* ]] ||
+        die "$file at $commit doesn't start with its title, which the notes leave out"
     jq -n --arg repository "$DOCS_REPOSITORY" --arg commit "$commit" '{repository: $repository, commit: $commit}' \
         >"$OUT/docs.json"
 }

@@ -661,6 +661,11 @@ first="$(docs_git rev-parse HEAD)"
 echo '# Known issues, again' >"$DOCS/guide/known-issues.md"
 docs_git commit -qam "Known issues, again"
 second="$(docs_git rev-parse HEAD)"
+docs_git checkout -q -b draft
+echo '# Known issues, draft' >"$DOCS/guide/known-issues.md"
+docs_git commit -qam "Draft"
+draft="$(docs_git rev-parse HEAD)"
+docs_git checkout -q main
 echo 'Not committed.' >>"$DOCS/guide/known-issues.md"
 
 export OSMATES_DOCS="$DOCS"
@@ -669,6 +674,8 @@ export OSMATES_DOCS_COMMIT="$first"
 reads "$first" '# Known issues'
 OSMATES_DOCS_COMMIT="$bare"
 refuses "osmates/docs has no guide/known-issues.md at $bare" "" "" "" docs_in
+OSMATES_DOCS_COMMIT="$draft"
+refuses "$draft isn't on the main branch of osmates/docs" "" "" "" docs_in
 OSMATES_DOCS_COMMIT=nope
 refuses "OSMATES_DOCS has no commit nope of osmates/docs" "" "" "" docs_in
 unset OSMATES_DOCS_COMMIT
@@ -680,6 +687,8 @@ export FAKE_GH_DOCS="$WORK/gh-docs" FAKE_GH_COMMIT=0123456789abcdef0123456789abc
 mkdir -p "$FAKE_GH_DOCS/guide"
 echo '# Known issues on GitHub' >"$FAKE_GH_DOCS/guide/known-issues.md"
 reads "$FAKE_GH_COMMIT" '# Known issues on GitHub'
+echo 'Known issues without a title' >"$FAKE_GH_DOCS/guide/known-issues.md"
+refuses "guide/known-issues.md at $FAKE_GH_COMMIT doesn't start with its title" "" "" "" docs_in
 rm "$FAKE_GH_DOCS/guide/known-issues.md"
 refuses "osmates/docs has no guide/known-issues.md at $FAKE_GH_COMMIT" "" "" "" docs_in
 

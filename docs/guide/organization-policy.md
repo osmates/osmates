@@ -60,7 +60,7 @@ With `AllowOtherMachineSources` set to `false`, people can't install a system, i
 
 ## See what applies on a Mac
 
-In OSMates, a setting a key manages is dimmed, with "Managed by your organization." under it. Look in **Remote** settings, and in the **Sharing** and **Network** panes of Machine Settings.
+A setting a key manages is dimmed, with "Managed by your organization." under it. Look in **Remote** settings, and in the **Sharing** and **Network** panes of Machine Settings.
 
 To list each managed key with its value:
 
@@ -80,6 +80,6 @@ A machine keeps its own settings, and each start runs it within your keys. Open 
 - With `RequiredEgress` and no `EgressRules`, people choose the destinations.
 - A value of the wrong type turns its key off, or to `blocked`. `osmates policy` shows the problem.
 - `osmates policy` doesn't list `AllowsReports`. Once it goes, reports stay off until the person turns them on.
-- `AllowRemoteNetwork` stops other Macs connecting to this one. Whether this Mac can connect to another depends on that Mac's keys.
+- Whether this Mac can connect to another Mac depends on that Mac's `AllowRemoteNetwork`.
 - A key in `ImageSigningKeys` is an ECDSA P-256 key, as `cosign generate-key-pair` makes. OSMates reads cosign 3's default signature format.
 - Signatures aren't checked against Sigstore's transparency log. Remove a key from the profile to stop trusting it.

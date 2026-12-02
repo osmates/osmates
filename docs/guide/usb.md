@@ -24,7 +24,7 @@ osmates vm usb list dev
 osmates vm usb attach dev 0781:5581
 ```
 
-When two devices share an ID, the list shows each one's serial. Add `--serial <serial>` to pick one.
+When two devices share an ID, add `--serial` with the serial the list shows.
 
 ## Detach a device
 
@@ -41,7 +41,7 @@ osmates vm usb detach dev 0781:5581
 
 ## Use a webcam, microphone, or Bluetooth adapter
 
-Windows machines and Linux machines on the OSMates engine take these devices. Other machines can refuse them, as [What each system supports](engines.md) lists.
+Windows machines and Linux machines on the OSMates engine take these devices, and [other machines](engines.md) can refuse them.
 
 1. Give the device to OSMates in the **Virtual Machine Accessories** menu.
 2. Select the machine, choose **Machine > Machine Settings**, then click **USB**.

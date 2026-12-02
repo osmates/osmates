@@ -26,7 +26,7 @@ The link works once, for 10 minutes. In Terminal, `osmates remote set tailnet on
 
 To allow or refuse an agent's question, tap **Answer**. A session ends after 12 hours, or after 30 minutes without use.
 
-To get notifications on an iPhone or iPad, open the address in Safari and add it to the Home Screen. Open it from there, sign in, and tap **Turn On Notifications**. Each new question then sends a notification that names only the Mac and the machine.
+For notifications on an iPhone or iPad, add the address to the Home Screen from Safari. Open it from there, sign in, and tap **Turn On Notifications**. Each new question then sends a notification, which names only the Mac and the machine.
 
 ## View and drive a machine
 
@@ -38,7 +38,7 @@ On a computer, click the view and type instead. Keys reach the machine by their 
 
 **Shut Down** in the **Machine** menu never forces the machine off. This Mac records each action under the passkey's name.
 
-While an agent drives the machine, tap **Take Control** to pause it, or **Resume Agent** to give it back. **Machine > End Agent Session** and **Machine > Undo Agent Session** work as in [Take control from an agent](agent-control.md).
+While an agent drives the machine, **Take Control**, **Resume Agent**, and the **Machine** menu's agent items work as in [Take control from an agent](agent-control.md).
 
 ## Remove a passkey
 

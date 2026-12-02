@@ -39,7 +39,7 @@ As administrator, `citool.exe -lp` shows the state too: `VerifiedAndReputableDes
 
 ### Turn Smart App Control off
 
-Smart App Control has no exception for one app. In **Smart App Control settings**, choose **Off**. OSMates never changes this setting. Whether you can turn it on again depends on your Windows version, as Microsoft's [Smart App Control FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) explains.
+Smart App Control has no exception for one app, and OSMates never changes it. In **Smart App Control settings**, choose **Off**. Whether you can turn it on again depends on your Windows version, as Microsoft's [Smart App Control FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) explains.
 
 ## If Defender reports the guest agent
 

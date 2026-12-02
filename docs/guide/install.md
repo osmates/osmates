@@ -10,8 +10,8 @@ During the beta, download `OSMates-<version>.dmg` through your [beta invite](bet
 
 ## Open OSMates the first time
 
-1. Open the disk image and drag **OSMates** to **Applications**.
-2. Open OSMates from Applications. It can't start its background service from the disk image.
+1. Open the disk image. In its window, drag **OSMates** onto **Applications**.
+2. Open OSMates from **Applications**.
 3. If you see a warning about an app downloaded from the internet, click **Open**.
 4. In the welcome window, click **Create Debian Machine**, or **Choose Another System** to open [New Machine](create-machine.md).
 
@@ -82,3 +82,13 @@ Your machines, agent permissions, SSH keys, audit trail, and recordings stay in 
 chflags -R nouchg,nouappnd ~/Library/Application\ Support/OSMates/Audit
 rm -rf ~/Library/Application\ Support/OSMates ~/Library/Caches/OSMates
 ```
+
+## If OSMates says to move it
+
+A copy opened from the disk image, or a temporary copy macOS made, can't run the background service or install updates.
+
+1. Click **Show in Finder**. OSMates quits, and Finder shows it.
+2. Drag **OSMates** to the **Applications** folder.
+3. Open OSMates from **Applications**.
+
+Move it with Finder. A copy made in Terminal shows the alert again.

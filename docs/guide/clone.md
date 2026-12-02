@@ -18,19 +18,7 @@ A running machine keeps running while it's cloned. A clone takes almost no space
 
 A clone has its own name, MAC address, and identity. It keeps its source's shared folders and clipboard setting, but no forwarded ports. A Linux clone doesn't run its source's user-data again.
 
-A Windows clone needs [its own license](windows.md#activate-windows). A macOS clone may need you to [sign in to iCloud again](macos.md#use-icloud).
-
-## Keep a macOS machine's identifier
-
-A macOS clone gets a new machine identifier, so apps signed for its source's provisioning profile don't run in it. To keep the source's identifier:
-
-```sh
-osmates vm clone xcode xcode-2 --keep-identifier
-```
-
-From a macOS template in the app, choose **Keep Its Identifier** under **Identity** before you click **Create**.
-
-The source makes its identifier at its first start. Only one machine with an identifier runs at a time, and starting a second is refused.
+A Windows clone needs [its own license](windows.md#activate-windows). A macOS clone may need you to [sign in to iCloud again](macos.md#use-icloud). For Xcode work, see [Run Xcode tests in a macOS machine](macos-xcode.md).
 
 ## Run one command in a temporary clone
 

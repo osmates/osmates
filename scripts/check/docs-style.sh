@@ -53,7 +53,8 @@ rule() {
 rule em-dash prose "" "${L}.*$(c '\342\200\224')"
 rule en-dash prose "" "${L}.*$(c '\342\200\223')"
 rule separator prose "" "${L}.*($(c '\302\267')|$(c '\342\200\242')|$(c '\342\200\272')|$(c '\302\273')|$(c '\342')[$(c '\224\225')])"
-rule arrow prose "" "${L}.*($(c '\342\206')[$(c '\220-\277')]|$(c '\342\207')[$(c '\200-\246\250-\277')]|$(c '\342\237')[$(c '\260-\277')])"
+rule arrow prose "" "${L}.*($(c '\342\206')[$(c '\220-\277')]|$(c '\342\207')[$(c '\200-\246\250-\277')]|$(c '\342\237')[$(c '\260-\277')])" \
+    '^([^:]*/)?keyboard\.md:'
 rule symbol prose "" "${L}.*($(c '\360\237')|$(c '\342')[$(c '\230-\236\254\255')]|$(c '\342\211\210'))"
 rule ellipsis prose "" "${L}(.*[^./])?(\.\.\.|$(c '\342\200\246'))"
 rule key-symbol prose "" "${L}.*($(c '\342\214\230')|$(c '\342\214\245')|$(c '\342\207\247')|$(c '\342\214\203'))" \
@@ -79,6 +80,7 @@ rule slogan prose "" "(${L}|[[:space:]])([A-Z][[:alnum:]']*( [[:alnum:]']+)?\. )
 rule exclamation prose "" "${L}.*[[:alnum:]]!([[:space:]]|$)"
 rule spaced-hyphen prose "" "${L}.*[[:alnum:],] - [[:alnum:]]"
 rule term plain "" "${W}(VMs?|own engine|Virtualization\.framework|Virtualization framework|osmatesd|[Dd]aemon)${Z}" "VM Generation ID"
+rule virtual-machine plain -i "${W}virtual machines?${Z}" '^([^:]*/)?(index|engines)\.md:'
 
 if ((hits > 0)); then
     echo "docs-style: $hits hits" >&2

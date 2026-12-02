@@ -104,6 +104,11 @@ Update the user guide, generated reference and architecture decisions alongside 
 - No period at the end of a heading, a label, or a button.
 - No slogan of two or three short beats, no "not just X, but Y", no "-ing" tail that sells (", making it ..."), and no
   bold label with a colon at the start of a list item.
+- No exclamation marks, no spaced hyphen used as a dash, no question that reveals an answer ("The result?").
+- No "e.g.", "i.e.", "and/or", "simply", "basically", "in order to", "please", or "note that". No chat phrases ("Let's",
+  "Here's how") and no summary at the end ("In summary", "Overall").
+- No filler adjectives or verbs: "powerful", "seamless", "robust", "intuitive", "leverage", "utilize", "enhance",
+  "comprehensive" and the rest of the list in `scripts/check/docs-style.sh`.
 
 ## Terms
 

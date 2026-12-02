@@ -13,7 +13,7 @@ When an agent first asks to use a machine, a question window opens.
 
 Escape refuses, and Return does neither. From another app, click the notification that appears. To answer later, select **Permissions** in the library, select the question under **Waiting for You**, then click **Answer**.
 
-These actions ask every time:
+These actions need your answer every time:
 
 - A copy between your Mac and a machine, unless you allowed that folder
 - An installation file or disk image from an agent
@@ -57,7 +57,7 @@ Revoking `host_transfer`, copying between your Mac and a machine, also removes i
 
 ## Access to machines an agent made
 
-An agent uses a machine it created without asking again, and a clone gets the same access as its original. Copies with your Mac, forwarded ports, and USB devices still ask.
+An agent uses a machine it created without asking again, and a clone gets the same access as its original. Copies with your Mac, forwarded ports, and USB devices still need your answer.
 
 To end this access, revoke the right to create machines, or access to the original machine.
 

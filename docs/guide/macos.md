@@ -1,6 +1,6 @@
 # Install and use macOS
 
-A macOS machine installs from Apple's newest restore image for your Mac, or from an IPSW file you already have.
+macOS installs in a machine from Apple's newest restore image for your Mac, or from an IPSW file you already have.
 
 ## Install macOS
 

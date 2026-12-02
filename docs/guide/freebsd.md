@@ -30,7 +30,7 @@ The machine has an account with your Mac's user name and your SSH keys, and no p
 
 2. Run `ssh` with your account and that address.
 
-ssh doesn't accept root. Your account is in the `wheel` group, so `su` makes you root, and asks for no password. At the console in the machine's window, root signs in without a password, as in FreeBSD's image.
+ssh doesn't accept root. Your account is in the `wheel` group, so `su` makes you root without a password. At the console in the machine's window, root signs in without a password, as in FreeBSD's image.
 
 ## Grow the disk
 

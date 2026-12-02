@@ -37,7 +37,7 @@ Every machine runs an Arm64 system. New Machine starts at these defaults, and yo
 | macOS from Another App | 4 CPUs, 8 GiB memory, 64 GiB disk | 2 CPUs, 4 GiB memory, 4 GiB disk |
 
 - CPUs and memory can't exceed what your Mac has.
-- A macOS restore image can ask for more than these minimums.
+- A macOS restore image can need more than these minimums.
 - A Linux disk must be at least as large as its disk image.
 
 `osmates vm images` prints the same defaults.

@@ -52,9 +52,13 @@ A library holds one machine per system UUID, and `--new-identity` gives Windows 
 
 The TPM stays behind, so set up Windows Hello, passkeys, and work or school keys again. An account that signs in only with Windows Hello needs a password before you import.
 
-An unprepared machine shows the OSMATES disc at each start until the guest agent answers. Sign in, open the disc, and run **Install OSMates**. If Smart App Control blocks it, see [Allow the Windows guest agent](windows-guest-agent.md).
+Without preparation:
 
-An unprepared machine can also stop at BitLocker recovery. Find the 48-digit key at [aka.ms/myrecoverykey](https://aka.ms/myrecoverykey). One that used SATA can stop with `0x7B`: prepare it and import it again.
+| If Windows | Do this |
+|---|---|
+| Shows the OSMATES disc at each start | Sign in, open the disc, and run **Install OSMates**. If Smart App Control blocks it, see [Allow the Windows guest agent](windows-guest-agent.md) |
+| Stops at BitLocker recovery | Enter the 48-digit key from [aka.ms/myrecoverykey](https://aka.ms/myrecoverykey) |
+| Stops with `0x7B` after using SATA | Prepare it in the original app and import it again |
 
 ## Move Linux from another app
 

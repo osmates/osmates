@@ -28,7 +28,7 @@ Siri and Spotlight learn the names of this Mac's machines, but not temporary one
 
 Shut Down Machine turns off a guest still running 30 seconds after it was asked, so unsaved work is lost. Windows that installs updates gets up to 2 hours. The action waits up to 3 minutes, then says the machine is still shutting down.
 
-Force Stop Machine always asks first, so a shortcut that runs while nobody answers can't force a machine off.
+Force Stop Machine always waits for your confirmation, so a shortcut that runs while nobody answers can't force a machine off.
 
 **Take Snapshot** saves the machine's memory too, unless you turn off **Include Memory**. Without a name, the snapshot is named by the date and time.
 

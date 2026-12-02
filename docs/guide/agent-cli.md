@@ -1,10 +1,10 @@
 # Let an agent use the command line
 
-An AI agent that runs shell commands can drive machines with `osmates agent` instead of MCP.
+For an AI agent that runs shell commands, `osmates agent` drives machines with the same tools as MCP.
 
 ## Tools and permissions
 
-`osmates agent` runs the same tools as MCP, and needs the same permissions. Its profile is the program's [access limit](agent-access.md#limit-every-session-of-an-agent), Full until you set one.
+`osmates agent` needs the same permissions as MCP. Its profile is the program's [access limit](agent-access.md#limit-every-session-of-an-agent), Full until you set one.
 
 Every other `osmates` command acts as you. It skips the agent's limit and permissions, and isn't recorded as an agent session. To register MCP instead, see [Connect an agent](agents.md).
 

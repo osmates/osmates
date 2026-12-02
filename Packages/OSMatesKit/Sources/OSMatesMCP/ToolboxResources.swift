@@ -278,8 +278,8 @@ extension VirtualMachineToolbox {
         Windows key goes to that letter on the guest's layout; other key names are US positions.
         - Enter a Windows product key only when the user gives one for vm_create; never run slmgr or changepk, or \
         change a key, yourself. A clone of a Windows machine is another PC to Windows and needs its own license.
-        - A Windows machine's first cold start after an OSMates update may install the app's Windows drivers, after a \
-        snapshot, before its agent serves; `vm_start` with `wait_for` `agent` waits for it.
+        - A Windows machine's first cold start after an OSMates update with a new set of Windows drivers installs \
+        them, after a snapshot, before its agent serves; `vm_start` with `wait_for` `agent` waits for it.
         - An event that the display fell back to the firmware framebuffer means Windows shows its basic display at \
         1024x768: the virtio GPU stopped. Screenshots and input work at that size; tell the user.
         - `vm_sign_in` types the account's password at a login or lock screen; you never see the password.

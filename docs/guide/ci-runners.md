@@ -1,6 +1,6 @@
 # Run CI jobs in throwaway clones
 
-Give each GitHub Actions or GitLab CI job a fresh clone of a Linux, Windows, or macOS template.
+GitHub Actions and GitLab CI jobs run in fresh clones of a Linux, Windows, or macOS template, one clone per job.
 
 Requires [OSMates Pro](editions.md#what-pro-adds).
 

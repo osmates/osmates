@@ -1,6 +1,6 @@
 # Use your machines from a phone or browser
 
-Open this Mac from a phone or another computer in your Tailscale tailnet, and sign in with a passkey.
+A phone or another computer in your Tailscale tailnet can open this Mac's machines in a browser, after you sign in with a passkey.
 
 ## Before you start
 
@@ -24,7 +24,7 @@ The link works once, for 10 minutes. In Terminal, `osmates remote set tailnet on
 1. On the device, open the address, such as `https://studio.tail1234.ts.net:7332`.
 2. Tap **Sign In with Passkey**.
 
-The page lists your machines and any questions from agents. Tap **Answer** to allow or refuse one. A session ends after 12 hours, or after 30 minutes without use.
+To allow or refuse an agent's question, tap **Answer**. A session ends after 12 hours, or after 30 minutes without use.
 
 To get notifications on an iPhone or iPad, open the address in Safari and add it to the Home Screen. Open it from there, sign in, and tap **Turn On Notifications**. Each new question then sends a notification that names only the Mac and the machine.
 
@@ -36,7 +36,7 @@ To get notifications on an iPhone or iPad, open the address in Safari and add it
 
 On a computer, click the view and type instead. Keys reach the machine by their place on the keyboard, with [Mac Style shortcuts](keyboard.md) in Windows and Linux. For a key your device keeps, such as Command-Tab, choose it from **Keys**.
 
-The **Machine** menu has **Sign In**, **Shut Down**, and **Suspend**. **Shut Down** never forces the machine off. This Mac records each action under the passkey's name.
+**Shut Down** in the **Machine** menu never forces the machine off. This Mac records each action under the passkey's name.
 
 While an agent drives the machine, tap **Take Control** to pause it, or **Resume Agent** to give it back. **Machine > End Agent Session** and **Machine > Undo Agent Session** work as in [Take control from an agent](agent-control.md).
 

@@ -1,6 +1,6 @@
 # Run Hermes Agent tasks in clones
 
-Install the OSMates backend for Hermes Agent, which runs each task's tools in a new clone of a machine.
+Hermes Agent's OSMates backend runs each task's tools in a new clone of a machine.
 
 You need Hermes Agent 0.23.1 or later, the [command line](install.md#add-the-command-line), and a copy of the OSMates repository.
 

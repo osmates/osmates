@@ -1,6 +1,6 @@
 # Use the keyboard and shortcuts
 
-A machine's window takes every key after you click in it, and Control-Option gives the keyboard back.
+Click in a machine's window and the guest gets every key, until Control-Option gives the keyboard back.
 
 ## Give the keyboard to the guest
 

@@ -6,7 +6,7 @@ Smart App Control, Defender, or your organization's policy can block the Windows
 
 The guest agent runs commands, copies files, reads Windows controls, and installs drivers. It runs as the service `OSMatesAgent` from `C:\Program Files\OSMates\osmates-agent.exe`, and Windows reports its signature as `NotSigned`.
 
-Windows Setup installs it. In an imported machine, Prepare for OSMates or Install OSMates on the OSMATES disc installs it. OSMates replaces an older guest agent at each start, so its hash changes with every release.
+Windows Setup installs it, or in an imported machine, the OSMATES disc. OSMates replaces an older guest agent at each start, so its hash changes with every release.
 
 ## See which guest agent a machine has
 
@@ -61,8 +61,6 @@ Add-MpPreference -ExclusionPath 'C:\Program Files\OSMates'
 Or choose **Windows Security > Virus & threat protection > Manage settings > Exclusions**.
 
 ## Allow the guest agent in a domain or with Intune
-
-This part is for whoever manages your Windows policies.
 
 ### Turn off Smart App Control on managed machines
 

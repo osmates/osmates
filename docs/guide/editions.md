@@ -1,6 +1,6 @@
 # Choose an edition
 
-OSMates comes as Free, Pro, and Team, and only Pro and Team need an account.
+Free, Pro, and Team differ in who may use them and what they unlock, and only Pro and Team need an account.
 
 ## Who needs which
 

@@ -19,7 +19,7 @@ osmates vm create dev --image debian-13 --ssh-key ~/.ssh/id_ed25519.pub
 osmates vm start dev --wait agent
 ```
 
-Add `--user` for another account name. Connect with `osmates ssh dev`, or [find its address](network.md#check-a-machines-network).
+Add `--user` for another account name. Connect with `osmates ssh dev`, or [find its address](network.md#check-a-machines-network). For a desktop, see [Create a Linux desktop](linux-desktop.md), or [add a display](linux-use.md#add-a-display) to a server.
 
 ## Set the language and keyboard
 
@@ -35,7 +35,7 @@ osmates vm create dev --language de --region DE --time-zone Europe/Berlin --keyb
 
 `osmates vm info dev` shows what the machine got.
 
-## Run a server on OSMates' own engine
+## Run a server on the OSMates engine
 
 A server runs on Apple Virtualization unless you choose the OSMates engine at creation. The engine can't change later.
 
@@ -49,10 +49,6 @@ osmates vm create dev --image debian-13 --engine hypervisor
 ```
 
 There, a server has sound, your Mac's battery, and back and forward mouse buttons, but no Rosetta or Secure Boot. [What each system supports](engines.md) compares the engines.
-
-## Create a desktop machine
-
-For Debian 13 Desktop, Omarchy, or Fedora Workstation, see [Create a Linux desktop](linux-desktop.md). To give a server a screen, see [Give it a display](linux-use.md#give-it-a-display).
 
 ## Make one from any disk image
 
@@ -91,7 +87,7 @@ To do the same in Terminal:
 osmates vm create api --user-data setup.yaml
 ```
 
-User-data runs at the first boot beside OSMates' setup, and your values win. A clone doesn't run it again. Use up to 1 MiB of cloud-config, a script, or a MIME document, gzipped or not. Another desktop for Debian, Ubuntu, or Fedora goes here too.
+User-data runs once, at the first boot, beside OSMates' setup, and your values win. Use up to 1 MiB of cloud-config, a script, or a MIME document, gzipped or not. Another desktop for Debian, Ubuntu, or Fedora goes here too.
 
 - On Fedora, set `fqdn` or `prefer_fqdn_over_hostname: false` with `hostname`.
 - A `users` value written as a string or map removes OSMates' account.

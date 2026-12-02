@@ -1,10 +1,10 @@
 # Move, back up, and export machines
 
-Keep machines on another drive, back them up with Time Machine, or export a disk for another app.
+Put machines on another drive, back them up with Time Machine, or export a disk for another app.
 
 ## Put a machine on another drive
 
-The drive must be APFS and attached to your Mac, because snapshots, clones, and suspended machines rely on APFS cloning. Reformatting a drive as APFS in Disk Utility erases it.
+The drive must be APFS and attached to your Mac. Reformatting a drive as APFS in Disk Utility erases it.
 
 1. Choose **File > New Machine** and select a system.
 2. Under **Volume**, choose the drive.
@@ -28,7 +28,7 @@ Machines on your startup disk live in `~/Library/Application Support/OSMates/Mac
 osmates vm move-to dev "Samsung T7"
 ```
 
-OSMates compares the copy before it removes the original. If the move fails, the machine stays where it was. Running, suspended, and temporary machines can't move.
+OSMates checks the copy before it removes the original, and a failed move leaves the machine where it was. Running, suspended, and temporary machines can't move.
 
 Snapshots share space with the disk only on one drive. Check that the new drive has more room than the machine used.
 
@@ -40,7 +40,7 @@ To see a machine's file, choose **Machine > Show in Finder**. OSMates ignores a 
 
 Shut down the drive's machines before you eject it. Until it's back, they show as Offline, and you can't start, change, or delete them.
 
-A machine whose drive you unplug keeps running but can't read or write its disk. Shut it down, then attach the drive again.
+A running machine whose drive you unplug can't read or write its disk. Shut it down, then attach the drive again.
 
 The first time you use a removable drive, you see requests for OSMates and OSMates Worker to access it. Click **Allow** for both.
 
@@ -81,6 +81,6 @@ The setting covers every machine, also one excluded with `tmutil addexclusion` o
 osmates vm export dev ~/Desktop/dev.qcow2 --format qcow2
 ```
 
-The export reads a clone of the disk, so you can start the machine meanwhile. `--replace` writes over an existing file. RAW on exFAT takes the full disk size, and FAT32 can't hold files over 4 GB.
+The export reads a clone of the disk, so the machine can start meanwhile. `--replace` writes over an existing file. RAW on exFAT takes the full disk size, and FAT32 can't hold files over 4 GB.
 
 To bring the file back, run `osmates vm import <file>`.

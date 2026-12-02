@@ -10,7 +10,7 @@ OSMates has two engines. The OSMates engine is OSMates' own virtual machine moni
 - macOS runs on Apple Virtualization.
 - Linux runs on Apple Virtualization. A Debian, Ubuntu, or Fedora server made from a library image can run on the OSMates engine instead.
 
-Linux desktops, Omarchy, the image for agents, the server ISOs, disk images, and imported machines run on Apple Virtualization only. To put a server on the OSMates engine, choose it when you [create the server](linux.md#run-a-server-on-osmates-own-engine). You can't change a machine's engine later.
+Linux desktops, Omarchy, the image for agents, the server ISOs, disk images, and imported machines run on Apple Virtualization only. To put a server on the OSMates engine, choose it when you [create the server](linux.md#run-a-server-on-the-osmates-engine). You can't change a machine's engine later.
 
 ## Features by system
 

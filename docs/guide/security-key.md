@@ -1,6 +1,6 @@
 # Use a security key
 
-Sign in with passkeys inside a machine, through a security key you confirm with Touch ID or your Mac's password.
+Passkeys inside a machine live on a security key OSMates gives it, and you confirm each use with Touch ID or your Mac's password.
 
 Requires a Windows machine, or a Linux machine on the OSMates engine.
 

@@ -1,6 +1,6 @@
 # Connect with ssh and forward ports
 
-Sign in to a machine with ssh, and reach its servers from your Mac.
+Reach a machine's shell with ssh, and its servers through ports forwarded to your Mac.
 
 ## Reach a machine with ssh
 

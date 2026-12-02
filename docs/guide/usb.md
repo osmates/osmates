@@ -17,7 +17,7 @@ The device now shows in the list of every running machine.
 1. Select the running machine, choose **Machine > Machine Settings**, then click **USB**.
 2. Click **Attach** next to the device.
 
-The guest sees the device as if you plugged it in. The machine remembers it and attaches it again whenever it comes back. In a machine's window, I/O > USB Devices does the same.
+The machine remembers the device and attaches it again whenever it comes back. In a machine's window, **I/O > USB Devices** does the same.
 
 ```sh
 osmates vm usb list dev
@@ -28,7 +28,7 @@ When two devices share an ID, the list shows each one's serial. Add `--serial <s
 
 ## Detach a device
 
-A program in the guest that uses the device loses it, so eject a drive in the guest first.
+Eject a drive in the guest first, since a program that uses the device loses it.
 
 1. Select the machine, choose **Machine > Machine Settings**, then click **USB**.
 2. Click **Detach** next to the device.
@@ -52,7 +52,7 @@ Apps on your Mac can't use the device until you detach it. Devices paired in the
 
 ## If a machine refuses a device
 
-A machine set to Allowed Destinations Only or Blocked, and an agent sandbox, refuse devices that could reach the network. These have a communications, CDC data, wireless controller, or vendor-specific interface. Many USB Ethernet adapters and every Bluetooth adapter do.
+A machine set to Allowed Destinations Only or Blocked, and an agent sandbox, refuse devices that could reach the network. These have a communications, CDC data, wireless controller, or vendor-specific interface, as many USB Ethernet adapters and every Bluetooth adapter do.
 
 On Apple Virtualization, a Linux machine without a display has USB only when it starts with a disc or remembered device. Attach the device, then shut the machine down and start it again.
 

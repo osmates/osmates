@@ -31,9 +31,9 @@ Workaround: follow [Allow the Windows guest agent](windows-guest-agent.md). It a
 
 ## Windows program needs a newer OpenGL
 
-Windows has OpenGL 1.1 by default, and some programs need more. See [Use 3D graphics](windows-use.md#use-3d-graphics).
+Windows has OpenGL 1.1 by default, and some programs need more.
 
-Workaround: in Windows, install the OpenCL, OpenGL, and Vulkan Compatibility Pack from the Microsoft Store. It provides OpenGL 4.6.
+Workaround: install Microsoft's compatibility pack for OpenGL 4.6, as [Use 3D graphics](windows-use.md#use-3d-graphics) explains.
 
 ## Windows stalls around snapshots
 
@@ -56,7 +56,7 @@ After about 35 seconds without input, the Windows sign-in screen goes back to it
 
 Workaround: run `osmates vm sign-in dev`, which first sends a key that types nothing. If you type another way, send such a key yourself, such as with `osmates vm key dev control`.
 
-## Reading from a Windows shared folder fails
+## If a read from a Windows shared folder fails
 
 A read can fail with "Error performing inpage operation", mostly when many reads run at once or your Mac is busy. The file on your Mac is fine. The cause is a [virtio-win viofs driver bug](https://github.com/virtio-win/kvm-guest-drivers-windows/issues/1659).
 

@@ -21,7 +21,7 @@ Storage settings and `osmates vm info` show a growth that waits, and why. If it 
 
 Select a machine, click **Overview**, and look at **Storage**. **Total on This Mac** counts the whole machine, with snapshots, saved memory, and firmware. **Snapshots** shows their share.
 
-The figures count blocks that files share, as Finder and `du` do. Deleting a snapshot frees the amount the Snapshots view shows, not its file size.
+The figures count blocks that files share, as Finder and `du` do.
 
 Usage in the Overview shows CPU, power, and memory while the machine runs. A machine over its memory budget for about a minute sends a notification. `osmates vm info` shows the same figures.
 
@@ -53,7 +53,3 @@ osmates vm compact dev
 ```
 
 Compacting needs room for the disk's data. With less than 20 GiB left over, the disk can stay fragmented, and you see a warning first.
-
-## Export a disk
-
-See [Export a disk](volumes.md#export-a-disk) in Move, back up, and export machines.

@@ -65,6 +65,6 @@ osmates vm set dev --no-mute --microphone
 
 Machines on the OSMates engine apply a change while they run. On Apple Virtualization, shut the machine down and start it again to apply a change. For a suspended machine, first run `osmates vm stop dev --discard`. Until then, turning the microphone off doesn't stop the recording.
 
-The guest records silence while that request is open, after you refuse it, and while an agent drives the machine. An agent can't drive a machine on Apple Virtualization whose current run hears your microphone. Machines that agents create or clone start muted.
+The guest records silence while that request is open, after you refuse it, and while an agent drives the machine. Machines that agents create or clone start muted. On Apple Virtualization, an agent [can't drive](agent-control.md#if-an-agent-cant-take-control) a machine that hears your microphone.
 
 `osmates vm info dev` shows the sound settings and what this run plays and records.

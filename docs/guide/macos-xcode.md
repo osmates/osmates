@@ -4,7 +4,7 @@ Tests run in a throwaway clone of a macOS template that has your Mac's Xcode and
 
 ## Make the Xcode template
 
-Requires [OSMates Pro](editions.md#what-pro-adds). Running tests from the template works in every edition.
+Requires [OSMates Pro](editions.md#what-pro-adds).
 
 Before you start, install Xcode in `/Applications` and leave about 90 GB free. Creation downloads macOS and about 8 GB for the Simulator, so it needs a network connection.
 

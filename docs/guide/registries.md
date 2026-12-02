@@ -2,8 +2,6 @@
 
 Push a template to an OCI registry, then pull it on another Mac.
 
-Requires [OSMates Pro](editions.md#what-pro-adds) to push. Pulling works in every edition.
-
 ## Before you start
 
 - [Make the template](templates.md#make-a-template) you want to share.
@@ -11,6 +9,8 @@ Requires [OSMates Pro](editions.md#what-pro-adds) to push. Pulling works in ever
 - Use HTTPS, unless the registry runs on your Mac.
 
 ## Push a template
+
+Requires [OSMates Pro](editions.md#what-pro-adds).
 
 To push the template `base`:
 
@@ -43,7 +43,9 @@ The pulled template has no password. If you use `osmates vm sign-in`, set one wi
 
 ## Make a machine from your team's image
 
-Requires [OSMates Team](editions.md). Your organization lists its images for you, or you name the repositories your team uses.
+Requires [OSMates Team](editions.md#what-team-adds).
+
+Your organization lists its images for you, or you name the repositories your team uses.
 
 1. Choose **File > New Machine**.
 2. Under **Organization Images**, choose an image and click **Continue**.

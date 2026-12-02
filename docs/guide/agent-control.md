@@ -1,8 +1,10 @@
 # Take control from an agent
 
-Pause an AI agent, hand control back, end its session, or undo what it changed. One agent session drives a machine at a time.
+Pause an AI agent, hand control back, end its session, or undo what it changed.
 
 ## Take control
+
+One agent session drives a machine at a time.
 
 Choose **Machine > Take Control**, or click, scroll, or type in the machine's window. The agent's typing stops, and its pressed keys are released. Your first click doesn't reach the machine.
 

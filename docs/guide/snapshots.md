@@ -8,9 +8,7 @@ Take a snapshot before you change a machine, and revert to it if the change goes
 2. Enter a name. To save the running state too, select **Include Memory**.
 3. Click **Take Snapshot**.
 
-To revert, choose **View > Snapshots**, select the snapshot, and click **Revert**.
-
-To take and revert in Terminal:
+To revert, choose **View > Snapshots**, select the snapshot, and click **Revert**. In Terminal:
 
 ```sh
 osmates snapshot create dev --name clean --memory
@@ -19,11 +17,9 @@ osmates snapshot revert dev clean
 
 Reverting discards everything since the snapshot. A running machine is turned off without a shutdown, which loses unfinished writes to shared folders. The current state is saved first, unless you turn off **Before Reverting** in **Snapshots** settings.
 
-To undo an agent's session, see [Take control from an agent](agent-control.md).
-
 ## Keep, rename, and delete snapshots
 
-In **View > Snapshots**, select a snapshot to see its screen, size, and what a revert does.
+Choose **View > Snapshots**, then select a snapshot.
 
 ![The Snapshots view, listing each snapshot's name, date, contents, origin, size, and Keep checkbox](../images/snapshots-list.png)
 
@@ -31,7 +27,7 @@ In **View > Snapshots**, select a snapshot to see its screen, size, and what a r
 - To rename it, press Return.
 - To delete it, press Delete and confirm.
 
-Deleting frees less than the listed size. `osmates snapshot list dev` shows what it frees.
+The listed size includes blocks shared with the machine's disk, so deleting frees less. The confirmation and `osmates snapshot list dev` show what it frees.
 
 ## Schedule automatic snapshots
 
@@ -52,7 +48,7 @@ While your Mac is hot or low on memory, a scheduled snapshot waits up to 30 minu
 
 ## Recover after an OSMates update
 
-Before a machine first starts on a new OSMates version, it saves a snapshot named `Before OSMates <version>`. If the update breaks the machine, revert to it. If that snapshot can't be saved, the machine doesn't start.
+Before a machine first starts on a new OSMates version, it saves a `Before OSMates <version>` snapshot, or doesn't start. If the update breaks the machine, revert to that snapshot.
 
 ## Go back to an earlier version
 
@@ -63,13 +59,13 @@ Before a machine first starts on a new OSMates version, it saves a snapshot name
 5. Revert each machine to `Before OSMates <newer version>`, then start it.
 6. When the newer version is offered, click **Skip This Version**.
 
-Replace the app before you revert. Otherwise the reverted machine starts on the newer version again.
+Replace the app before you revert, or the reverted machine starts on the newer version again.
 
 ## Let programs in a machine save and restore it
 
 1. Choose **Machine > Machine Settings**, then click **Agents**.
 2. Turn on **Programs in This Machine May Ask for Snapshots, Reverts and Restarts**.
-3. In the machine, run `osmates-agent host` as root or an administrator.
+3. In the machine, run `osmates-agent host` as root or an administrator, from an administrator command prompt on Windows.
 
 Inside a Linux machine:
 
@@ -79,15 +75,13 @@ sudo osmates-agent host revert before-tests
 sudo osmates-agent host restart
 ```
 
-On Windows, run it from an administrator command prompt. It exits with 0 when done, 1 when refused, and 3 if the machine was reverted while it waited.
-
-`revert` sees only snapshots taken from inside the machine. Find the requests in **Activity**, with **From** set to **Everyone**.
+The command exits with 0 when done, 1 when refused, and 3 if the machine was reverted while it waited. `revert` sees only snapshots taken from inside the machine. Find the requests in **Activity**, with **From** set to **Everyone**.
 
 ## Limits
 
 - A snapshot needs 6 GiB of free space on the machine's volume. Temporary machines can't take one.
 - A running machine pauses for a moment, and about half a second more per GiB of memory saved.
 - A Windows snapshot with memory needs free space for the machine's memory plus 1 GiB.
-- A Linux machine with [3D acceleration](linux-graphics.md) on can't save memory.
+- Memory isn't saved while a [USB device](usb.md) is attached, or in Linux with [3D acceleration](linux-graphics.md) on.
 - A Linux machine with a display saves memory only with its USB controller driver. See [Linux guest isn't using its USB controller](known-issues.md#linux-guest-isnt-using-its-usb-controller).
 - Windows can stall during the pause. See [Windows stalls around snapshots](known-issues.md#windows-stalls-around-snapshots).

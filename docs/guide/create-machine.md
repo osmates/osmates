@@ -45,8 +45,6 @@ The draft runs on your Mac and sends nothing. A Windows draft still needs the IS
 
 Drag an ISO, IPSW, or disk image to the library, or choose **File > Open**. New Machine opens with the file selected. Dropping an ISO or IPSW on the Dock icon works too.
 
-OSMates checks a Windows ISO before it copies it, and refuses one for x64. It also refuses a Linux ISO for x86_64 PCs.
-
 ## In Terminal
 
 List the images, then create a machine named `dev` from the default image, Debian 13:

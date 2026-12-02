@@ -13,7 +13,7 @@ osmates vm exec dev --user "$USER" -- sh -c 'echo $HOME'
 
 To log in with ssh, see [Connect with ssh and forward ports](ssh.md#reach-a-machine-with-ssh). To move files, see [Copy files and share folders](files.md).
 
-## Give it a display
+## Add a display
 
 The `debian-13`, `ubuntu-26.04`, and `fedora-44` images make servers with a console only, which the library marks Headless. For a screen, keyboard, and pointer, add a display when you create the machine:
 
@@ -21,15 +21,7 @@ The `debian-13`, `ubuntu-26.04`, and `fedora-44` images make servers with a cons
 osmates vm create desk --display 1600x900
 ```
 
-A desktop shares plain text with your Mac, as [Share the clipboard](files.md#share-the-clipboard) explains.
-
-### Draw sharp on a Retina screen
-
-Turn on **Retina** in the machine's **Display** settings. What each desktop does with it is in [Displays and 3D in Linux](linux-graphics.md#draw-sharp-on-a-retina-screen).
-
-### Use 3D acceleration
-
-Shut the machine down, then turn on **3D Acceleration** in its **Display** settings. Vulkan and the limits are in [Displays and 3D in Linux](linux-graphics.md#use-3d-acceleration).
+For Retina and 3D acceleration, see [Displays and 3D in Linux](linux-graphics.md).
 
 ## Run x86_64 programs with Rosetta
 
@@ -53,7 +45,7 @@ printf '%s' ':rosetta:M::\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00
 
 ## Use Secure Boot
 
-Debian 13 and Ubuntu 26.04 start with Secure Boot on, as does any image whose boot loader has Microsoft's 2011 signature. Fedora 44 starts with it off. Its loader has only Microsoft's 2023 signature, and Fedora 44 doesn't start with Secure Boot on. The OSMates engine has no Secure Boot.
+Debian 13 and Ubuntu 26.04 start with Secure Boot on, as does any image with a boot loader Microsoft signed in 2011. Fedora 44's loader has only Microsoft's 2023 signature, so Fedora 44 starts with Secure Boot off and can't start with it on. The OSMates engine has no Secure Boot.
 
 With it on, most distributions load only signed kernel modules, so DKMS modules you build don't load. To check the state, run `mokutil --sb-state` in the machine.
 

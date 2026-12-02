@@ -2,9 +2,9 @@
 
 Give a machine an API token or password that stays in your Mac's Keychain.
 
-Requires [OSMates Pro](editions.md#what-pro-adds) to add, change, or grant. Revoking and removing work in every edition.
-
 ## Add a credential
+
+Requires [OSMates Pro](editions.md#what-pro-adds).
 
 The machine holds a placeholder, such as `osm_k3x9...`. OSMates swaps it for the value only on HTTPS requests to the hosts you choose.
 
@@ -23,6 +23,8 @@ printf %s "$GITHUB_TOKEN" | osmates credential add gh --header Authorization --p
 
 ## Grant a credential to a machine
 
+Requires [OSMates Pro](editions.md#what-pro-adds).
+
 1. In **Credentials**, select the credential and click **Grant**.
 2. Choose the **Machine** and how long it **Lasts**, then click **Grant**.
 
@@ -36,7 +38,7 @@ osmates credential grant gh dev --for 8h
 
 The machine's [network access](egress.md#limit-what-a-machine-reaches) must allow each of the credential's hosts. On Apple Virtualization, the machine also needs **Allowed Destinations Only**, then a [restart](egress.md#apply-a-network-change) if it started **Open**.
 
-With **Open** access, a program using HTTP/3 or its own DNS over HTTPS bypasses OSMates. See [Credential is refused on a machine with Open access](known-issues.md#credential-is-refused-on-a-machine-with-open-access).
+With **Open** access, a program using HTTP/3 or its own DNS over HTTPS [bypasses OSMates](known-issues.md#credential-is-refused-on-a-machine-with-open-access).
 
 A clone keeps a grant only with **Clones Keep It**. Agent sandboxes never get one.
 
@@ -50,7 +52,7 @@ osmates vm exec dev -- sh -c 'curl -s -H "Authorization: Bearer $GH_TOKEN" https
 
 For a program you start yourself, Control-click the machine under the credential and choose **Copy Placeholder**.
 
-OSMates swaps the placeholder only where the credential sends it: the header, the Basic password, or the query parameter. Anywhere else, such as a request body, it goes through unchanged. Responses from a granted host arrive uncompressed. Programs that pin a certificate or need HTTP/2 or HTTP/3 fail on that host.
+OSMates swaps the placeholder only in the header, Basic password, or query parameter the credential uses. Anywhere else, such as a request body, it goes through unchanged. Responses from a granted host arrive uncompressed. Programs that pin a certificate or need HTTP/2 or HTTP/3 fail on that host.
 
 Agents see placeholders in `vm_info`, but no MCP tool adds, grants, or reads a credential.
 

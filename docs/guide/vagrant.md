@@ -1,6 +1,6 @@
 # Run Vagrant machines
 
-Make Vagrant machines as clones of a template, and manage them with `vagrant up`, `vagrant ssh`, and `vagrant destroy`.
+Vagrant can make its machines as clones of an OSMates template, and manage them with `vagrant up`, `vagrant ssh`, and `vagrant destroy`.
 
 You need Vagrant 2.4 or later, the [command line](install.md#add-the-command-line), and a copy of the OSMates repository.
 

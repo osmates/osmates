@@ -14,22 +14,18 @@ The Mac with the machines is the host. The other Mac reaches it on the same netw
 6. On the host, type the six-digit code that the other Mac shows, then click **Pair**.
 7. On the other Mac, click **It Did** if the host names it as paired.
 
-Allow local network access on both Macs, or nearby Macs don't appear. See also [Mac isn't found when pairing](known-issues.md#mac-isnt-found-when-pairing). For a host without a screen, run `osmates remote set network on` and `osmates remote pair` on it.
+Allow local network access on both Macs, or nearby Macs don't appear, as [Mac isn't found when pairing](known-issues.md#mac-isnt-found-when-pairing) explains. On a host without a screen, run `osmates remote set network on`, then `osmates remote pair`.
 
 To unpair, click **Unpair** beside the Mac in **Remote** settings. The host ends that Mac's sessions and revokes what its agents were allowed.
 
 ## Use a paired Mac
 
-Select the host under **Remote Macs** in the library sidebar. It lists the host's machines and any agents controlling them. Questions from the host's agents appear on every paired Mac.
-
-To drive the host's machines from an agent, see [Drive another Mac's machines](agents.md#drive-another-macs-machines).
-
-### Open a host's machine
+Select the host under **Remote Macs** in the library sidebar. Questions from the host's agents appear on every paired Mac. To drive the host's machines from an agent, see [Drive another Mac's machines](agents.md#drive-another-macs-machines).
 
 1. Under **Remote Macs**, double-click a machine. For one that's off, click **Start** in its window.
 2. Click in the window to type in the machine. Press Control-Option to release the keyboard.
 
-The toolbar has **Shut Down**, **Keys**, and **Sign In**, as the host's window does. While an agent drives the machine, it also has **Take Control**: see [Take control from an agent](agent-control.md). The host records each action under this Mac's name.
+While an agent drives the machine, click **Take Control**, as in [Take control from an agent](agent-control.md). The host records each action under this Mac's name.
 
 ### Let a macOS machine send its screen
 
@@ -37,15 +33,15 @@ The toolbar has **Shut Down**, **Keys**, and **Sign In**, as the host's window d
 2. In the machine, choose **Apple menu > System Settings**, then click **Privacy & Security** in the sidebar.
 3. Click **Screen & System Audio Recording**, then turn on **OSMates Agent**.
 
-Clones keep this permission. When the machine shows it again, allow it on the host.
+Clones keep this permission. If the machine shows the request again, allow it on the host.
 
 ## Keep a host reachable
 
-The host must be awake and logged in. To keep it awake while a machine runs, see [Keep a machine running while you're away](power.md#keep-a-machine-running-while-youre-away). If it sleeps anyway, see [Paired Mac is unreachable while asleep](known-issues.md#paired-mac-is-unreachable-while-asleep).
+The host must be awake and logged in. To keep it awake while a machine runs, turn on [Keep This Mac Awake While It Runs](power.md#keep-a-machine-running-while-youre-away). If it sleeps anyway, see [Paired Mac is unreachable while asleep](known-issues.md#paired-mac-is-unreachable-while-asleep).
 
 ## Use your machines from another device
 
-Without OSMates on the other device, share this Mac's screen or use ssh.
+Without OSMates on the other device, share the host's screen or use ssh.
 
 1. On the host, choose **Apple menu > System Settings**, then click **General** in the sidebar.
 2. Click **Sharing**, then turn on **Screen Sharing**, and **Remote Login** for ssh.

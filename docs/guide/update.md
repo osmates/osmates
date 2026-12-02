@@ -24,7 +24,7 @@ Suspended and shut-down machines start again after the update, with their window
 
 ## Finish an update from Terminal
 
-Requires [OSMates Pro](editions.md#what-pro-adds). Finish Update in the app works in every edition.
+Requires [OSMates Pro](editions.md#what-pro-adds).
 
 On a Mac nobody sits at, run this in the logged-in user's session:
 
@@ -47,6 +47,6 @@ osmates status
 
 ## If an update breaks a machine
 
-Before a machine first starts on a new version, OSMates saves a snapshot of it. [Revert to that snapshot](snapshots.md#recover-after-an-osmates-update) to undo the update for that machine.
+[Revert the machine to its snapshot from before the update](snapshots.md#recover-after-an-osmates-update).
 
 To return to the version you had, see [Go back to an earlier version](snapshots.md#go-back-to-an-earlier-version).

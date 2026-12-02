@@ -48,7 +48,7 @@ Releases dated within your year keep Pro for good. A later one runs as Free unle
 
 ## Can I build OSMates from source?
 
-Yes, under the MIT License. A build from source has no account sign-in, so it runs everything before 1.0 and Free from 1.0. To share a rebuilt app, give it its own name and icon, as the [trademark policy](../legal/trademarks.md) explains.
+Yes, under the MIT License. A build from source can't sign in, so it [runs Free from 1.0](beta.md#editions-during-the-beta). To share a rebuilt app, give it its own name and icon, as the [trademark policy](../legal/trademarks.md) explains.
 
 ## Can I use my machines from another device?
 

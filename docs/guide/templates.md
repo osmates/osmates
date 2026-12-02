@@ -4,7 +4,7 @@ Make new machines that all start from one machine you set up once.
 
 ## Make a template
 
-Requires [OSMates Pro](editions.md#what-pro-adds). Making machines from a template works in every edition.
+Requires [OSMates Pro](editions.md#what-pro-adds).
 
 1. Set the machine up the way new machines should start.
 2. Shut it down.
@@ -60,6 +60,6 @@ To change it, turn it back into a machine and start it. Make your changes, then 
 osmates vm exec agent-linux -- truncate -s 0 /etc/machine-id
 ```
 
-Then shut it down and make it a template again, which requires Pro. While `agent-linux` is a machine, commands that need the template make another one. To start over, delete it, and the next command makes a new one.
+Then shut it down and make it a template again. While `agent-linux` is a machine, commands that need the template make another one. To start over, delete it, and the next command makes a new one.
 
 For a macOS template with Xcode, see [Run Xcode tests in a macOS machine](macos-xcode.md).

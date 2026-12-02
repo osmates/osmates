@@ -9,9 +9,9 @@ cd ~/Projects/shop
 osmates code .
 ```
 
-The first time, `osmates code` makes `shop-code` from the [template for agents](templates.md#the-template-for-agents): Debian with 4 CPUs, 4 GiB of memory, and a 32 GiB disk. It copies your folder in, installs Claude Code, takes a snapshot, and opens Claude Code in the copy. That takes a few minutes, and later opens take seconds.
+The first time, `osmates code` makes `shop-code` from the [template for agents](templates.md#the-template-for-agents), with 4 CPUs, 4 GiB of memory, and a 32 GiB disk. It copies your folder in, installs Claude Code, takes a snapshot, and opens Claude Code in the copy. That takes a few minutes, and later opens take seconds.
 
-When you quit Claude Code, the machine keeps running. Stop it with `osmates vm stop shop-code`, or open a shell in it with `osmates ssh shop-code`.
+The machine keeps running after you quit Claude Code. Stop it with `osmates vm stop shop-code`, or open a shell with `osmates ssh shop-code`.
 
 Your folder goes in as a [workspace](files.md#work-on-a-copy-of-a-repository), a copy in the account's home. The machine can't reach the rest of your Mac, and the clipboard isn't shared. Later edits on your Mac don't reach the copy.
 
@@ -37,9 +37,9 @@ For Codex CLI:
 osmates credential add openai --host api.openai.com --header Authorization --prefix "Bearer " --variable OPENAI_API_KEY
 ```
 
-Each `osmates code` then grants the key for 24 hours, and allows the API's host. The agent gets a placeholder, never the key. When Claude Code asks to use the key it found, say yes.
+Each `osmates code` then grants the key for 24 hours and allows the API's host. The agent gets a placeholder, never the key. When Claude Code asks to use the key it found, say yes.
 
-While the grant lasts, anything in the machine can use the key, but only with that API. A grant you made for another time, such as `--until-stop`, stays. Remove any key you put in the machine's `~/.profile`.
+While the grant lasts, anything in the machine can use the key, but only with that API. A grant you made for another time, such as `--until-stop`, stays. Remove any key you put in `~/.profile`.
 
 To end the grant early, run `osmates credential revoke anthropic shop-code`. The next open grants it again, unless you run `osmates credential remove anthropic`.
 
@@ -73,9 +73,9 @@ Each open takes a snapshot named for the agent, such as "Before Claude Code, 202
 osmates code --undo .
 ```
 
-This removes everything the session changed in the machine, including packages and a sign-in. Files on your Mac and granted credentials stay. A running machine restarts from the snapshot.
+This removes everything the session changed in the machine, packages and a sign-in included. Files on your Mac and granted credentials stay. A running machine restarts from the snapshot, and the state before the undo is saved as a snapshot too.
 
-The state before the undo is saved as a snapshot for `osmates snapshot revert`. A machine keeps 5 session snapshots by default, or what its [Keep setting](snapshots.md#schedule-automatic-snapshots) says.
+A machine keeps 5 session snapshots by default, or what its [Keep setting](snapshots.md#schedule-automatic-snapshots) says.
 
 ## Choose the agent or the machine
 

@@ -1,6 +1,6 @@
 # Displays and 3D in Linux
 
-A Linux machine with a display can use your Mac's GPU for 3D and draw at Retina resolution.
+With a display, a Linux machine can use your Mac's GPU for 3D, draw at Retina resolution, and show more than one display.
 
 ## Draw sharp on a Retina screen
 

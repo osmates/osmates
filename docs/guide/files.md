@@ -79,5 +79,5 @@ Read the report beside the patch before you `git apply` it. It flags changes tha
 ## If it doesn't work
 
 - [Shared folder doesn't report deleted files](known-issues.md#shared-folder-doesnt-report-deleted-files)
-- [Reading from a Windows shared folder fails](known-issues.md#reading-from-a-windows-shared-folder-fails)
+- [A read from a Windows shared folder fails](known-issues.md#if-a-read-from-a-windows-shared-folder-fails)
 - [Program in a Windows shared folder won't run as administrator](known-issues.md#program-in-a-windows-shared-folder-wont-run-as-administrator)

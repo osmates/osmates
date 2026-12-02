@@ -9,9 +9,8 @@ A problem with a workaround is in [Fix a known problem](known-issues.md). What d
 - Windows draws 3D in software, without your Mac's GPU. See [Use 3D graphics](windows-use.md#use-3d-graphics).
 - Windows draws only its first display, the one its virtio-win display driver drives.
 - Windows and Linux show no HDR. Their display drivers draw 8-bit color only.
-- Linux gets 3D only with [3D acceleration](linux-graphics.md) on, and then can't suspend or keep memory in a snapshot.
-- Xfce keeps its own scale. With Retina off, it looks large and soft in a Retina window, and small with Retina on.
-- Without 3D acceleration, GNOME doesn't pick a Retina scale by itself.
+- Linux with [3D acceleration](linux-graphics.md#limits) on can't suspend or keep memory in a snapshot.
+- Xfce, and GNOME without 3D acceleration, don't follow [Retina](linux-graphics.md#draw-sharp-on-a-retina-screen).
 
 ## Windows
 
@@ -25,10 +24,9 @@ A problem with a workaround is in [Fix a known problem](known-issues.md). What d
 - The ready-made desktops are Debian 13 with Xfce, Omarchy with Hyprland, and Fedora Workstation with GNOME from its ISO. Another desktop needs [your own user-data](linux.md#add-your-own-user-data).
 - Omarchy, and Ubuntu Server and Fedora Server from their ISOs, take no user-data.
 
-## Network and editions
+## Network
 
 - Bridged networks aren't available. Machines use NAT or a shared network.
-- Pro and Team aren't on sale yet. See [Choose an edition](editions.md).
 
 ## Apple's limits
 

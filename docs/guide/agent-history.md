@@ -8,7 +8,7 @@ See each action an AI agent took, check that the record is intact, and replay re
 2. Narrow the list with **Range**, **Machine**, **From**, **Problems Only**, or the search field.
 3. Select a record to see its details.
 
-In the details, click **Show This Session** for the related calls, or **Show in Recording** for that step's recording. For one machine, choose **Machine > Show Agent Activity**. For a deleted machine, choose **Other Machine** from **Machine** in the toolbar.
+In the details, click **Show This Session** or **Show in Recording**. For one machine, choose **Machine > Show Agent Activity**. For a deleted machine, choose **Other Machine** from **Machine** in the toolbar.
 
 To read the trail in Terminal, oldest first:
 
@@ -24,7 +24,7 @@ Each record has the agent, tool, machine, and result. The trail covers agent cal
 
 Records leave out passwords, typed or pasted text, clipboard contents, and command arguments. A command records its program and number of arguments, and a file copy its size and SHA-256.
 
-The trail keeps 90 days, also for deleted machines. Past 1 GiB, files older than 14 days are removed. If the trail can't be written, such as on a full disk, agent calls stop. Your own actions go on.
+The trail keeps 90 days, also for deleted machines, and past 1 GiB removes files older than 14 days. If the trail can't be written, such as on a full disk, agent calls stop. Your own actions go on.
 
 ### Verify the audit trail
 
@@ -52,9 +52,7 @@ To turn it on in Terminal, or with `video` instead of `on`:
 osmates vm set dev --record on
 ```
 
-A recording covers one agent session on one machine. It keeps the agent's screenshots and accessibility trees, and the screen after each step. It also keeps `vm_exec` and `vm_run` output and [network log](egress.md#review-network-activity) lines.
-
-Recordings show text on screen but don't store the agent's input. Only a [trajectory](trajectories.md) recording keeps what the agent types or pastes. Agents can't change the recording setting.
+A recording covers one agent session on one machine. It keeps the agent's screenshots and accessibility trees, and the screen after each step. It also keeps `vm_exec` and `vm_run` output, and [network log](egress.md#review-network-activity) lines. Only a [trajectory](trajectories.md) recording keeps what the agent types or pastes. Agents can't change the recording setting.
 
 ## Watch a recording
 
@@ -76,13 +74,13 @@ osmates recordings export rec-0123456789ab --to ~/Desktop/dev-session
 
 The export writes an [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) v1.6 `trajectory.json` into a new or empty folder. Beside it go `egress.jsonl` and the `images/`, `trees/`, `casts/`, and `video/` folders, plus `inputs/` for a trajectory recording.
 
-The export exits 1 if a file is missing or changed, or doesn't match the audit trail. It also exits 1 while the recording is in progress. `recordings show --json` prints the same trajectory and also requires Pro.
+The export exits 1 while the recording is in progress. It also exits 1 if a file is missing or changed, or doesn't match the audit trail. `recordings show --json` prints the same trajectory.
 
 Casts hold raw guest output, so view them in asciinema's web player, not in Terminal.
 
 ## Recordings on disk
 
-Recordings are in `~/Library/Application Support/OSMates/Recordings`, outside Time Machine and readable only by your account. Agents can't read them through OSMates, but programs running as you can, including an agent's shell. A recording failure never stops the agent.
+Recordings are in `~/Library/Application Support/OSMates/Recordings`, outside Time Machine and readable only by your account. Agents can't read them through OSMates, but programs running as you can, an agent's shell included. A recording failure never stops the agent.
 
 | Limit | Value |
 |---|---|

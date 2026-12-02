@@ -1,6 +1,6 @@
 # Let an agent use the command line
 
-Set up an AI agent that runs shell commands to drive machines with `osmates agent` instead of MCP.
+An AI agent that runs shell commands can drive machines with `osmates agent` instead of MCP.
 
 ## Tools and permissions
 

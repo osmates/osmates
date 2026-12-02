@@ -1,6 +1,6 @@
 # Run a hypervisor inside a machine
 
-Run WSL2 in a Windows machine, or KVM and the containers that use it in a Linux machine.
+WSL2 runs in a Windows machine, and KVM with the containers that use it runs in a Linux machine.
 
 Requires a Mac with an M3 chip or later. Apple offers no nested virtualization for macOS machines.
 

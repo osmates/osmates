@@ -1,6 +1,6 @@
 # Use your Mac's camera
 
-Give a machine a USB camera that shows what your Mac's camera sees, including an iPhone's Continuity Camera.
+Your Mac's camera, or an iPhone's Continuity Camera, can appear in a machine as a USB camera.
 
 Requires a Windows machine, or a Linux machine on the OSMates engine. For a USB webcam instead, see [Use USB devices](usb.md#use-a-webcam-microphone-or-bluetooth-adapter).
 

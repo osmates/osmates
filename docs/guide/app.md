@@ -6,7 +6,7 @@ The library window lists your machines, and its menus, the menu bar item, and Se
 
 Select a machine in the library's sidebar. To filter by name, system, state, or agent, type in **Search Machines**.
 
-The sidebar groups machines under **Machines**, then **Templates**, **Temporary**, and **Not in Library** when they have any. Temporary machines are deleted when they stop. Not in Library holds running machines opened from a spec file.
+The sidebar groups machines under Machines, then Templates, Temporary, and Not in Library when they have any. Temporary machines are deleted when they stop. Not in Library holds running machines opened from a spec file.
 
 Below the machines, Agents holds permissions, credentials, activity, and recordings, as in [Control what an agent can do](agent-access.md). Remote Macs lists [Macs you paired](remote.md).
 
@@ -16,7 +16,7 @@ To start a machine or open its window, double-click it. A running machine withou
 
 Select a machine, then open the **Machine** menu. Actions the machine's state doesn't allow are dimmed. Control-click a machine to see only the ones that apply now.
 
-The toolbar has New Machine, Start or Shut Down, Show Window, and Machine Settings. For a stopped Windows machine, hold Option in the Machine menu and choose **Start with Basic Display**.
+The toolbar has New Machine, Start or Shut Down, Show Window, and Machine Settings.
 
 To delete a machine with its disk and snapshots, which you can't undo, choose **Machine > Delete Machine**.
 

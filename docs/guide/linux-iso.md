@@ -22,7 +22,7 @@ osmates vm create srv --image ubuntu-26.04-server-iso --ssh-key ~/.ssh/id_ed2551
 osmates vm start srv --wait agent
 ```
 
-Each one installs a server without a display on the whole disk. The account has your Mac's user name, your SSH keys, and sudo without a password. Connect with `osmates ssh srv`.
+Each one installs a server without a display on the whole disk, with the same account as a [cloud image server](linux.md#create-a-server). Connect with `osmates ssh srv`.
 
 - OSMates checks each ISO against the checksum its vendor signed. CentOS signs none, so its checksum is read over HTTPS.
 - None takes user-data, and Secure Boot stays off.

@@ -29,7 +29,7 @@ Pro runs on 3 Macs for each person, and Team on 3 Macs for each seat. Two users 
 1. Choose **OSMates > Settings**, click **Account**, then click **Macs**.
 2. Click **Remove** next to the Mac you no longer use, then click **Remove** again.
 
-The removed Mac runs Free after its next check of your account. Its machines keep running.
+The removed Mac runs Free after its next check of your account.
 
 In Terminal, replace `<mac>` with a name from the list:
 
@@ -56,7 +56,7 @@ In Terminal, `osmates account machine-id` prints the ID and `osmates account imp
 2. To free this Mac's place too, turn on **Also remove this Mac from the account**.
 3. Click **Sign Out**.
 
-This Mac runs Free until you sign in again, unless an activation file holds its plan. The switch in step 2 is dimmed while a file holds it. Machines that run keep running.
+This Mac runs Free until you sign in again, unless an activation file holds its plan. While a file holds it, the switch in step 2 is dimmed.
 
 In Terminal:
 
@@ -78,6 +78,6 @@ To check now, choose **OSMates > Settings**, click **Account**, then click **Che
 | After sign-in, and when one of them changes | The machine ID, this Mac's name, and the app and macOS versions |
 | Once a day | Its sign-in tokens with a signed proof, the ID your account gave this Mac, and the app and macOS versions |
 
-This Mac signs the proof with a key it made at sign-in. The proof carries the key's public half, and the private half never leaves the Mac.
+The proof is signed with a key this Mac made at sign-in, whose private half never leaves the Mac.
 
 Each request carries your IP address, as any connection does. Nothing about your machines or how you use OSMates goes to your account. An activation file needs no network.

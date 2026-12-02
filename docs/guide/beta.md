@@ -30,8 +30,8 @@ Release notes are in `#osmates-releases`. Earlier versions are at [osmates.com/b
 
 ## Editions during the beta
 
+Pro and Team aren't on sale yet. See [Choose an edition](editions.md).
+
 A copy with account sign-in follows your edition on every version, beta versions included. Until you [sign in](account.md), it runs Free.
 
-A copy without account sign-in runs everything before OSMates 1.0, and runs Free from 1.0.
-
-Before 1.0.0, any release can change the [scripting API](api.md). Read the release notes before you update a script.
+A copy without account sign-in, such as a build from source, runs everything before OSMates 1.0, and runs Free from 1.0.

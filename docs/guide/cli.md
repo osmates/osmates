@@ -1,6 +1,8 @@
 # Use the command line
 
-Create, run, and drive machines with `osmates` in Terminal or a script. Every command and option is in the [Commands reference](https://osmates.com/docs/cli).
+Create, run, and drive machines with `osmates` in Terminal or a script.
+
+Every command and option is in the [Commands reference](https://osmates.com/docs/cli).
 
 ## Set up Terminal
 
@@ -23,7 +25,7 @@ Add `--no-window` to start without a window. Screenshots and input still work. I
 
 Commands take a machine's name or its identifier. `osmates vm list` lists your machines, and `osmates vm info dev` shows one. With `--json`, both give sizes in bytes.
 
-If a creation fails or your Mac restarts, the machine stays in `vm list`. Continue it with `osmates vm create dev --resume`. To delete a machine with its disk and snapshots, which you can't undo, run `osmates vm delete dev`.
+To continue a creation that stopped, see [If creating a machine stops](create-machine.md#if-creating-a-machine-stops). To delete a machine with its disk and snapshots, which you can't undo, run `osmates vm delete dev`.
 
 ## Run a program
 
@@ -33,7 +35,7 @@ Put the program after `--`:
 osmates vm exec dev -- uname -a
 ```
 
-Control-C stops the program. The command exits with the program's status, as [Read the exit status](api.md#read-the-exit-status) explains.
+Add `--desktop` to run it as the user signed in at the screen. Control-C stops the program. The command exits with the program's status, as [Read the exit status](api.md#read-the-exit-status) explains.
 
 For long work, start a job with `--detach`, which prints a job identifier. Replace `<job>` with it to follow the job:
 

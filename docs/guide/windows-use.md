@@ -1,6 +1,6 @@
 # Use Windows
 
-Sign in to a Windows machine, run programs in it, and keep its drivers and firmware current.
+Once Windows is installed, sign in, run programs, keep drivers and firmware current, and recover it when it won't start.
 
 ## Sign in
 
@@ -10,7 +10,7 @@ The first start signs in by itself. At the lock screen, this types the machine's
 osmates vm sign-in win
 ```
 
-If the sign-in keyboard can't type your password, see [Use the keyboard and shortcuts](keyboard.md).
+If the sign-in keyboard can't type your password, see [Type with another keyboard layout](keyboard.md#type-with-another-keyboard-layout).
 
 ## Run programs
 
@@ -20,7 +20,7 @@ Programs run as LocalSystem, the system account:
 osmates vm exec win -- cmd.exe /c ver
 ```
 
-Add `--desktop` to run as the user at the screen, and `--arch x64` for a program's x64 code. For files, see [Copy files and share folders](files.md).
+Add `--arch x64` to run a program's x64 code. For files, see [Copy files and share folders](files.md).
 
 ## Stop Windows
 
@@ -30,7 +30,7 @@ To shut Windows down:
 osmates vm stop win
 ```
 
-Without the guest agent, Windows gets the power button and 30 seconds. While it installs updates, OSMates waits up to 2 hours and shows the progress in `osmates vm info win`. `--force` turns the machine off at once, which can break Windows during an update.
+Without the guest agent, Windows gets the power button and 30 seconds. While it installs updates, OSMates waits up to 2 hours, with the progress in `osmates vm info win`. `--force` turns the machine off at once, which can break Windows during an update.
 
 ## Use 3D graphics
 
@@ -43,7 +43,7 @@ Windows draws 3D in software with WARP, not on your Mac's GPU.
 | WebGPU | No adapter |
 | OpenGL, x64 or Arm64 | OpenGL 1.1, or 4.6 with Microsoft's compatibility pack |
 
-For OpenGL 4.6, install **OpenCL, OpenGL, and Vulkan Compatibility Pack** from the Microsoft Store in Windows. For more, see [Windows program needs a newer OpenGL](known-issues.md#windows-program-needs-a-newer-opengl).
+For OpenGL 4.6, install **OpenCL, OpenGL, and Vulkan Compatibility Pack** from the Microsoft Store in Windows.
 
 ## Virtual hardware
 
@@ -61,7 +61,7 @@ Windows shows it from the next start. In Terminal, run `osmates vm set win --pro
 
 ### Update the drivers
 
-Windows uses virtio-win 0.1.302 drivers for the display, network, and shared folders. When an OSMates update brings newer ones, the next start from disk installs them. The display, network, and shared folders drop out for about a minute.
+Windows uses virtio-win 0.1.302 drivers for the display, network, and shared folders. When an OSMates update brings newer ones, the next start from disk installs them. Those devices drop out for about a minute.
 
 A snapshot named `Before Windows drivers <set>, <date and time>` comes first. To undo the update, revert to it. To install the newer drivers again later:
 
@@ -89,6 +89,6 @@ Recovery can ask for the BitLocker recovery key. It's in [your Microsoft account
 manage-bde -protectors -get C:
 ```
 
-If the display driver stops, the window shows Basic Display at 1024 × 768. Input and `vm exec` still work. Revert to the snapshot from before a driver update. To start once without the virtual GPU, hold Option and choose **Machine > Start with Basic Display**, or add `--basic-display` to `vm start`.
+If the display driver stops, the window shows Basic Display at 1024 x 768. Input and `vm exec` still work. Revert to the snapshot from before a driver update. To start once without the virtual GPU, hold Option and choose **Machine > Start with Basic Display**, or run `vm start --basic-display`.
 
 The machine pauses when it can't save its TPM state, and won't start if that state changed outside OSMates. `osmates vm info win` says how to recover.

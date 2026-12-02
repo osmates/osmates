@@ -48,7 +48,7 @@ For modes and rules, see [Limit what a machine reaches](egress.md).
 
 ## If the screen still sleeps or locks
 
-The guest's sleep, screen saver, and screen lock are turned off when its guest agent connects. Linux desktops in the library never lock or blank. To see whether the guest took the settings:
+The guest's sleep, screen saver, and screen lock are turned off when its guest agent connects. [Linux desktops](linux-desktop.md#turn-the-lock-screen-back-on) in the library never lock or blank. To see whether the guest took the settings:
 
 ```sh
 osmates vm events scratch

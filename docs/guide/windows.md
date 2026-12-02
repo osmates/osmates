@@ -1,6 +1,6 @@
 # Install Windows
 
-Each Windows machine needs Microsoft's Windows 11 ISO for Arm and a Windows license of its own.
+Windows 11 for Arm installs from Microsoft's ISO, and each machine needs a Windows license of its own.
 
 ## Create a Windows machine
 

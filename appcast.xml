@@ -6,48 +6,58 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OSMates</title>
         <item>
-            <title>0.2.0</title>
-            <pubDate>Sat, 05 Dec 2026 07:07:36 +0700</pubDate>
+            <title>0.3.0</title>
+            <pubDate>Sun, 06 Dec 2026 06:42:50 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.2.0</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:version>0.3.0</sparkle:version>
+            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[The second beta of OSMates. It runs on macOS 26.4 or later, puts Linux desktops on the OSMates engine with 3D, and opens Pro early access.
+            <description sparkle:format="markdown"><![CDATA[The third beta of OSMates. A Welcome window makes your first machine, Ubuntu 26.04 LTS Desktop joins New Machine, and OSMates Free is for any use, with any number of machines at once.
 
-Some features need macOS 27. See [Requirements](https://osmates.com/docs/requirements) for what each version of macOS gets.
+Some features need macOS 27. See [Requirements](https://osmates.com/docs/requirements) for what each version of macOS gets. macOS 26 is checked on macOS 27 only, so [report](https://osmates.com/docs/report-a-problem) what fails on macOS 26.
 
-If a machine you made with 0.1.0 doesn't start or loses its settings, make it again. Betas don't carry every machine over yet.
+Machines made with 0.2.0 carry over and keep their names. Nothing needs making again.
 
 ## Added
 
-- Run OSMates on macOS 26.4 or later, not only macOS 27.
-- Linux desktops get 3D on every macOS: Debian 13 Desktop, Omarchy and Fedora Workstation run on the OSMates engine. Apple Virtualization stays a choice in New Machine.
-- Point, type and drag windows across every display of a Linux machine on the OSMates engine. Each display takes the size and scale of its window or screen.
-- The Mac pointer takes the shape of the Linux machine's cursor.
-- Give a Linux account a password when you create the machine. SSH still takes keys only.
-- Buy Pro early access: $49 once, Pro on every beta, then a year of updates from OSMates 1.0. See [Choose an edition](https://osmates.com/docs/editions).
-- Early access buyers join the beta's Discord from their TablePro Account.
+- A Welcome window opens at first launch. It asks what you want to do, makes your first machine from the answer, then sets up the rest. See [Set up OSMates](https://osmates.com/docs/welcome).
+- Help > Welcome to OSMates opens it again.
+- Create Ubuntu 26.04 LTS Desktop: GNOME on Wayland, with 3D and sound on the OSMates engine. See [Create a Linux desktop](https://osmates.com/docs/linux-desktop).
+- New Machine starts the machine once it's made, even if you quit OSMates. Turn off Start when ready to keep it stopped.
+- Scripts start a new machine with `osmates vm create --start`, agents with `start` in `vm_create`.
+- Give a machine any name, spaces and any script included. Its host name for SSH and the guest stays separate. See [Rename a machine](https://osmates.com/docs/rename).
+- Rename a machine in the sidebar, from Machine > Rename…, in Machine Settings > General, with `osmates vm rename`, or with `vm_rename`.
+- Start a shut-down macOS machine once in macOS Recovery: hold Option and choose Machine > Start in Recovery. See [Start in macOS Recovery](https://osmates.com/docs/macos#start-in-macos-recovery).
+- Scripts start in Recovery with `osmates vm start <machine> --recovery`, agents with `recovery` in `vm_start`.
+- Linux with 3D on Apple Virtualization shows up to 4 displays on macOS 27, each in its own window.
+- View > Enter Full Screen on All Displays puts each display of a Linux machine on its own Mac screen, in the Mac's arrangement. See [Use several displays](https://osmates.com/docs/displays).
 
 ## Changed
 
-- Machines on the OSMates engine start about twice as fast. Their firmware no longer waits 5 seconds for a key.
-- Settings opens in its own window, with a sidebar, Back and Forward, and a search that finds single settings.
-- Machine Settings has the same sidebar, search and history.
-- The app takes about half the space it did.
-- Install from the disk image by dragging OSMates to Applications. Run from the disk image, the app offers to move itself.
-- Beta updates reach the app from the public update feed. You no longer connect your beta account to get them.
+- OSMates Free is for any use, work included. See [Choose an edition](https://osmates.com/docs/editions).
+- Free runs any number of machines at once. Apple's limit of two macOS machines stays.
+- Start at Login, keeping the Mac awake, agent sandboxes, making templates, the template for Xcode, and CI runners are in Free.
+- Pro, $49, adds credentials kept out of your machines, recording export, agent trajectories, a test matrix, pushing templates, restarts of a machine that stops responding, and updates finished with nobody at the Mac.
+- Team comes with OSMates 1.0.
+- If you went through the earlier welcome, the Welcome window shows only the pages still to do.
+- New Machine names a machine after its system, such as "Windows 11" or "Ubuntu 2", and its windows show that name.
+- Once 0.3.0 starts a machine, 0.2.0 and earlier no longer list it.
+- The library and Settings > General say what's wrong with the background service, with the button that fixes it.
+- A creation's progress reads as one line, with bytes, percent and time left.
+- The source of OSMates is public under the MIT license, on [GitHub](https://github.com/osmates/osmates).
+
+## Removed
+
+- For scripts: `editionMachineLimit`, `startWait`'s `limit` and the creation step `waitingForMachine` are gone.
+- `osmates account --json` no longer lists `more_machines`, `start_at_login`, `keep_mac_awake`, `agent_sandbox`, `templates`, `ci_runners` or `managed_policy`.
 
 ## Fixed
 
-- Fedora Workstation finishes its creation with 3D on, and now starts with 3D on.
-- Install Debian, Fedora and other Linux ISOs that start through their El Torito boot image. OSMates refused them from any drive before.
-- Install Linux from an ISO on another drive with Apple Virtualization too. OSMates copies the ISO into the machine first.
-- A Linux desktop keeps the text you copied after the program you copied it from quits.
-- Linux desktops no longer show the setup disk as a drive.
-- A Linux ISO on another disk is refused with the reason, and a machine with nothing to start from says why.
-- A disk image whose account has a password keeps SSH to keys only.
-- A question an agent is waiting on stays in view.
+- Windows 11 installs from Microsoft's ISO on macOS 26. Its creation failed after the copy with "it has no UDF volume".
+- A Linux machine with no boot loader on its disk and an empty drive says why and offers Insert Disc… to put its ISO back. It stopped at once before. See [Install Linux from an ISO](https://osmates.com/docs/linux-iso#if-the-machine-has-nothing-to-start-from).
+- Four Retina displays on Xfce no longer put the fourth over the first.
+- Hyprland keeps each display's place when another one is resized.
 
 ## Known issues
 
@@ -59,11 +69,11 @@ The issues run in this order: macOS, Windows, Linux, devices and files, imported
 
 An update inside a machine to macOS 14.8.9, 15.8, 15.8.1, or 26.7.x can break it. The screen stays black, or memory is capped at about 1.75 GB. The machine window and `osmates vm info` say when memory is capped.
 
-Apple fixed it for machines updated to 26.7.2 or 15.8.2 on a Mac with macOS 27.2 or later. A machine that was never updated can still break once.
+Apple fixed it for machines updated to 26.7.2 or 15.8.2 on a Mac with macOS 27.2 or later. A machine that was never updated can still break once. On a Mac with macOS 26, the fix doesn't apply, so the snapshot is the only way back.
 
 Workaround: update your Mac first, and keep a snapshot from before the machine's update.
 
-1. Update your Mac to macOS 27.2 or later.
+1. Update your Mac to macOS 27.2 or later, if it runs macOS 27.
 2. Update the machine with **Machine > Update macOS**, which saves a snapshot first. See [Update macOS inside a machine](https://osmates.com/docs/macos#update-macos-inside-a-machine).
 3. If the update breaks the machine, revert to its `Before macOS <version>` snapshot.
 4. To use the version that breaks, install a new machine from its restore image.
@@ -71,6 +81,14 @@ Workaround: update your Mac first, and keep a snapshot from before the machine's
 ### Private Relay shows your Mac's IP address
 
 In a macOS 27 machine, iCloud Private Relay is reported to show websites your Mac's IP address. See the [Apple Developer Forums report](https://developer.apple.com/forums/thread/847322).
+
+No workaround yet.
+
+### Windows ISO is refused on macOS 26
+
+On a Mac with macOS 26, OSMates 0.2.0 can't create a Windows machine. After it copies the ISO, creation fails with "`<file>` is not Microsoft's ISO image of Windows: it has no UDF volume." The ISO is fine. The cause is an [OSMates bug](https://github.com/osmates/osmates/issues/417).
+
+The next beta fixes it. macOS 27 isn't affected.
 
 No workaround yet.
 
@@ -133,15 +151,30 @@ Workaround: in the image's boot loader, add `console=hvc0 console=tty0` to the k
 
 ### GNOME or KDE picks the wrong scale
 
-With [3D acceleration](https://osmates.com/docs/linux-graphics) on, a Linux desktop learns the display's size and can pick its own scale from it. GNOME keeps 100% in a window of about 800 by 450 or 800 by 500 points. KDE Plasma picks about 130%, or 225% with Retina on.
+With [3D acceleration](https://osmates.com/docs/linux-graphics) on, a Linux desktop learns the display's size and can pick its own scale from it. GNOME keeps 100% in a window of about 800 by 450 or 800 by 500 points. Before you resize its window on the OSMates engine, KDE Plasma may pick about 130%, or 225% with Retina on.
 
-Workaround: set the scale in the desktop's display settings, or resize the window.
+Workaround: resize the window, which sets 100%, or 200% with Retina on. Or set the scale in the desktop's display settings.
+
+### Linux desktop shows an extra display
+
+On the OSMates engine, GNOME, KDE Plasma, and Hyprland list the firmware's 800 by 600 screen as one more display, named Unknown. No window shows it, but apps can open on it, and windows from a display you remove can move to it. At the GNOME login screen, a click lands to the right of the pointer.
+
+Workaround: turn the display off in the desktop.
+
+- On Omarchy, add this line to `~/.config/hypr/monitors.lua`, then restart the machine:
+
+  ```lua
+  hl.monitor({ output = "Unknown-1", disabled = true })
+  ```
+
+- On KDE Plasma, run `kscreen-doctor output.Unknown-1.disable` in a terminal. Plasma keeps this for the current number of displays, so run it again after you change the number.
+- GNOME has no workaround yet.
 
 ### A camera or microphone doesn't attach
 
 A Linux machine on Apple Virtualization, or a macOS machine, can refuse a USB camera, microphone, headset, or Bluetooth adapter. The attach fails with the reason.
 
-Workaround: attach the device to a Windows machine, or to a Linux server on the OSMates engine. See [Use USB devices](https://osmates.com/docs/usb) and [What each system supports](https://osmates.com/docs/engines).
+Workaround: attach the device to a Windows machine, or to a Linux machine on the OSMates engine. See [Use USB devices](https://osmates.com/docs/usb) and [What each system supports](https://osmates.com/docs/engines).
 
 ### Shared folder doesn't report deleted files
 
@@ -258,18 +291,32 @@ Workaround: follow [Restore access to this Mac's key](https://osmates.com/docs/r
 
 ## Open-source software
 
-- [Software bill of materials](https://downloads.osmates.com/OSMates-0.2.0.spdx.json), SPDX 2.3
-- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://downloads.osmates.com/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
-- [winfsp-2.1-source.tar.gz](https://downloads.osmates.com/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
+- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/OSMates-0.3.0.spdx.json), SPDX 2.3
+- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
+- [winfsp-2.1-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
 
 ## Earlier version
 
-- [OSMates 0.1.0](https://downloads.osmates.com/OSMates-0.1.0.dmg), the release before this one
+- [OSMates 0.2.0](https://github.com/osmates/osmates/releases/download/v0.2.0-beta.1/OSMates-0.2.0.dmg), the release before this one
 - [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
 ]]></description>
-            <enclosure url="https://downloads.osmates.com/OSMates-0.2.0.dmg" length="67283985" type="application/octet-stream" sparkle:edSignature="NbIZrIQDIVjDDfsZOjXj23/ShZSS7NO7sFclwOqY5oYWH/wvsjBtoc8HoW50SD8IxNynwsIFZsenUA+qJIIUAg=="/>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/OSMates-0.3.0.dmg" length="68692498" type="application/octet-stream" sparkle:edSignature="oqsEn6q4q7E8kKRb5tbrjZuBlCsCW1UGqtaYdOrZC7fYOmb4LplMjPGcc/YhupAMLAMrUQZnzci6ltk3lQ9dDA=="/>
             <sparkle:deltas>
-                <enclosure url="https://downloads.osmates.com/OSMates0.2.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="26570666" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Goa/a7oqWvnriahYk6+xz2cDVUOWgQVhMo6Drxatez2MH0q236XneBV46LM4x9Ngb5+WQce9x06Z/mddieq1Ag=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/OSMates0.3.0-0.2.0.delta" sparkle:deltaFrom="0.2.0" length="15960562" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Ka2wgo+0KHA9Wid2AR3xyScgpc3dLYjU0LVCC+mpyHy0HLdjjxFbGhrz5o0Fl3V59MRrNzfX1CLBqGiLuhaMDw=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/OSMates0.3.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="30459270" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="z8StgjmthSZcoJDtt20Xqvavtqm8TJb1hFYxcXVOl5AyxOxwQXq5wgETtDlV2Hon9qoMikmogqbUMLpH02gHCw=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
+            <title>0.2.0</title>
+            <pubDate>Sat, 05 Dec 2026 07:07:36 +0700</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>0.2.0</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.2.0-beta.1/OSMates-0.2.0.dmg" length="67283985" type="application/octet-stream" sparkle:edSignature="NbIZrIQDIVjDDfsZOjXj23/ShZSS7NO7sFclwOqY5oYWH/wvsjBtoc8HoW50SD8IxNynwsIFZsenUA+qJIIUAg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.2.0-beta.1/OSMates0.2.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="26570666" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Goa/a7oqWvnriahYk6+xz2cDVUOWgQVhMo6Drxatez2MH0q236XneBV46LM4x9Ngb5+WQce9x06Z/mddieq1Ag=="/>
             </sparkle:deltas>
         </item>
         <item>
@@ -279,11 +326,11 @@ Workaround: follow [Restore access to this Mac's key](https://osmates.com/docs/r
             <sparkle:version>0.1.0</sparkle:version>
             <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://downloads.osmates.com/OSMates-0.1.0.dmg" length="141233702" type="application/octet-stream" sparkle:edSignature="begZd93QnCkixpfammTzcJOmJh1n3WgbnwvF5wmC6zDbSO7onpYxaQ7nm78fNbf72xhvpP17VcZXjLS8JhlxCw=="/>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.1.0-beta.1/OSMates-0.1.0.dmg" length="141233702" type="application/octet-stream" sparkle:edSignature="begZd93QnCkixpfammTzcJOmJh1n3WgbnwvF5wmC6zDbSO7onpYxaQ7nm78fNbf72xhvpP17VcZXjLS8JhlxCw=="/>
         </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Ko9u9IM0S0j7lQOTHyfrAa6tuJgYCsDOSaViHah4vmBjW9k4ytOQSP2qQD5i3iVvNrSYaiqVXtR+chw84bnbBg==
-length: 18082
+edSignature: PDncePDfhexMFyvwPadhGUnqV220vgSJ/t69xmeEmyfFWO4mMGa1/6mX8Sp8tWSapHMdabQUt7UM7rkshqU+DA==
+length: 22891
 -->

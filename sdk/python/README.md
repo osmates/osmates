@@ -193,7 +193,7 @@ cd sdk/python
 python3 -m unittest discover -s tests
 ```
 
-The tests use `osmates.testing.FakeTransport`, so no machine starts. The Anthropic, OpenAI and Harbor tests run when those SDKs are installed at the pinned versions, and skip otherwise. `make test` runs them through `scripts/test/test-sdk-python.sh`.
+The tests use `osmates.testing.FakeTransport`, so no machine starts and they run on Linux too. The Anthropic, OpenAI and Harbor tests run when those SDKs are installed at the pinned versions, and skip otherwise. `make test` runs them through `scripts/test/test-sdk-python.sh`.
 
 ## Examples
 

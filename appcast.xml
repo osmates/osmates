@@ -6,39 +6,71 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OSMates</title>
         <item>
-            <title>0.3.1</title>
-            <pubDate>Sun, 06 Dec 2026 18:10:14 +0000</pubDate>
+            <title>0.4.0</title>
+            <pubDate>Tue, 08 Dec 2026 15:39:15 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.3.1</sparkle:version>
-            <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
+            <sparkle:version>0.4.0</sparkle:version>
+            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[An update to the third beta of OSMates with two security fixes. OSMates also tells you when a newer version is out.
+            <description sparkle:format="markdown"><![CDATA[The fourth beta of OSMates. Windows machines draw Direct3D 11 and Vulkan on your Mac's GPU, and Debian 13 and Ubuntu 26.04 LTS machines get Vulkan on the GPU too.
 
-## Security
+Some features need macOS 27. See [Requirements](https://osmates.com/docs/requirements) for what each version of macOS gets. macOS 26 is checked on macOS 27 only, so [report](https://osmates.com/docs/report-a-problem) what fails on macOS 26.
 
-- A file name can no longer be read as an option by a tool OSMates runs. Reported by [thubv](https://github.com/thubv).
-- A registry's credentials go only to that registry, never to a host it redirects to. Reported by [thubv](https://github.com/thubv).
+Machines made with 0.3.x carry over, and nothing needs making again. What still doesn't work is under Known issues below and in [Fix a known problem](https://osmates.com/docs/known-issues).
 
 ## Added
 
-- When a newer version is out, an Update button shows in the library's toolbar and in the Welcome window's title bar. See [Update OSMates](https://osmates.com/docs/update).
-- Check for Updates… in the OSMates menu shows "1 update".
-- Settings > Updates starts with the version you have, or the newer one with Update….
-- OSMates sends one notification for each new version and badges its Dock icon, also while it's closed or behind a machine window.
-- `osmates status` says when a newer version is out, `--json` in `status.update`, and agents read it in their session's instructions.
+- 3D in Windows, on by default. Every Windows machine with a display runs Direct3D 11 and Vulkan on your Mac's GPU. A machine made with an earlier version gets it the next time it starts from shut down. See [3D in Windows](https://osmates.com/docs/windows-graphics).
+- Direct3D 11 runs at feature level 11_1 for Arm64, x64 and x86 programs, Vulkan 1.4 runs through Mesa's Venus driver, and Edge and WebView2 run WebGL on the GPU.
+- The driver package is signed by Microsoft, so Secure Boot stays on and Windows needs no test mode. The guest agent installs it at the first start, in a few seconds and without restarting Windows. Without the guest agent, Windows draws in software as before.
+- Direct3D 12 and Direct3D 9 have no device on the GPU yet, so programs that need them don't start. Turn 3D off for those.
+- Turn 3D off in Machine Settings > Display, with `osmates vm set <machine> --no-3d`, or with `--no-3d` on `osmates vm create`. Agents pass `acceleratedGraphics: false` to `vm_create`. Turn it off if Windows shows a black or frozen screen. From the next start, Windows draws in software again.
+- Linux machines on the OSMates engine get Vulkan on your Mac's GPU with kernels before 7.2 too, such as Debian 13's and Ubuntu 26.04 LTS's. Their GPU driver needs 4 KiB memory pages for Venus, so when OSMates sees it start, the machine's window shows Vulkan Off Until Restart, and the machine runs on 4 KiB pages from its next start. Choose Machine > Restart, or stop and start it. A restart from inside the guest keeps the old pages. On Debian 13, Vulkan windows still draw in software on lavapipe, as its Mesa has no swapchain for Venus.
+- A Debian 13 Desktop or Ubuntu 26.04 LTS Desktop you create now has Vulkan on the GPU from its first start.
+- Other Linux machines keep the Mac's 16 KiB pages, which are a few percent faster for memory-heavy work. `osmates vm info` and `vm_info` have a Memory pages line for a machine with 3D on the engine, and `osmates vm events` notes a change.
+- A shared network can send through one interface of your Mac, such as for a machine that runs a VPN server your Mac connects to: `osmates vm set <machine> --network shared:<name> --interface en0`. `--interface auto` follows your Mac's route again. `osmates vm info`, `vm_info` and `osmates vm list` show it.
+- `osmates vm info` and `vm_info` tell you when an imported Linux machine has no network address, with a link to the commands that set up its new network card.
+- `osmates mcp` serves the OSMates skill through MCP's skills extension, so a client that supports it gets the skill from the server, current with each update.
+- `osmates vm isolate <machine>` turns off a machine's shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks its network, or keeps its allowed destinations with `--keep-allowlist`. It's also Isolate… in the Machine menu and in Machine Settings. Turning each part back on is up to you. See [Isolate a machine](https://osmates.com/docs/isolate).
+- Machine Settings > General has What It Reaches: shared folders, clipboard, drag and drop, network access, credentials, USB devices, port forwards, and the agents allowed on the machine. `osmates vm info` and `vm_info` list it too.
+- Turn off Drag and Drop for one Windows or macOS machine in Machine Settings > Sharing, or with `osmates vm set <machine> --no-drag-and-drop`.
+- An agent can ask you for a destination that a machine with Allowed Destinations Only refuses, with `request` and `reason` in `vm_egress`. The question on your Mac shows the agent's reason. Allow adds that one destination, and Don't Allow keeps it refused.
+- `vm_exec` results list the destinations refused while the program ran. These refusals, and the ones in `vm_events`, tell the agent they're your choice and not a network fault, and OSMates' instructions tell agents to ask you instead of working around them.
+- MCP over HTTP also listens on `[::1]:7330`, so a client that tries `localhost` over IPv6 first connects. Every request still needs a token.
+- Agents get the positions of window controls on Wayland, in `screen_elements` and `osmates vm elements`, on Hyprland, KDE Plasma 6, and GNOME in an Ubuntu 26.04 LTS Desktop created with this version. GTK 4 apps still have none.
+- Every file a release publishes, and its appcast, has a signed attestation of the GitHub Actions build that made it, from this release on. Check a download with `gh attestation verify OSMates-0.4.0.dmg -R osmates/osmates`. See [Check the download](https://osmates.com/docs/install#check-the-download).
+- Help > Why OSMates opens a page on what OSMates is built on, and Help > Ask a Question… opens Q&A in GitHub Discussions.
 
 ## Changed
 
-- OSMates checks for updates once a day from its first launch. The Welcome window no longer turns checks on.
-- 3D in Linux machines runs on virglrenderer and KosmicKrisp rebased onto their current upstream code.
-- A machine's worker log notes when its GPU's display resources and outputs change, for reports of a black display. Read it with `osmates vm logs <machine> --source worker`.
+- A Windows machine with 3D on can't suspend or keep its memory in a snapshot, and `osmates vm suspend` refuses at once. Turn 3D off to get both back.
+- New Windows machines keep device encryption off, so Windows no longer encrypts drive C: during setup. You can still turn on BitLocker yourself. Existing machines don't change.
+- A snapshot, a clone, or a snapshot's deletion of a running Windows machine whose disk is in 300,000 pieces or more is refused with the reason, since it can stall Windows. The app offers Shut Down and Compact, or Take Snapshot Anyway and Delete Anyway. In Terminal, add `--force` to `osmates snapshot create`, `osmates snapshot delete` or `osmates vm clone`. Agents pass `force` to `vm_snapshot` and `vm_clone`.
+- `osmates vm compact` waits for a machine that `osmates vm stop` is shutting down, so `osmates vm stop win && osmates vm compact win` works.
+- A machine on Apple Virtualization with a credential granted can't change to Open access. Revoke the credential first. The error names it, and the command line prints the `osmates credential revoke` line.
+- An Open clone of a machine on Apple Virtualization doesn't keep the grants made for clones.
+- A macOS machine imported with fewer than 4 CPUs gets 4, since web pages stay blank in macOS 27 with fewer. The import form says why. `--cpus`, or `cpus` in `vm_import`, keeps your number.
+- When a tool of your Mac that OSMates runs fails, the error has the command, how it ended and what the tool said. Tailscale shows as not installed only when its command is missing.
+- A workspace push refuses a git repository that git itself refuses, such as one with a broken config, with git's words. It used to copy the folder without git.
 
 ## Fixed
 
-- A click into a machine's display while OSMates isn't the active app makes that window key, as a click on its title bar does. The click still doesn't reach the machine. Contributed by [quannh287](https://github.com/quannh287).
-- The check for updates at launch no longer slips a day when it runs before OSMates has read your edition.
-- With scroll bars set to always show, a small machine window keeps the page it shows for a stopped or paused machine inside the window.
+- KDE Plasma 6.8 with 3D on the OSMates engine draws its desktop. It stayed black, as KWin waited on GPU timer queries that the Mac's GPU never answered.
+- A Linux desktop on the OSMates engine has one display. GNOME, KDE Plasma and Hyprland no longer list the firmware's 800 by 600 screen as an extra display named Unknown, and a click at the GNOME login screen lands under the pointer.
+- GNOME in a Retina window takes the Retina scale from the first sign-in. It could stay at 100%. KDE Plasma takes the machine's scale from the first sign-in too.
+- Linux disk images set up with openSUSE's `pbl`, systemd-boot, or GRUB without `update-grub` log kernel messages from their second start, so a kernel panic marks the machine failed.
+- Vulkan in Linux machines: barriers around transform feedback, and on sparse resources, work again. The KosmicKrisp update in 0.3.1 broke them.
+- `osmates vm type`, `type_text` and text in `input_actions` at Windows' sign-in or lock screen press Control first and wait for a text box to have the keyboard, the password box or a user name box. The first letters used to go to the lock screen. If no text box takes the keyboard, nothing is typed and the error says why.
+- Run as administrator works for a program in a Windows shared folder. Each share gets a drive letter, from Z: down. Existing machines get it the next time OSMates updates their drivers.
+- A Linux or macOS machine on Apple Virtualization with Open access starts at your Mac's MTU when it's below 1500, as on PPPoE at 1492. HTTPS to some servers stalled before.
+- Shared networks follow your Mac's VPN. When your Mac's route goes into a VPN, out of it, or to another one, each running shared network is made again on the same subnet. Its machines lose the link for 2 or 3 seconds and keep their addresses. Before, they lost their connection beyond your Mac until every machine on the network was shut down and started again.
+- HTTP/3 to a host a machine has a credential for is refused, so programs fall back to HTTPS through OSMates and the credential works. The service used to get the placeholder.
+- Connect to a Mac, Settings > Remote and `osmates remote status` say when macOS keeps OSMates off the local network, and Connect to a Mac says where to turn it on. It used to look for Macs forever.
+- `osmates remote connections` shows each MCP over HTTP client's address. It said unknown.
+- Import notices any lock another app holds on a machine's files, so a machine running in an app that locks only part of its disk isn't imported as shut down.
+- Saved memory up to 4 folders below the folder you import from marks the machine as suspended.
+- A machine window reopens at its display's size. It could reopen at the size the guest showed while it shut down, smaller than the display. A window you made bigger than 80% of the screen keeps its size.
 
 ## Known issues
 
@@ -50,7 +82,7 @@ The issues run in this order: macOS, Windows, Linux, devices and files, imported
 
 An update inside a machine to macOS 14.8.9, 15.8, 15.8.1, or 26.7.x can break it. The screen stays black, or memory is capped at about 1.75 GB. The machine window and `osmates vm info` say when memory is capped.
 
-Apple fixed it for machines updated to 26.7.2 or 15.8.2 on a Mac with macOS 27.2 or later. A machine that was never updated can still break once. On a Mac with macOS 26, the fix doesn't apply, so the snapshot is the only way back.
+Apple fixed it for machines updated to 26.7.2 or 15.8.2. The fix is confirmed only on Macs with macOS 27.2 or later. A machine that was never updated can still break once.
 
 Workaround: update your Mac first, and keep a snapshot from before the machine's update.
 
@@ -65,13 +97,39 @@ In a macOS 27 machine, iCloud Private Relay is reported to show websites your Ma
 
 No workaround yet.
 
-### Windows ISO is refused on macOS 26
+### Web pages stay blank in macOS 27
 
-On a Mac with macOS 26, OSMates 0.2.0 can't create a Windows machine. After it copies the ISO, creation fails with "`<file>` is not Microsoft's ISO image of Windows: it has no UDF volume." The ISO is fine. The cause is an [OSMates bug](https://github.com/osmates/osmates/issues/417).
+In a macOS 27 machine with fewer than 4 CPUs, Safari and apps that show web pages draw nothing. Pages load, but stay white. The cause is a [WebKit bug](https://bugs.webkit.org/show_bug.cgi?id=323881). Apple has fixed it in WebKit, but macOS 27.2.1 doesn't have the fix yet.
 
-The next beta fixes it. macOS 27 isn't affected.
+Workaround: give the machine 4 CPUs or more, as [Change CPUs and memory](https://osmates.com/docs/settings#change-cpus-and-memory) explains.
 
-No workaround yet.
+```sh
+osmates vm set dev --cpus 4
+```
+
+To keep fewer CPUs, run this in the machine's Terminal, then quit and open the app again:
+
+```sh
+defaults write -g WebKit2GPUProcessForDOMRendering -bool true
+```
+
+### macOS machine uses more memory after it resumes
+
+After a macOS machine resumes from saved memory, its process on your Mac is reported to grow past the machine's memory, and to keep growing. A machine with 20 GB reached 25 to 40 GB.
+
+Workaround: shut the machine down and start it again, instead of suspending it.
+
+### Beta updates are missing in a macOS 27.2.1 machine
+
+In a macOS 27.2.1 machine, Software Update is reported to offer no beta updates. Signing in with the Apple Account and developer account of your Mac doesn't help.
+
+Workaround: create the machine from a macOS beta restore image from [Apple's developer site](https://developer.apple.com/download/). Choose **macOS from an IPSW File** in New Machine, or add `--ipsw` to `osmates vm create`.
+
+### Push notifications don't reach macOS machines
+
+macOS 26 and 27 machines are reported to get no push notifications (APNs). An MDM profile installs, but nothing else arrives, and iMessage and Platform SSO don't work. It's [reported fixed](https://developer.apple.com/forums/thread/840500) in macOS 27.3 beta, where MDM enrollment works. Platform SSO and iMessage aren't confirmed yet.
+
+Workaround: for MDM, create the machine from a macOS 27.3 beta restore image from [Apple's developer site](https://developer.apple.com/download/).
 
 ### Smart App Control blocks the Windows guest agent
 
@@ -83,73 +141,74 @@ Workaround: follow [Allow the Windows guest agent](https://osmates.com/docs/wind
 
 Windows has OpenGL 1.1 by default, and some programs need more.
 
-Workaround: install Microsoft's compatibility pack for OpenGL 4.6, as [Use 3D graphics](https://osmates.com/docs/windows-use#use-3d-graphics) explains.
+Workaround: [turn 3D acceleration off](https://osmates.com/docs/windows-graphics#turn-3d-acceleration-off), then install Microsoft's compatibility pack for OpenGL 4.6 from the Microsoft Store.
+
+### Windows program needs Direct3D 12 or 9
+
+With 3D acceleration on, Direct3D 12 and Direct3D 9 have no device on your Mac's GPU yet, so programs that need them fail to start.
+
+Workaround: [turn 3D acceleration off](https://osmates.com/docs/windows-graphics#turn-3d-acceleration-off). Windows then runs them in software.
 
 ### Windows stalls around snapshots
 
-A snapshot, clone, `osmates run`, or deletion can stall a busy Windows machine with a fragmented disk. After about 40 seconds, reads fail and programs can end. If a critical program ends, Windows stops with bugcheck `0xEF`.
+A snapshot, a clone, `osmates run`, or a snapshot's deletion can stall a busy Windows machine with a fragmented disk. After about 40 seconds, reads fail and programs can end. If a critical program ends, Windows stops with bugcheck `0xEF`.
 
-Workaround: shut the machine down before you snapshot, clone, or delete it. To prevent the stall, compact the disk while the machine is stopped.
+When the running machine's disk is in 300,000 pieces or more, a snapshot, a clone, or a snapshot's deletion in the app shows **Shut Down and Compact** first. `osmates snapshot create`, `osmates snapshot delete`, and `osmates vm clone` refuse such a machine unless you add `--force`. `osmates run` goes ahead.
 
-1. Run `osmates vm info dev` and look for a fragmented disk.
-2. Shut the machine down and run `osmates vm compact dev`.
+Workaround: click **Shut Down and Compact** if you see it. Otherwise, shut the machine down before you snapshot it, clone it, or delete a snapshot, and compact its disk while it's stopped.
+
+1. Run `osmates vm info dev` and look for a disk in many pieces.
+2. Run `osmates vm stop dev`, then `osmates vm compact dev`, which waits for the shutdown.
 
 ### Windows logs BitLocker errors 24641 and 24629
 
-Windows encrypts drive C: during setup, then logs BitLocker-Driver event 24641 twice at every start. C: still unlocks. With BitLocker on the TPM, it also logs event 24629 at every start. The machine's firmware doesn't clear its memory when Windows restarts.
+A Windows machine installed by OSMates 0.3.1 or earlier, or a clone of one, encrypted drive C: during setup. It logs BitLocker-Driver event 24641 twice at every start. Machines installed since keep device encryption off and don't log it.
+
+With BitLocker on the TPM, Windows also logs event 24629 at every start. The machine's firmware doesn't clear its memory when Windows restarts. Both events are harmless, and C: still unlocks.
 
 No workaround yet.
 
-### Windows loses typed letters at the sign-in screen
-
-After about 35 seconds without input, the Windows sign-in screen goes back to its lock screen. The next letters typed only dismiss the lock screen, `osmates vm type` included.
-
-Workaround: run `osmates vm sign-in dev`, which first sends a key that types nothing. If you type another way, send such a key yourself, such as with `osmates vm key dev control`.
-
 ### If a read from a Windows shared folder fails
 
-A read can fail with "Error performing inpage operation", mostly when many reads run at once or your Mac is busy. The file on your Mac is fine. The cause is a [virtio-win viofs driver bug](https://github.com/virtio-win/kvm-guest-drivers-windows/issues/1659).
+A read can fail with "Error performing inpage operation", mostly when many reads run at once or your Mac is busy. The file on your Mac is fine. The cause is a [virtio-win viofs driver bug](https://github.com/virtio-win/kvm-guest-drivers-windows/issues/1659). virtio-win has fixed it in their code, but no release has the fix yet.
 
 Workaround: read the file again, or repeat the folder copy. `osmates vm copy` and `osmates vm clipboard read --files` retry by themselves, but a folder copy can still fail.
 
-### Program in a Windows shared folder won't run as administrator
+### Linux machine can't suspend or keep memory in a snapshot
 
-**Run as administrator** on a program in a shared folder fails before Windows asks for permission. Windows says "The volume does not contain a recognized file system."
-
-Workaround: copy the program to the machine's disk, such as to your Downloads folder, and run it as administrator from there.
-
-### Linux guest isn't using its USB controller
-
-A Linux machine with a display reports that the guest isn't using its USB controller. The guest's kernel has no xHCI driver.
+On Apple Virtualization, a Linux machine with a display can't suspend or keep its memory in a snapshot without its kernel's xHCI driver. **Suspend** is dimmed, and quitting the machine can only shut it down. The reason reads "its guest has no driver for the USB controller its keyboard and pointer use". Disk images with a kernel built for clouds, such as Debian's `genericcloud`, have no such driver.
 
 Workaround: use an image from the library, or install a kernel with xHCI support.
 
 ### Linux console log has no kernel messages
 
-Images set up with `grubby` or `update-grub`, such as Debian, Ubuntu, and Fedora, log kernel messages from the second start. Others, such as openSUSE and Alpine, may not. A kernel panic then doesn't show in `osmates vm info` or mark the machine `failed`.
+On Apple Virtualization, a machine made from a disk image logs kernel messages from its second start, not its first. An Alpine image never does, and neither does an imported machine whose kernel options don't name `hvc0`. A kernel panic then doesn't show in `osmates vm info` or mark the machine `failed`. Machines on the OSMates engine log from their first start.
 
-Workaround: in the image's boot loader, add `console=hvc0 console=tty0` to the kernel options, in that order, then restart the machine.
+openSUSE starts with `quiet`, so its log shows only errors and panics.
 
-### GNOME or KDE picks the wrong scale
+Workaround: in the machine's boot loader, add `console=hvc0 console=tty0` to the kernel options, in that order, then restart the machine.
 
-With [3D acceleration](https://osmates.com/docs/linux-graphics) on, a Linux desktop learns the display's size and can pick its own scale from it. GNOME keeps 100% in a window of about 800 by 450 or 800 by 500 points. Before you resize its window on the OSMates engine, KDE Plasma may pick about 130%, or 225% with Retina on.
+### GNOME stays at 100% in a small Retina window
 
-Workaround: resize the window, which sets 100%, or 200% with Retina on. Or set the scale in the desktop's display settings.
+GNOME before 50.2, which Ubuntu 26.04 LTS still had in December 2026, offers 200% only on a display of at least 800 by 480 points. In a smaller window with Retina on, GNOME draws at 100%, so everything looks half its size.
 
-### Linux desktop shows an extra display
+Workaround: make the window at least 800 by 480 points.
 
-On the OSMates engine, GNOME, KDE Plasma, and Hyprland list the firmware's 800 by 600 screen as one more display, named Unknown. No window shows it, but apps can open on it, and windows from a display you remove can move to it. At the GNOME login screen, a click lands to the right of the pointer.
+### Vulkan programs fail on Debian 13
 
-Workaround: turn the display off in the desktop.
+On a Debian 13 machine with [3D acceleration](https://osmates.com/docs/linux-graphics#use-3d-acceleration) and `mesa-vulkan-drivers` installed, Vulkan programs can fail with `ERROR_OUT_OF_HOST_MEMORY`. Mesa's Venus driver, which runs Vulkan on your Mac's GPU, needs Linux 7.2 or later on Apple Virtualization. Debian 13 runs Linux 6.12.
 
-- On Omarchy, add this line to `~/.config/hypr/monitors.lua`, then restart the machine:
+On the OSMates engine, Venus works from the second start with that kernel. During the first, the machine's window shows **Vulkan Off Until Restart**. A Debian 13 Desktop created after OSMates 0.3.1 has it from its first start. Debian 13's Mesa 25.0.7 gives Venus no swapchain, so Vulkan windows draw on lavapipe, Mesa's Vulkan driver that runs on the machine's processors.
 
-  ```lua
-  hl.monitor({ output = "Unknown-1", disabled = true })
-  ```
+Workaround: on the OSMates engine, choose **Machine > Restart** once. A restart from inside the guest keeps Vulkan off. On Apple Virtualization, run Vulkan programs on lavapipe, or don't install `mesa-vulkan-drivers`.
 
-- On KDE Plasma, run `kscreen-doctor output.Unknown-1.disable` in a terminal. Plasma keeps this for the current number of displays, so run it again after you change the number.
-- GNOME has no workaround yet.
+To run the programs you start from a terminal on lavapipe:
+
+```sh
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+```
+
+`VK_ICD_FILENAMES` takes the same path.
 
 ### A camera or microphone doesn't attach
 
@@ -159,15 +218,49 @@ Workaround: attach the device to a Windows machine, or to a Linux machine on the
 
 ### Shared folder doesn't report deleted files
 
-On Linux and macOS, a file deleted at the top of a shared folder doesn't notify guest file watchers, such as inotify. Deletions in subfolders do. Windows isn't affected.
+On Apple Virtualization, a file deleted or moved away at the top of a shared folder doesn't notify guest file watchers, such as inotify. Deletions in subfolders do. Windows and Linux on the OSMates engine aren't affected.
 
 Workaround: keep watched files in a subfolder of the share.
 
 ### Imported Linux machine has no network
 
-An imported machine gets a new network card. It keeps its MAC address only if the other app's settings gave one. Network settings tied to the old interface or address leave it disconnected, but the guest agent still works.
+An imported machine gets a new network card, often under a new name, such as `enp0s1`. It keeps its MAC address only if the other app's settings gave one. Network settings tied to the old card leave the guest without an address, and `osmates vm info` says so. The guest agent still works.
 
-Workaround: update the guest's network settings for the new interface with `osmates vm exec`. Or create a new machine from the disk, and cloud-init sets up its network. Replace `<file>` with the disk:
+Workaround: set up the new card in the guest's network settings. `osmates vm exec` runs these commands as root without a network. First find the card's name:
+
+```sh
+osmates vm exec dev -- ip -br link
+```
+
+Then run the commands for the guest's network settings, with the card's name in place of `enp0s1`. With NetworkManager, as Fedora and Ubuntu Desktop use:
+
+```sh
+osmates vm exec dev -- nmcli connection add type ethernet ifname enp0s1 con-name wired
+osmates vm exec dev -- nmcli connection up wired
+```
+
+With netplan, as Ubuntu Server uses:
+
+```sh
+osmates vm exec dev -- netplan set "ethernets.imported={match: {name: enp0s1}, dhcp4: true}"
+osmates vm exec dev -- netplan apply
+```
+
+With systemd-networkd and no netplan:
+
+```sh
+osmates vm exec dev -- sh -c 'printf "[Match]\nName=enp0s1\n\n[Network]\nDHCP=yes\n" > /etc/systemd/network/10-imported.network'
+osmates vm exec dev -- systemctl restart systemd-networkd
+```
+
+With ifupdown, as Debian's installer sets it up without a desktop:
+
+```sh
+osmates vm exec dev -- sh -c 'printf "allow-hotplug enp0s1\niface enp0s1 inet dhcp\n" >> /etc/network/interfaces'
+osmates vm exec dev -- ifup enp0s1
+```
+
+Or create a new machine from the disk, and cloud-init sets up its network. Replace `<file>` with the disk:
 
 ```sh
 osmates vm create dev --image <file>
@@ -175,7 +268,7 @@ osmates vm create dev --image <file>
 
 ### Import doesn't detect a running machine
 
-Import refuses a machine that's running, but can't always tell. Some apps leave no lock, and saved memory deep in subfolders can go unnoticed.
+Import refuses a machine that's running or suspended, but can't always tell. An app that holds no lock on a running machine's files goes unnoticed. So does saved memory more than 4 folders below the folder you choose, or in a folder tree with thousands of files.
 
 Workaround: shut the machine down in its original app before you import it.
 
@@ -191,19 +284,13 @@ Workaround: run `sudo pfctl -E` in Terminal, then start the machine again. This 
 2. Click **Firewall** and turn the firewall on.
 3. Click **Options**, turn on **Enable stealth mode**, then restart your Mac.
 
-### Shared network has no connection after a VPN turns on or off
-
-Machines on a shared network keep the route your Mac had when the network started. When a VPN turns on or off while they run, they keep an address but lose their connection beyond your Mac. Machines on their own NAT network reconnect by themselves.
-
-Workaround: shut down every machine on the network, then start them again.
-
 ### Connections stall when your Mac's MTU is below 1500
 
-Machines send packets of up to 1500 bytes. If your Mac's connection has a smaller MTU, as some PPPoE connections do at 1492, large packets are lost. Connections stall or reset, and HTTPS from Debian 13 or Arch Linux can fail with "Connection reset by peer".
+If your Mac's connection has an MTU below 1500, as some PPPoE connections do at 1492, a machine's full-size packets are lost. Connections stall or reset, and HTTPS from Debian 13 or Arch Linux can fail with "Connection reset by peer".
 
-This affects Linux and macOS machines that started with Open access. To let OSMates handle it for one run, start the machine Blocked, then change it to Open. Speed is lower. Turning on MSS clamping in your router's PPPoE or WAN settings fixes every device behind it.
+This affects Linux and macOS machines on Apple Virtualization that started with Open access. One on its own network starts at your Mac's MTU. It's affected only when that MTU drops after it started or was suspended, such as when a VPN turns on. One on a shared network stays at 1500. Turning on MSS clamping in your router's PPPoE or WAN settings fixes every device behind it.
 
-Workaround: lower the machine's MTU to your Mac's.
+Workaround: restart a machine on its own network, which then starts at your Mac's MTU. On a shared network, start the machine Blocked, then change it to Open, which lowers its speed. Or lower the machine's MTU to your Mac's:
 
 1. On your Mac, run `route -n get <server>` for a server the machine can't reach. For IPv6, run `route -n get -inet6 <address>`.
 2. Read the `mtu` value. If it's 0, run `ifconfig <interface>` and use its `mtu` value.
@@ -212,19 +299,23 @@ Workaround: lower the machine's MTU to your Mac's.
 
 ### Credential is refused on a machine with Open access
 
-A [granted credential](https://osmates.com/docs/credentials) fails with a 401 on a machine on the OSMates engine with Open access. The program reached the host directly, with HTTP/3 (QUIC) or its own name lookup, such as DNS over HTTPS. The service got the placeholder.
+A [granted credential](https://osmates.com/docs/credentials) fails with a 401 on a machine on the OSMates engine with Open access. A program reached the host directly, with its own name lookup, such as DNS over HTTPS, or through a VPN in the machine. The service got the placeholder. HTTP/3 to a granted host is refused, so programs fall back to HTTPS through OSMates.
 
-Workaround: set the machine's network access to **Allowed Destinations Only** and allow the credential's hosts. Programs then fall back to HTTPS.
+Workaround: set the machine's network access to **Allowed Destinations Only** and allow the credential's hosts. A DNS over HTTPS server or a VPN server is then out of reach unless you allow it.
 
 ### Machine can't reach port 49152 on your Mac
 
-While a machine has a [granted credential](https://osmates.com/docs/credentials), connections to port 49152 on your Mac get OSMates' certificate revocation list. A `tcp host:49152` rule doesn't change that.
+While a machine has a [granted credential](https://osmates.com/docs/credentials), connections to port 49152 at your Mac's address on the machine's network get OSMates' certificate revocation list.
 
-Workaround: run the service on another port.
+Workaround: connect to your Mac's address on your local network instead, such as `192.168.1.20:49152`. With limited access, allow it with the rule `tcp host:49152`. Or run the service on another port.
 
 ### Linux controls have no position
 
-Wayland doesn't expose window positions, and GTK 4 gives positions relative to its window. `screen_elements` and `osmates vm elements` return these controls without boxes. On Wayland, no control has one.
+`screen_elements` and `osmates vm elements` return some Linux controls without boxes:
+
+- Controls of GTK 4 apps, such as Files, Settings, and zenity, on every desktop. GTK 4 gives positions that leave out its containers' borders and padding, so a box would miss its control.
+- Controls on a Wayland desktop other than Hyprland, KDE Plasma 6, and GNOME in an Ubuntu 26.04 LTS Desktop created after OSMates 0.3.1.
+- Controls in a window that another window of the same app matches by title and size.
 
 Workaround: act on the returned references with `element_action` or `osmates vm act`. Or find text boxes with `screen_text` and click those coordinates.
 
@@ -246,17 +337,11 @@ These icon views use exo, whose accessibility support doesn't load with GTK 3. T
 
 Workaround: in Thunar, choose **View > Detailed List**. In Settings Manager, use `set_value` on the search field until one result is left, then press Return with `input_actions`. Or click the item's text box from `screen_text`.
 
-### MCP client can't connect to localhost
-
-The server doesn't listen on IPv6 `::1`. A client that resolves `localhost` to `::1` can fail without trying IPv4.
-
-Workaround: use `http://127.0.0.1:7330/mcp`. See [Serve MCP over HTTP](https://osmates.com/docs/mcp-http).
-
 ### Mac isn't found when pairing
 
-**Connect to a Mac** finds Macs on the local network. Both Macs need local network permission, and the other Mac needs **This Network** on. A VPN doesn't carry the announcements.
+**Connect to a Mac** lists the Macs that announce themselves on the local network, with **This Network** on. A VPN doesn't carry these announcements, so a Mac you reach only through a VPN isn't listed.
 
-Workaround: type the other Mac's name or address in **Connect to a Mac**, or run `osmates remote pair --to <address>`. A VPN address works. If you refused local network access, choose **Apple menu > System Settings**, then click **Privacy & Security**. Click **Local Network**, then turn on **OSMates**.
+Workaround: type the other Mac's name or address in **Connect to a Mac**, or run `osmates remote pair --to <address>`. A VPN address works.
 
 ### Paired Mac is unreachable while asleep
 
@@ -264,23 +349,33 @@ Connections to a paired Mac run in its login session, so a sleeping or logged-ou
 
 Workaround: stay logged in on the Mac with the machines. A running machine can keep it awake. See [Keep a machine running while you're away](https://osmates.com/docs/power#keep-a-machine-running-while-youre-away).
 
-### Keychain asks for the pairing key again
-
-Builds from source and Debug builds get a new signature with each build, so Keychain asks again. Your pairings stay saved.
-
-Workaround: follow [Restore access to this Mac's key](https://osmates.com/docs/remote#restore-access-to-this-macs-key).
-
 ## Open-source software
 
-- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/OSMates-0.3.1.spdx.json), SPDX 2.3
-- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
-- [winfsp-2.1-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
+- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates-0.4.0.spdx.json), SPDX 2.3
+- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
+- [winfsp-2.1-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
 
 ## Earlier version
 
-- [OSMates 0.3.0](https://github.com/osmates/osmates/releases/download/v0.3.0-beta.1/OSMates-0.3.0.dmg), the release before this one
+- [OSMates 0.3.1](https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/OSMates-0.3.1.dmg), the release before this one
 - [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
 ]]></description>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates-0.4.0.dmg" length="82449959" type="application/octet-stream" sparkle:edSignature="G+LD+zaUgD29QC/9/W/gQNaeidy9ZpecDNYXhbl6izctC/2U4x7QHknHvJjy1PDfk8S6sK+mqKMkXZNDR1qDBg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.3.1.delta" sparkle:deltaFrom="0.3.1" length="22855854" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="DjO/QmY8cYxTZC95MiWZqCLNVeSt47m4xdTaQTaHrstwzZpRpTPaNFosjoc1ocSFux1Z1iXBEC7qJ2ji6auUAA=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.3.0.delta" sparkle:deltaFrom="0.3.0" length="24234522" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="54N2T/b2RTqT6Tr1qr4MF8TwsH1YBJSWpkC1AjplsKRHmqp5x1J1tzHUO05iYCFMxLv0/THOGkfX+ni3UMRlDg=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.2.0.delta" sparkle:deltaFrom="0.2.0" length="29230250" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Ql4FLz95hY8iEUjyV/GXJvZP4uVtMFxLdERVVI3ZaLoVtp1Ev2ner4VHlHFhk850mRqPW7RaSLkAY54GBlMjDQ=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="41361450" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Rs9rzaJEFOuCqHA8vel2pNoHoPZnkILgAs2O7LWq/WxMdStM425iytjQqzDF0w/jBh55MB4P3nRPOZvYaeT+BA=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
+            <title>0.3.1</title>
+            <pubDate>Sun, 06 Dec 2026 18:10:14 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>0.3.1</sparkle:version>
+            <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/OSMates-0.3.1.dmg" length="68981265" type="application/octet-stream" sparkle:edSignature="3RhnTLhINpTVsOoCmSy6AhPGNq2aJQQ2L6KCbLlxhZlVyHuyRF0XL3a0Kp3hJnrbsB8KWnQbpZBY0Xrn9QwLAg=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/osmates/osmates/releases/download/v0.3.1-beta.1/OSMates0.3.1-0.3.0.delta" sparkle:deltaFrom="0.3.0" length="10398030" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="PHfONJ+ivULEQErNoIlDWlrqv+tttYSXJlcU3xwn7fLZnuyd7WyPp9RRAu3OQnE/V7O1JcXmSy3NasV0HjuIAA=="/>
@@ -303,19 +398,6 @@ Workaround: follow [Restore access to this Mac's key](https://osmates.com/docs/r
             </sparkle:deltas>
         </item>
         <item>
-            <title>0.2.0</title>
-            <pubDate>Sat, 05 Dec 2026 07:07:36 +0700</pubDate>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.2.0</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.2.0-beta.1/OSMates-0.2.0.dmg" length="67283985" type="application/octet-stream" sparkle:edSignature="NbIZrIQDIVjDDfsZOjXj23/ShZSS7NO7sFclwOqY5oYWH/wvsjBtoc8HoW50SD8IxNynwsIFZsenUA+qJIIUAg=="/>
-            <sparkle:deltas>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.2.0-beta.1/OSMates0.2.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="26570666" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Goa/a7oqWvnriahYk6+xz2cDVUOWgQVhMo6Drxatez2MH0q236XneBV46LM4x9Ngb5+WQce9x06Z/mddieq1Ag=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
             <title>0.1.0</title>
             <pubDate>Wed, 02 Dec 2026 19:01:34 +0700</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -327,6 +409,6 @@ Workaround: follow [Restore access to this Mac's key](https://osmates.com/docs/r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: rsAq61TYhye/ZgPUhJjWXQQoZYH1b76wtc0c1XfWOndj9YbsTBepEpCf/pAlV5mLoASIun16efF0Dmh8hi3MAQ==
-length: 22774
+edSignature: YNCfmA00B2QeVNnt3+10tyJEwVTAOdKFDXBS/3zEg0RsV1g5TcxbFo/Zw/T7ZDM4l4ZXuak+PFvBGapFimSHDg==
+length: 35545
 -->

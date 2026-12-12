@@ -139,13 +139,14 @@ the Mac's clock fails there and nowhere else. Time a test needs passes on a cloc
 - Code that waits on time takes the clock it counts, as a `Clock` parameter or its `Timing`'s or `Limits`' `clock`, and
   the real one by default. `VirtualMachineRunner` and `VirtualMachineSupervisor` count every wait, deadline and age of a
   run on their `Timing.clock`, the suspending clock unless a test gives another (ADR-0109), and the runner hands its
-  clock to a macOS set-up and to its displays' changes, whose tries after a sign-in last 5 seconds of it. A job's wait
-  for its end or its output, and a throwaway run's waits for its clone's start and desktop, count on the supervisor's
-  clock. Guest agent replies, MCP limits, Virtualization.framework's start limit, vmnet calls, a pairing dial, keyboard
-  turns and handovers, a network link's cycle, a recording's looks, the notices' hang and memory waits, the summary of
-  a guest's refused requests, Activity's tail interval, a forward's UDP idle, retries and notices, and a diagnostics
-  collection's bounds wait the same way. Leases, the agent pointer's pace and a sign-in's verification and focus
-  rounds stay on the Mac's time, and so do the runner's re-checks of its own state every 50 to 100 ms, whose deadlines
+  clock to a macOS set-up and to its displays' changes, whose tries after a sign-in last 5 seconds of it. A sign-in's
+  waits, its fixed ones before and after Control, its focus rounds and its verification's looks, a job's wait for its
+  end or its output, a throwaway run's waits for its clone's start and desktop, and a stop's waits for the agent and the
+  diff of a workspace count on the supervisor's clock. Guest agent replies, MCP limits, Virtualization.framework's start
+  limit, vmnet calls, a pairing dial, keyboard turns and handovers, a network link's cycle, a recording's looks, the
+  notices' hang and memory waits, the summary of a guest's refused requests, Activity's tail interval, a forward's UDP
+  idle, retries and notices, and a diagnostics collection's bounds wait the same way. Leases and the agent pointer's
+  pace stay on the Mac's time, and so do the runner's re-checks of its own state every 50 to 100 ms, whose deadlines
   count on its clock.
 - A test hands such code a `ManualClock` from `OSMatesTesting`, waits until `sleepers` says the code waits on it, with
   `untilSleepers(_:)` rather than a timed `eventually`, and moves it with `advance(by:)`. A limit is checked on that clock: moved to just short of it, the

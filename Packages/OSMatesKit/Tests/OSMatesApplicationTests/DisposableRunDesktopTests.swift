@@ -5,24 +5,27 @@ import OSMatesTesting
 import Testing
 
 // A throwaway clone's program on its desktop (ADR-0041): the run waits for the clone to settle and signs in. The run
-// counts its start and its settle on osmatesd's clock, which only the test moves, and the guest changes at the run's
-// waits for its agent: the first is the start's, each after it one look of the settle. A busy runner only slows a run.
+// counts its start, its settle and its sign-in's waits on osmatesd's clock, which only the test moves, and the guest
+// changes at the run's waits for its agent: the first is the start's, each after it one look of the settle. A busy
+// runner only slows a run.
 @Suite(.timeLimit(.minutes(1))) struct DisposableRunDesktopTests {
     let launcher = FakeWorkerLauncher()
     let store = FakeMachineStore()
     let host = FakeHostFileSystem()
     let control = FakeMachineControl(guest: FakeGuestAgent { _ in GuestCommandResult(exitCode: 0) })
     let clock = ManualClock()
+    let timing: VirtualMachineSupervisor.Timing
     let supervisor: VirtualMachineSupervisor
 
     init() {
+        timing = VirtualMachineSupervisor.Timing(
+            signInSettle: .milliseconds(100), signInQuiet: .milliseconds(1), signInVerification: .milliseconds(500),
+            rejoinGrace: .milliseconds(10), signInFocus: .milliseconds(300), signInFocusRound: .milliseconds(20),
+            clock: clock)
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: launcher, library: .fake(store: store),
             hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1",
-            timing: VirtualMachineSupervisor.Timing(
-                signInSettle: .milliseconds(100), signInQuiet: .milliseconds(1),
-                signInVerification: .milliseconds(500), rejoinGrace: .milliseconds(10),
-                signInFocus: .milliseconds(300), signInFocusRound: .milliseconds(20), clock: clock))
+            timing: timing)
     }
 
     // Windows needs 4 GiB, which a clone checks (ADR-0079).
@@ -95,6 +98,17 @@ import Testing
         control.performed.filter { $0 == .type(text) }.count
     }
 
+    // A sign-in's bound that passes while nothing changes: each step waits until a wait of the sign-in sleeps until
+    // `at`, then moves the clock past the bound that ends at `to`. Nothing else moves the clock meanwhile.
+    func passes(_ steps: [(at: Duration, to: Duration)]) -> Task<Void, Never> {
+        Task { [clock] in
+            for step in steps {
+                guard await clock.untilSleeper(dueAt: ManualClock.Instant(offset: step.at)) else { return }
+                clock.advance(by: clock.now.duration(to: ManualClock.Instant(offset: step.to)))
+            }
+        }
+    }
+
     @Test
     func runsOnTheDesktopOfAThrowawayClone() async throws {
         let source = try await source(.macOS)
@@ -134,13 +148,15 @@ import Testing
         #expect(control.guest.commands.last?.runsOnDesktop == true)
     }
 
-    // The retried sign-in types again, replacing what the box held (ADR-0145). The first one's verification ends on
-    // the Mac's clock.
+    // The retried sign-in types again, replacing what the box held (ADR-0145). The first one's verification looks
+    // once, and its bound passes.
     @Test
     func signsInAgainAfterASignInThatSawNobody() async throws {
         let source = try await source(.windows)
         control.guest.session = GuestSessionState(isGraphical: true, showsLoginScreen: true)
         signsIn(at: 2)
+        let verifying = passes([(at: timing.signInPoll, to: timing.signInVerification)])
+        defer { verifying.cancel() }
 
         let status = try await run(desktopRun(["winver.exe"]), from: source)
 
@@ -150,11 +166,18 @@ import Testing
     }
 
     // After a refused password LogonUI's OK keeps the keyboard, so the password is typed once, not at every attempt.
+    // The first verification's bound passes after one look, then the second attempt's focus rounds' after one round.
     @Test
     func failsADesktopRunThatCannotSignIn() async throws {
         let source = try await source(.windows)
         control.guest.setLoginFocus([.passwordBox, .otherControl])
         control.guest.session = GuestSessionState(isGraphical: true, showsLoginScreen: true)
+        let verified = timing.signInVerification
+        let bounds = passes([
+            (at: timing.signInPoll, to: verified),
+            (at: verified + timing.signInFocusRound, to: verified + timing.signInFocus),
+        ])
+        defer { bounds.cancel() }
 
         let status = try await run(desktopRun(["winver.exe"]), from: source)
 
@@ -165,11 +188,14 @@ import Testing
         #expect(control.guest.commands.isEmpty)
     }
 
+    // The focus rounds' bound passes after one round.
     @Test
     func failsADesktopRunWhosePasswordBoxNeverHasTheKeyboard() async throws {
         let source = try await source(.windows)
         control.guest.session = GuestSessionState(isGraphical: true, showsLoginScreen: true)
         control.guest.setLoginFocus([.nothing])
+        let rounds = passes([(at: timing.signInFocusRound, to: timing.signInFocus)])
+        defer { rounds.cancel() }
 
         let status = try await run(desktopRun(["winver.exe"]), from: source)
 

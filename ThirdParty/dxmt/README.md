@@ -49,11 +49,17 @@ amendment).
     Direct3D 12: it maps a window of the embedder's shared memory as an `ID3D12Heap` of type upload, readback or
     custom, and a buffer placed on it is a no-copy Metal buffer over those pages, which keep the mapping alive after
     the heap goes; a texture can't be placed on it.
+  - `eec93ca` gives a freed staging buffer's Metal buffer to the next staging allocation of its length and options,
+    four kept at most. Windows' Notepad makes a staging texture of its text box and frees it twice at each paint, and
+    a fresh Metal buffer each time faulted its pages in on the GPU's copy into it and again on the CPU's read, which
+    the render server's map makes. A reused buffer keeps its contents, as D3D11 leaves a staging resource's undefined
+    without initial data, and never leaves the process, which runs one guest context.
 
-  The series' own test is `tests/native`, an offscreen Direct3D 11 suite that runs on the Mac: 181 checks pass on
-  `c93d9b7`, with the same results and image checksums as on the previous head `50db4cc`, from device creation and
-  feature levels to draws, compute, queries, fences with the embedder's events, BC uploads and the embedder's shared
-  memory behind dynamic buffers. It has no Direct3D 12 checks.
+  The series' own test is `tests/native`, an offscreen Direct3D 11 suite that runs on the Mac: 216 checks pass on
+  `eec93ca`, from device creation and feature levels to draws, compute, queries, fences with the embedder's events, BC
+  uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which reads each GPU copy whole
+  over reused staging buffers, a freed texture's contents in the next of its size (its one check that fails on
+  `c93d9b7`), and initial data over them. It has no Direct3D 12 checks.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device, serializes a root signature through its own calling convention and imports a heap whose

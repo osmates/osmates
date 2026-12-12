@@ -169,12 +169,27 @@ final class VirglDevice {
     private enum HostAnswer: Sendable, CustomStringConvertible {
         case mapped(UInt32, cache: UInt32)
         case unmapped(UInt32, then: AfterUnmap)
+        case dropped(GPUKeptMemory)
 
         var description: String {
             switch self {
             case .mapped(let id, _): "a map of blob \(id)"
             case .unmapped(let id, _): "an unmap of blob \(id)"
+            case .dropped: "an unmap of a kept mapping"
             }
+        }
+    }
+
+    // A blob's mapping the guest unmapped, left where the guest saw it: the render server gives a destroyed blob's
+    // memory, zeroed, to the context's next blob of its size, and the guest's driver often puts that blob at the same
+    // offset, which then needs no map and finds its stage 2 entries already there.
+    private struct Kept {
+        var start: UInt64
+        var length: UInt64
+        var memory: GPUKeptMemory
+
+        func overlaps(_ start: UInt64, _ length: UInt64) -> Bool {
+            self.start < start + length && start < self.start + self.length
         }
     }
 
@@ -240,6 +255,11 @@ final class VirglDevice {
     // The request whose reply waits for the host's answer; there is one at most, as later requests are held.
     private var awaiting: Pending?
     private var hostOperations = 0
+    // Oldest first.
+    private var kept: [Kept] = []
+    // Kept mappings on their way out, which a stop lets go of without the host's answer.
+    private var dropping: [GPUKeptMemory] = []
+    static let keptMappings = 4
     // A stop makes the answers still to come no one's.
     private var epoch = 0
     private var held: [Held] = []
@@ -247,6 +267,9 @@ final class VirglDevice {
     private(set) var isResetting = false
     // The renderer's last fence id; a test starts it near the wrap.
     var lastFence: UInt32 = 0
+    // Whether vrend has had work since the device's last renderer fence, the one a later fence can wait for instead.
+    private var vrendWork = false
+    private var lastGLFence: UInt32?
     private var stream: UnsafeMutableRawBufferPointer?
     // What each scanout that shows a blob shows of it, and the rows copied out of it before the renderer takes them.
     private var blobScanouts: [Int: GPUScanoutBlob] = [:]
@@ -387,7 +410,12 @@ final class VirglDevice {
         _ request: GPURequest, on queue: GPUQueue, backing: [GPUMemoryRegion]?,
         deliver: @escaping @Sendable (Data) -> Void
     ) {
+        if case .resourceMapBlob(let id, let offset) = request.command, dropKept(inTheWayOf: id, at: offset) {
+            held.insert(.request(request, backing, deliver), at: 0)
+            return
+        }
         counters.requests += 1
+        if touchesVrend(request) { vrendWork = true }
         let reply = handle(request, on: queue, backing: backing)
         if let reply {
             noteRefusal(request.header.type, reply)
@@ -455,10 +483,15 @@ final class VirglDevice {
                 deliver(reply)
             }
             return entry
+        case .device where !vrendWork:
+            entry = Pending(fence: lastGLFence, reply: reply, header: header, deliver: deliver)
+            pending.append(entry)
         case .device:
             lastFence = lastFence == UInt32.max ? 1 : lastFence + 1
             if renderer.createFence(lastFence) {
                 counters.fencesCreated += 1
+                vrendWork = false
+                lastGLFence = lastFence
                 entry = Pending(fence: lastFence, reply: reply, header: header, deliver: deliver)
                 pending.append(entry)
             } else {
@@ -500,6 +533,7 @@ final class VirglDevice {
 
     // Each fence signalled covers those before it; ids wrap, so an earlier one is less than 2^31 behind.
     private func fenceSignaled(_ fence: UInt32) {
+        if let last = lastGLFence, Int32(bitPattern: last &- fence) <= 0 { lastGLFence = nil }
         for entry in pending where !entry.isSignaled {
             guard let own = entry.fence else { continue }
             guard Int32(bitPattern: own &- fence) <= 0 else { break }
@@ -545,6 +579,9 @@ final class VirglDevice {
             for (id, resource) in resources where resource.isMapped {
                 unmap(id, then: .nothing)
             }
+            let dropped = kept
+            kept.removeAll()
+            dropped.forEach(drop)
             // A map the host has not answered yet is unmapped once it answers.
             isResetting = hostOperations > 0
         }
@@ -564,7 +601,15 @@ final class VirglDevice {
             for entry in ranges.entries {
                 memory.unmap(at: entry.start, length: entry.end - entry.start) { _ in }
             }
+            for entry in kept {
+                memory.unmap(at: entry.start, length: entry.length) { _ in }
+            }
         }
+        for memory in kept.map(\.memory) + dropping {
+            renderer.release(memory)
+        }
+        kept.removeAll()
+        dropping.removeAll()
         hostOperations = 0
         forget()
         finishReset()
@@ -573,6 +618,8 @@ final class VirglDevice {
     private func dropWaiting() {
         pending.removeAll()
         ringPending.removeAll()
+        vrendWork = true
+        lastGLFence = nil
         awaiting = nil
         held.removeAll()
     }
@@ -616,6 +663,26 @@ final class VirglDevice {
         renderer.reset()
         isResetting = false
         runHeld()
+    }
+
+    private func touchesVrend(_ request: GPURequest) -> Bool {
+        func server(_ capset: UInt32) -> Bool { Self.serverCapsets.contains(capset) }
+        let inServer = contexts[request.header.context].map { server($0.capset) } ?? false
+        switch request.command {
+        case .getDisplayInfo, .getEDID, .getCapsetInfo, .setScanout, .setScanoutBlob, .resourceFlush, .updateCursor,
+            .moveCursor:
+            return false
+        case .contextCreate(let contextInit, _):
+            return !server(contextInit & GPUProtocol.Capset.mask)
+        case .resourceCreateBlob, .contextDestroy, .submit3D:
+            return !inServer
+        case .contextAttachResource(let id), .contextDetachResource(let id):
+            return !inServer || !(resources[id].map { $0.blob != nil && server($0.capset) } ?? true)
+        case .resourceUnref(let id), .resourceMapBlob(let id, _), .resourceUnmapBlob(let id):
+            return !(resources[id].map { $0.blob != nil && server($0.capset) } ?? false)
+        default:
+            return true
+        }
     }
 
     // MARK: - Commands
@@ -693,7 +760,7 @@ final class VirglDevice {
         case .resourceUnref(let id):
             guard let resource = resources[id] else { return reply(GPUResponse.invalidResource) }
             // The renderer lets the memory go once the guest no longer sees it.
-            if resource.isMapped {
+            if resource.isMapped, !keep(id) {
                 unmap(id, then: .destroy)
                 return nil
             }
@@ -711,6 +778,9 @@ final class VirglDevice {
         case .resourceUnmapBlob(let id):
             guard let resource = resources[id] else { return reply(GPUResponse.invalidResource) }
             guard resource.isMapped else { return reply(GPUResponse.unspecified) }
+            if keep(id) {
+                return reply(GPUResponse.noData)
+            }
             unmap(id, then: .reply)
             return nil
         case .setScanout(let rectangle, let scanoutID, let id):
@@ -1190,7 +1260,19 @@ final class VirglDevice {
             )
             return reply(GPUResponse.invalidParameter)
         }
-        guard ranges.bytes + blob.size <= UInt64(limits.mappedBytes) else { return reply(GPUResponse.outOfMemory) }
+        guard ranges.bytes + keptBytes + blob.size <= UInt64(limits.mappedBytes) else {
+            return reply(GPUResponse.outOfMemory)
+        }
+        if let index = kept.firstIndex(where: { $0.start == offset && $0.length == blob.size }),
+            let mapping = renderer.adopt(kept[index].memory, forBlob: id)
+        {
+            kept.remove(at: index)
+            try? mapped?.insert(resource: id, offset: offset, length: blob.size)
+            resources[id]?.isMapped = true
+            counters.mappedBytes = Int(mapped?.bytes ?? 0)
+            counters.mapsKept += 1
+            return GPUReply.mapInfo(for: header, cache: mapping.cache)
+        }
         guard let mapping = renderer.mapBlob(id, length: Int(blob.size), capset: resource.capset) else {
             rendererFailed("a map of blob \(id)", context: nil)
             return reply(GPUResponse.unspecified)
@@ -1228,6 +1310,57 @@ final class VirglDevice {
             done: whenHostAnswers(.unmapped(id, then: then)))
     }
 
+    // Leaves a Direct3D blob's memory where the guest saw it, as only that render server reuses a blob's memory;
+    // false when the renderer cannot keep its mapping.
+    private func keep(_ id: UInt32) -> Bool {
+        guard sharedMemory != nil, resources[id]?.capset == GPUProtocol.Capset.direct3D,
+            let range = mapped?.range(of: id), let memory = renderer.keepMemory(ofBlob: id)
+        else { return false }
+        _ = mapped?.remove(resource: id)
+        resources[id]?.isMapped = false
+        kept.append(Kept(start: range.lowerBound, length: range.upperBound - range.lowerBound, memory: memory))
+        counters.mappedBytes = Int(mapped?.bytes ?? 0)
+        if kept.count > Self.keptMappings {
+            drop(kept.removeFirst())
+        }
+        return true
+    }
+
+    private var keptBytes: UInt64 { kept.reduce(0) { $0 + $1.length } }
+
+    // Kept mappings a map would land on or alias, or that leave it no room under the limit, unmapped first; true while
+    // the host answers, during which the map waits.
+    private func dropKept(inTheWayOf id: UInt32, at offset: UInt64) -> Bool {
+        guard !kept.isEmpty, let blob = resources[id]?.blob else { return false }
+        let memory = renderer.memory(ofBlob: id)
+        var doomed: [Kept] = []
+        kept.removeAll { entry in
+            let reusable = entry.start == offset && entry.length == blob.size && entry.memory.memory == memory
+            let away = !reusable && (entry.overlaps(offset, blob.size) || entry.memory.memory == memory)
+            if away {
+                doomed.append(entry)
+            }
+            return away
+        }
+        let room = UInt64(limits.mappedBytes) - min(UInt64(limits.mappedBytes), mapped?.bytes ?? 0)
+        while !kept.isEmpty, keptBytes + blob.size > room {
+            doomed.append(kept.removeFirst())
+        }
+        let before = hostOperations
+        doomed.forEach(drop)
+        return hostOperations > before
+    }
+
+    private func drop(_ entry: Kept) {
+        guard let memory = sharedMemory else {
+            renderer.release(entry.memory)
+            return
+        }
+        hostOperations += 1
+        dropping.append(entry.memory)
+        memory.unmap(at: entry.start, length: entry.length, done: whenHostAnswers(.dropped(entry.memory)))
+    }
+
     // The renderer's memory of the blob goes, once the guest no longer sees it.
     private func release(_ id: UInt32) {
         guard mapped?.remove(resource: id) != nil else { return }
@@ -1250,6 +1383,19 @@ final class VirglDevice {
             Self.logger.error(
                 "The host-visible region refused \(answer.description, privacy: .public): \(failure, privacy: .public)"
             )
+        }
+        if case .dropped(let memory) = answer {
+            // The host refuses an unmap only of a machine that is gone, so the memory is no one's either way.
+            dropping.removeAll { $0.bytes == memory.bytes }
+            renderer.release(memory)
+            if isResetting {
+                if hostOperations == 0 {
+                    finishReset()
+                }
+            } else {
+                runHeld()
+            }
+            return
         }
         if isResetting {
             // A map from before the reset that the host made is unmapped too.
@@ -1278,6 +1424,8 @@ final class VirglDevice {
             if case .destroy = then {
                 destroyResource(id)
             }
+        case .dropped:
+            return
         }
         if let entry = awaiting {
             awaiting = nil

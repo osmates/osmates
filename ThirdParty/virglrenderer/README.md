@@ -23,8 +23,9 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   carried for it until 2026-12-06). It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
   or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream and `122b36e1`
-  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits and the shared image series
-  have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for upstream:
+  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the shared image series and
+  `77429ed0` have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for
+  upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -178,6 +179,19 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     offers for a library with and without `D3D12CreateDevice`, the switch on and off, and
     `offersDXMTsDirect3D12OnlyWithTheSwitch` the set for `make dxmt`'s library, 0xF7 with the switch and 0xB6 without
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
+  - `77429ed0` neptune: give a destroyed blob's memory, zeroed, to the context's next blob of its size, for the
+    Direct3D series and not for upstream. The Windows 3D driver maps each new staging texture through a new pool blob
+    and frees the last, twice in each of Notepad's paints, so every map copied into fresh memory, which the render
+    server faulted in as it copied and the guest again through stage 2. A blob the context made, mappable and neither
+    shareable nor cross-device, whose fd no D3D library took (a D3D11 buffer's bind or a D3D12 heap import), leaves
+    its memory zeroed in the context's cache of two when it goes, also when its last pin goes after the destroy; the
+    next blob of that size takes the latest, and the oldest goes when a third comes. The worker keeps the guest's
+    mapping of the old blob where it was, and a map of the new one at that offset takes it as it is (ADR-0193 point
+    7). `tests/` starts no render server on macOS, so
+    `VirglRendererTests.givesADestroyedBlobsMemoryZeroedToTheNextOfItsSize`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`) has a Direct3D context make, map,
+    fill and free a 1 MiB blob, then make and map another at the same offset: the device keeps the mapping, the memory
+    is the same and reads zero, and a shareable blob after it gets memory of its own.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), which only a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses; the worker starts
   none, so virglrenderer keeps no fence thread on macOS and the worker's polling retires Venus' fences from the shared

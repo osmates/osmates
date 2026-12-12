@@ -106,4 +106,115 @@ import Testing
         renderer.signal(5, context: 1, ring: 40)
         #expect(replies.withLock { $0.last.flatMap(R.fence) } == 5)
     }
+
+    // MARK: - Fences of the device's timeline
+
+    // A Windows driver's blob and context requests reach no GL work, so their fences wait for no renderer fence.
+    @Test func answersAFencedRequestAtOnceWhenNoGLWorkCameSinceTheLastFence() {
+        let device = makeDevice()
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        #expect(type(device, R.createBlob(3, context: 1, fence: 9)) == 0x1100)
+        #expect(replies.withLock { $0.last.flatMap(R.fence) } == 9)
+        #expect(renderer.current.fences.isEmpty && device.counters.pendingFences == 0)
+    }
+
+    // Once vrend has work, the next fence is the renderer's, and a later one with no work of its own waits for it.
+    @Test func aFencedRequestAfterGLWorkWaitsForTheRenderersFence() {
+        let device = makeDevice()
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        #expect(type(device, R.contextCreate(2, contextInit: 2)) == 0x1100)
+        #expect(type(device, R.submit(2, [0], fence: 10)) == nil)
+        #expect(type(device, R.createBlob(3, context: 1, fence: 11)) == nil, "behind the VIRGL context's work")
+        #expect(renderer.current.fences == [1], "one renderer fence for both")
+        renderer.signal(1)
+        #expect(replies.withLock { $0.suffix(2).map(R.fence) } == [10, 11])
+        #expect(type(device, R.createBlob(4, context: 1, fence: 12)) == 0x1100, "nothing since")
+        #expect(device.counters.fencesCreated == 1)
+    }
+
+    // MARK: - Kept mappings
+
+    // The render server gives a destroyed blob's memory to the context's next blob of its size, and the driver puts
+    // that blob where the last one was: the mapping stays, so the guest finds its pages already mapped.
+    @Test func keepsABlobsMappingForTheNextBlobOnTheSameMemory() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70, 4: 70] }
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        #expect(type(device, R.createBlob(3, context: 1)) == 0x1100)
+        #expect(type(device, R.mapBlob(3, at: 8192)) == nil)
+        region.answer()
+        #expect(type(device, R.unmapBlob(3)) == 0x1100, "answered at once")
+        #expect(type(device, R.unref(3)) == 0x1100)
+        #expect(region.current.mapped[8192]?.length == 16384, "the guest still sees it")
+        #expect(type(device, R.createBlob(4, context: 1)) == 0x1100)
+        #expect(type(device, R.mapBlob(4, at: 8192)) == 0x1106, "no map to wait for")
+        #expect(region.current.operations == [.map(offset: 8192, length: 16384)])
+        #expect(renderer.current.maps[4] == 16384 && renderer.current.kept == 0 && device.counters.mapsKept == 1)
+        #expect(type(device, R.unmapBlob(4)) == 0x1100)
+        device.reset()
+        region.answer()
+        #expect(region.current.mapped.isEmpty && renderer.current.kept == 0)
+        #expect(renderer.current.violations.isEmpty && region.current.violations.isEmpty)
+    }
+
+    // Other memory where a kept mapping is, or the same memory elsewhere, unmaps the kept one first.
+    @Test func unmapsAKeptMappingBeforeAnotherMapLandsThere() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70, 4: 71, 5: 71] }
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        for id: UInt32 in [3, 4, 5] {
+            #expect(type(device, R.createBlob(id, context: 1)) == 0x1100)
+        }
+        #expect(type(device, R.mapBlob(3, at: 0)) == nil)
+        region.answer()
+        #expect(type(device, R.unmapBlob(3)) == 0x1100)
+        #expect(type(device, R.mapBlob(4, at: 0)) == nil, "it waits for the kept mapping's unmap")
+        #expect(region.current.operations.last == .unmap(offset: 0, length: 16384))
+        region.answer()
+        #expect(region.current.operations.last == .map(offset: 0, length: 16384))
+        region.answer()
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1106)
+        #expect(type(device, R.unmapBlob(4)) == 0x1100)
+        #expect(type(device, R.mapBlob(5, at: 16384)) == nil, "the same memory elsewhere")
+        #expect(region.current.operations.suffix(1) == [.unmap(offset: 0, length: 16384)])
+        region.answer(1)
+        region.answer()
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1106 && device.counters.mapsKept == 0)
+        #expect(renderer.current.kept == 0 && renderer.current.violations.isEmpty && region.current.violations.isEmpty)
+    }
+
+    // A VIRGL or Venus blob's memory is no render server's to give again, so its unmap goes as before.
+    @Test func keepsNoMappingOfAnotherContextsBlob() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70] }
+        #expect(type(device, R.contextCreate(1, contextInit: 4)) == 0x1100)
+        #expect(type(device, R.createBlob(3, context: 1)) == 0x1100)
+        #expect(type(device, R.mapBlob(3, at: 0)) == nil)
+        region.answer()
+        #expect(type(device, R.unmapBlob(3)) == nil)
+        region.answer()
+        #expect(region.current.mapped.isEmpty && renderer.current.kept == 0)
+    }
+
+    // A stop lets go of kept mappings with the rest, one on its way out among them, without the host's answers.
+    @Test func aStopLetsGoOfKeptMappings() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70, 4: 71, 5: 72] }
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        for id: UInt32 in [3, 4, 5] {
+            #expect(type(device, R.createBlob(id, context: 1)) == 0x1100)
+        }
+        for id: UInt32 in [3, 4] {
+            #expect(type(device, R.mapBlob(id, at: UInt64(id - 3) * 16384)) == nil)
+            region.answer()
+            #expect(type(device, R.unmapBlob(id)) == 0x1100)
+        }
+        #expect(type(device, R.mapBlob(5, at: 0)) == nil, "waits for the kept one there to go")
+        // A stopped machine reads nothing, so its memory may go before the region's answer.
+        renderer.region = nil
+        device.stop()
+        region.answer()
+        #expect(renderer.current.kept == 0 && renderer.current.violations.isEmpty)
+        #expect(region.current.mapped.isEmpty)
+    }
 }

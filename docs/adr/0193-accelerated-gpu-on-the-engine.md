@@ -272,10 +272,9 @@ date: 2026-11-12
   buffer for the GPU's copy and the render server's read, the render server's blob for its copy, and the guest's
   stage 2 for its first touch of the 26 MB, 7.4 ms; and the blob requests around it waited for a vrend fence each,
   about 1.3 ms. A map and first touch took 23 to 29 ms (median), against 4 to 5 ms for a texture kept. With point
-  3's fences, point 7's kept mappings and the render server's reused memory they take 10 to 15 ms, the first touch
-  0.1 ms; what is left over a kept texture is DXMT's fresh Metal buffer and the guest's own blob requests. Notepad's
-  paint at 3840 by 1934 went from 45 ms (median) to 27 ms, against 14 ms on the 2D display, and at 2600 by 1600 from
-  31 to 18 ms (ADR-0249).
+  3's fences, point 7's kept mappings, the render server's reused memory and DXMT's reused staging buffers they take
+  7 to 10 ms, the first touch 0.1 ms. Notepad's paint at 3840 by 1934 took 45 to 51 ms (median) and takes 21 ms,
+  against 14 ms on the 2D display, and at 2600 by 1600 31 to 33 ms and 14 ms (ADR-0249).
 - A test-signed driver loads in a Debug build's clone, never in a Release build's machine. Every build installs the
   Microsoft-signed Windows 3D driver package on a Windows machine's accelerated GPU (the amendment of 2026-12-07),
   but on a Debug build's clone with Secure Boot off, which keeps its developer's driver.

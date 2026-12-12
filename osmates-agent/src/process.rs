@@ -670,12 +670,14 @@ mod tests {
         release(&id).unwrap();
     }
 
+    // The pump stops at the limit however late it runs, and the program, with more to write, waits.
     #[test]
     fn a_process_that_floods_its_output_waits_for_the_host() {
         let size = 3 * MAX_HELD;
         let id = start(params(&["head", "-c", &size.to_string(), "/dev/zero"]));
-        assert!(wait(&id, 500).unwrap().running);
         let record = PROCESSES.find(&id).unwrap();
+        record.until_held(Stream::Stdout, MAX_HELD);
+        assert!(wait(&id, 500).unwrap().running);
         assert_eq!(record.held_bytes(Stream::Stdout), MAX_HELD);
         let mut offset = 0;
         loop {
@@ -862,33 +864,30 @@ mod tests {
         release(&id).unwrap();
     }
 
+    // The time limit kills it: `sleep` would end by itself 30 s on, with status 0.
     #[test]
     fn kills_a_process_that_runs_too_long() {
-        let started = Instant::now();
         let id = start(StartParams {
             timeout_ms: Some(300),
-            ..params(&["sh", "-c", "echo started; sleep 30"])
+            ..params(&["sleep", "30"])
         });
         let status = finish(&id);
-        assert!(started.elapsed() < Duration::from_secs(5));
         assert!(status.timed_out);
         assert_eq!(status.signal, Some(libc::SIGKILL));
-        assert_eq!(text(&id, Stream::Stdout), "started\n");
         release(&id).unwrap();
     }
 
+    // The time limit comes once the shell has exited, as a deadline of real time may not on a busy runner.
     #[test]
     fn kills_background_processes_that_keep_the_output_open() {
-        let started = Instant::now();
-        let id = start(StartParams {
-            timeout_ms: Some(300),
-            ..params(&["sh", "-c", "sleep 30 & echo done"])
-        });
+        let id = start(params(&["sh", "-c", "sleep 30 & echo done"]));
+        let exited = finish(&id);
+        assert_eq!((exited.exit_code, exited.timed_out), (Some(0), false));
+        PROCESSES.find(&id).unwrap().reach_time_limit();
         assert_eq!(text(&id, Stream::Stdout), "done\n");
-        assert!(started.elapsed() < Duration::from_secs(5));
         let status = finish(&id);
         assert_eq!(status.exit_code, Some(0));
-        assert!(status.timed_out);
+        assert!(status.timed_out, "the output was still open");
         release(&id).unwrap();
     }
 

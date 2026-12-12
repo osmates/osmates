@@ -335,9 +335,12 @@ extension VirtualMachineSupervisorTests {
         #expect(control.displayWaits.count == waits)
     }
 
-    // Windows' agent says where its keys go, so an undrawn window takes no fixed waits and gets no note.
+    // Windows' agent says where its keys go, so an undrawn window takes no fixed waits and gets no note. Nobody signs
+    // in, and the verification's bound passes as the test moves the clock past it at its first look.
     @Test func aWindowsSignInReadsTheFocusWhileUndrawn() async throws {
-        let supervisor = answeringSupervisor()
+        let clock = ManualClock()
+        let supervisor = answeringSupervisor(clock: clock)
+        let timing = await supervisor.timing
         let machine = try await windowsMachine(supervisor)
         try await run(machine, in: supervisor, worker: 11)
         control.undrawn = "macOS drew no frame of win's window for 9 s: the Mac's displays are asleep."
@@ -345,8 +348,13 @@ extension VirtualMachineSupervisorTests {
         control.guest.setLoginFocus([.passwordBox])
         let before = control.performed.count
         let waits = control.displayWaits.count
+        let started = clock.now
 
-        let verification = try await supervisor.signIn("win", assumingLocked: false)
+        let signingIn = Task { try await supervisor.signIn("win", assumingLocked: false) }
+        defer { signingIn.cancel() }
+        #expect(await clock.untilSleeper(dueAt: started.advanced(by: timing.signInPoll)))
+        clock.advance(by: timing.signInVerification)
+        let verification = try await Self.value(of: signingIn)
 
         #expect(verification.status == .failed)
         #expect(!verification.evidence.contains("could not see the screen"))

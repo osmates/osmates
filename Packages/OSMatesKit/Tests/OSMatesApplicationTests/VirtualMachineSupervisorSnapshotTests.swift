@@ -256,6 +256,28 @@ extension VirtualMachineSupervisorTests {
         #expect(events.contains(.state(.stopped, detail: "osmatesd force-quit the worker, which had not checked in.")))
     }
 
+    // A worker that exits by itself, as at the guest's own shutdown, does so at whichever look osmatesd takes at it
+    // during the revert: the machine is off either way, and the revert goes on.
+    @Test(arguments: 1...16) func revertsAMachineWhoseWorkerExitsAsTheRevertLooks(_ look: Int) async throws {
+        let launcher = WorkerExitingAtALook()
+        let supervisor = VirtualMachineSupervisor(
+            networks: networks, launcher: launcher, library: library, hostNetwork: FakeHostNetwork(),
+            processes: processes, processIdentifier: 100, version: "1.0",
+            timing: VirtualMachineSupervisor.Timing(
+                rejoinGrace: .milliseconds(50), powerOffTimeout: .milliseconds(100),
+                forceQuitTimeout: .milliseconds(100)))
+        let machine = try await machineSavingNothingBeforeARevert(.policyOff, in: supervisor)
+        let target = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
+        _ = try await supervisor.startMachine(named: "dev")
+        _ = try await supervisor.checkIn(machine.id, worker: 7, control: control)
+        try await supervisor.report(.running, detail: nil, for: machine.id)
+        launcher.exits(7, atLook: look)
+
+        _ = try await supervisor.revert("dev", to: "clean")
+
+        #expect(await store.reverts.map(\.snapshot) == [target.id])
+    }
+
     enum LeftStopped: CaseIterable, Sendable {
         case filesFailed
         case noRoomToStart
@@ -859,5 +881,34 @@ extension VirtualMachineSupervisorTests {
         let clone = try await supervisor.clone(CloneRequest(source: "dev", name: "copy"))
 
         #expect(clone.snapshotPolicy == policy)
+    }
+}
+
+// The fake launcher's workers, one of which exits on its own just before osmatesd's `look`th look at whether it runs.
+final class WorkerExitingAtALook: WorkerLauncher {
+    let launcher = FakeWorkerLauncher()
+    private let exit = Mutex<(worker: Int32, looks: Int)?>(nil)
+
+    func exits(_ worker: Int32, atLook look: Int) {
+        exit.withLock { $0 = (worker, look) }
+    }
+
+    func launch(_ id: VirtualMachineID) async throws -> Int32 { try await launcher.launch(id) }
+    func terminate(_ worker: Int32) async { await launcher.terminate(worker) }
+    func forceTerminate(_ worker: Int32) async -> Bool { await launcher.forceTerminate(worker) }
+    func kill(_ worker: Int32) async { await launcher.kill(worker) }
+    func exited(_ worker: Int32) async { await launcher.exited(worker) }
+
+    func isRunning(_ worker: Int32) -> Bool {
+        let exits = exit.withLock { exit -> Bool in
+            guard var due = exit, due.worker == worker else { return false }
+            due.looks -= 1
+            exit = due.looks == 0 ? nil : due
+            return due.looks == 0
+        }
+        if exits {
+            launcher.exit(worker)
+        }
+        return launcher.isRunning(worker)
     }
 }

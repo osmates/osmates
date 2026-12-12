@@ -1332,8 +1332,9 @@ extension VirtualMachineSupervisorTests {
         }
     }
 
+    // The focus rounds' bound counts on a clock only the test moves, so a busy runner does not shorten the first wait.
     @Test func signsInWithThePasswordFromTheKeychain() async throws {
-        let supervisor = makeSupervisor()
+        let supervisor = makeSupervisor(clock: ManualClock())
         let machine = try await windowsMachine(supervisor)
         try await run(machine, in: supervisor, worker: 11)
         control.guest.session = GuestSessionState(isGraphical: true, showsLoginScreen: true)

@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Metal
+import OSMatesTesting
 import OSMatesVirgl
 import Testing
 
@@ -20,9 +21,8 @@ struct RenderServerTests {
         kill(pid, 0) == -1 && errno == ESRCH
     }
 
-    static func read(_ file: URL) -> String? {
-        try? String(contentsOf: file, encoding: .utf8)
-    }
+    // How long a stand-in's report may pause, as long as `waitUntil` waits.
+    static let standInWait = Duration.seconds(10)
 
     @Test func liesInTheBundle() {
         let server = RenderServer.inBundle(
@@ -176,16 +176,18 @@ struct RenderServerTests {
         }
     }
 
-    // Only the socket and three variables cross, none of the worker's descriptors or environment.
-    @Test func startsWithNothingOfTheWorkers() throws {
-        let out = FileManager.default.temporaryDirectory.appending(path: "osmates-render-server-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+    // Only the socket and three variables cross, none of the worker's descriptors or environment. The stand-in reports
+    // through the socket, read as it comes, not through files a throttled process writes late.
+    @Test func startsWithNothingOfTheWorkers() async throws {
         let server = try StandIn.server(
             script: """
-                /usr/bin/env > '\(out.path)/environment'
-                /bin/pwd > '\(out.path)/folder'
-                /bin/ls /dev/fd > '\(out.path)/descriptors.part'
-                /bin/mv '\(out.path)/descriptors.part' '\(out.path)/descriptors'
+                {
+                    /usr/bin/env
+                    echo --
+                    /bin/pwd
+                    echo --
+                    /bin/ls /dev/fd
+                } >&"$2"
                 """)
         let null = open("/dev/null", O_RDONLY)
         let leaked = dup2(null, 200)
@@ -198,13 +200,15 @@ struct RenderServerTests {
             process.stop()
             close(socket)
         }
-        let descriptors = out.appending(path: "descriptors")
-        #expect(Self.waitUntil { FileManager.default.fileExists(atPath: descriptors.path) })
-        let listed = Set((Self.read(descriptors) ?? "").split(separator: "\n").compactMap { Int($0) })
+        let (report, ended) = await LoopbackPeer(borrowing: socket).readUntilClosed(within: Self.standInWait)
+        #expect(ended, "the stand-in's report ended")
+        let parts = report.components(separatedBy: "--\n")
+        try #require(parts.count == 3, "\(report)")
+        let listed = Set(parts[2].split(separator: "\n").compactMap { Int($0) })
         #expect(!listed.contains(200), "a descriptor the worker left open")
         #expect(listed.isSuperset(of: [0, 1, 2]))
         let environment = Dictionary(
-            (Self.read(out.appending(path: "environment")) ?? "").split(separator: "\n").map { line in
+            parts[0].split(separator: "\n").map { line in
                 let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
                 return (parts[0], parts.count > 1 ? parts[1] : "")
             }, uniquingKeysWith: { first, _ in first })
@@ -214,21 +218,27 @@ struct RenderServerTests {
         for name in ["OSMATES_RENDER_SERVER_CANARY", "HOME", "TMPDIR", "USER"] {
             #expect(environment[name] == nil, "\(name)")
         }
-        #expect(Self.read(out.appending(path: "folder")) == "/\n")
+        #expect(parts[1] == "/\n")
     }
 
-    // The server and every process it starts share a group, which `stop` ends.
-    @Test func endsTheServerAndItsProcesses() throws {
-        let out = FileManager.default.temporaryDirectory.appending(path: "osmates-render-group-\(UUID().uuidString)")
-        let server = try StandIn.server(script: "/bin/sleep 600 & echo $! > '\(out.path)'; wait")
+    // The server and every process it starts share a group, which `stop` ends. The stand-in names its child through
+    // the socket.
+    @Test func endsTheServerAndItsProcesses() async throws {
+        let server = try StandIn.server(script: #"/bin/sleep 600 & echo $! >&"$2"; wait"#)
         let (process, socket) = try RenderServerProcess.launch(server)
         defer { close(socket) }
         var type: Int32 = 0
         var length = socklen_t(MemoryLayout<Int32>.size)
         #expect(getsockopt(socket, SOL_SOCKET, SO_TYPE, &type, &length) == 0 && type == SOCK_STREAM)
         #expect(getpgid(process.pid) == process.pid)
-        #expect(Self.waitUntil { Self.read(out).flatMap { Int32($0.trimmingCharacters(in: .newlines)) } != nil })
-        let child = try #require(Self.read(out).flatMap { pid_t($0.trimmingCharacters(in: .newlines)) })
+        let peer = LoopbackPeer(borrowing: socket)
+        var line = ""
+        while !line.hasSuffix("\n") {
+            let read = try await peer.read(within: Self.standInWait)
+            try #require(!read.isEmpty, "the stand-in ended before it named its child")
+            line += String(decoding: read, as: UTF8.self)
+        }
+        let child = try #require(pid_t(line.trimmingCharacters(in: .newlines)))
         #expect(getpgid(child) == process.pid, "its child is in its group")
         #expect(!process.hasEnded)
         process.stop()

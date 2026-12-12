@@ -456,19 +456,22 @@ extension VirtualMachineSupervisor {
     }
 
     // A worker that has not checked in cannot be asked, so it is force-quit, which it answers as a forced stop
-    // (ADR-0060), not quit as the Dock does, which may ask or suspend (ADR-0091).
+    // (ADR-0060), not quit as the Dock does, which may ask or suspend (ADR-0091). One that exited by itself since the
+    // revert looked, as at the guest's own shutdown, left its machine off already.
     private func turnOffForRevert(_ machine: MachineConfiguration) async throws {
-        reapExitedWorkers()
-        if let record = records[machine.id], !record.status.state.isFinal, record.control == nil,
-            let worker = record.status.workerProcessIdentifier ?? record.launched
-        {
+        guard isActive(machine.id), let record = records[machine.id] else { return }
+        if record.control == nil, let worker = record.status.workerProcessIdentifier ?? record.launched {
             records[machine.id]?.poweringOff = true
             update(machine.id) { $0.state = .stopping }
             await forceQuit(
                 worker, of: machine.id, name: machine.name,
                 because: "osmatesd force-quit the worker, which had not checked in.")
         } else {
-            try await forceStop(machine.id, keepingThumbnail: false)
+            do {
+                try await forceStop(machine.id, keepingThumbnail: false)
+            } catch ServiceError.unknownMachine where !isActive(machine.id) {
+                return
+            }
         }
         guard try await waitUntilFinal(machine.id, timeout: timing.turnOffWait) else {
             throw ServiceError.controlFailed("\(machine.name) did not turn off.")

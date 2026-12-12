@@ -5,7 +5,8 @@ import OSMatesExpectations
 import OSMatesTesting
 import Testing
 
-// Workspaces as jobs, and a throwaway run's workspace, whose diff the run takes itself (ADR-0082 point 12).
+// Workspaces as jobs, and a throwaway run's workspace, whose diff the run takes itself (ADR-0082 point 12). osmatesd's
+// bounds count on a clock only the test moves, so a stop's wait for the clone's agent ends at the agent's answer.
 @Suite(.timeLimit(.minutes(1))) struct JobQueueWorkspaceTests {
     let store = FakeMachineStore()
     let host = FakeHostFileSystem()
@@ -31,7 +32,8 @@ import Testing
             networks: FakeNetworkProvider(), launcher: launcher, library: library, hostNetwork: FakeHostNetwork(),
             processes: FakeProcessMonitor(), processIdentifier: 1, version: "1",
             timing: VirtualMachineSupervisor.Timing(
-                rejoinGrace: .milliseconds(10), stopTimeout: .seconds(5), workspaceAgentWait: .milliseconds(500)),
+                rejoinGrace: .milliseconds(10), stopTimeout: .seconds(5), workspaceAgentWait: .milliseconds(500),
+                clock: ManualClock()),
             workspaceTools: WorkspaceSync.Tools(
                 git: git, host: host, diffs: URL(filePath: "/Users/me/Diffs"), silence: .seconds(2)))
         jobs = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: host, startTimeout: .seconds(5))

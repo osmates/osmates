@@ -438,21 +438,28 @@ import Testing
         #expect(again.date.timeIntervalSince(first.date) >= timing.repeatAfter.timeInterval - 0.05)
     }
 
+    // The second hang comes due within the half hour and waits for the rest of it, which the answer ends.
     @Test func anAnswerBeforeTheHalfHourEndsTellsNothing() async throws {
         let id = VirtualMachineID()
         source.set([listed(id, "dev")])
-        var timing = Self.short
-        timing.repeatAfter = .milliseconds(500)
+        let clock = ManualClock()
+        let timing = halfHour(clock)
         let (notices, running) = makeNotices(timing)
         defer { running.cancel() }
+        let (hang, rest) = (timing.hangWait, timing.repeatAfter)
 
         note(notices, .guestUnresponsive, id, "dev")
+        #expect(await clock.untilSleeper(dueAt: ManualClock.Instant(offset: hang)))
+        clock.advance(by: hang)
         try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { seen.count == 1 }
         note(notices, .agentConnected(agent: "0.2.0"), id, "dev")
         note(notices, .guestUnresponsive, id, "dev")
-        try await Task.sleep(for: timing.hangWait * 2)
+        #expect(await clock.untilSleeper(dueAt: ManualClock.Instant(offset: hang * 2)))
+        clock.advance(by: hang)
+        #expect(await clock.untilSleeper(dueAt: ManualClock.Instant(offset: hang + rest)), "the rest of the half hour")
         note(notices, .agentConnected(agent: "0.2.0"), id, "dev")
-        try await Task.sleep(for: timing.repeatAfter * 2)
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) { clock.sleepers == 0 }
+        clock.advance(by: rest)
         try await settle(notices)
 
         #expect(seen.filter { !$0.isWithdrawn }.count == 1)

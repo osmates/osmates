@@ -111,11 +111,12 @@ public actor VirtualMachineSupervisor {
     public struct Timing: Sendable {
         // How long the firmware has to start Windows Setup.
         public var setupBootTimeout: Duration
-        // How long the login screen gets to settle before each key, how still it has to stand, and how long the guest
-        // gets to sign in after the password.
+        // How long the login screen gets to settle before each key, how still it has to stand, how long the guest gets
+        // to sign in after the password, and how often its agent is asked meanwhile.
         public var signInSettle: Duration
         public var signInQuiet: Duration
         public var signInVerification: Duration
+        public var signInPoll: Duration
         // How long a restarted daemon waits for workers to rejoin before it deletes ephemeral machines without one,
         // and calls an installation without its worker interrupted.
         public var rejoinGrace: Duration
@@ -195,7 +196,8 @@ public actor VirtualMachineSupervisor {
         public init(
             setupBootTimeout: Duration = .seconds(60), signInSettle: Duration = .seconds(10),
             signInQuiet: Duration = .milliseconds(300),
-            signInVerification: Duration = .seconds(20), rejoinGrace: Duration = VirtualMachineSupervisor.rejoinGrace,
+            signInVerification: Duration = .seconds(20), signInPoll: Duration = .milliseconds(200),
+            rejoinGrace: Duration = VirtualMachineSupervisor.rejoinGrace,
             thumbnailReuse: Duration = .seconds(2), thumbnailSaving: Duration = .seconds(30),
             finalThumbnail: Duration = .seconds(2), installTimeout: Duration = .seconds(2 * 60 * 60),
             setUpTimeout: Duration = .seconds(30 * 60), desktopSetUpTimeout: Duration = .seconds(60 * 60),
@@ -240,6 +242,7 @@ public actor VirtualMachineSupervisor {
             self.signInSettle = signInSettle
             self.signInQuiet = signInQuiet
             self.signInVerification = signInVerification
+            self.signInPoll = signInPoll
             self.rejoinGrace = rejoinGrace
             self.thumbnailReuse = thumbnailReuse
             self.thumbnailSaving = thumbnailSaving
@@ -1248,9 +1251,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     private func finishStop(
         of machine: MachineConfiguration, diffTo path: String, with sync: WorkspaceSync, resuming: Bool
     ) async {
-        let (wait, whole) = (timing.workspaceAgentWait, timing.workspaceDiffAtStop)
+        let (wait, whole, clock) = (timing.workspaceAgentWait, timing.workspaceDiffAtStop, timing.clock)
         do {
-            let result = try await withDeadline(whole) { () -> WorkspaceDiffResult? in
+            let result = try await withDeadline(whole, on: clock) { () -> WorkspaceDiffResult? in
                 if resuming {
                     try await self.endPersonsPause(of: machine.id, within: wait)
                 }
@@ -1260,7 +1263,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 // A diff that ended meanwhile may have been a throwaway run's, which let the workspace go.
                 guard await self.library.machine(id: machine.id)?.workspace != nil else { return nil }
                 do {
-                    _ = try await withDeadline(wait) { try await self.guestInfo(of: machine.id) }
+                    _ = try await withDeadline(wait, on: clock) { try await self.guestInfo(of: machine.id) }
                 } catch is DeadlineExceeded {
                     throw ServiceError.guestAgentUnavailable("its agent did not answer within \(wait.spoken)")
                 }
@@ -2570,7 +2573,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 .unverified, "The password was typed; the guest agent cannot tell who is signed in.\(unseen)")
         }
         // Asks at least once, however late this runs after the typing.
-        let deadline = SuspendingClock.now + timing.signInVerification
+        let deadline = now + timing.signInVerification
         repeat {
             if let state = try? await session(of: control, in: id), state.user != nil, !state.showsLoginScreen {
                 let user = Self.who(state.user, account: account)
@@ -2586,8 +2589,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                     break
                 }
             }
-            try await Task.sleep(for: .milliseconds(200))
-        } while SuspendingClock.now < deadline
+            try await timing.clock.sleep(for: timing.signInPoll)
+        } while now < deadline
         return Verification(
             .failed, "The guest agent still reports no one signed in; the password may be wrong.\(unseen)")
     }
@@ -2606,13 +2609,13 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     private func untilTheKeyboardReaches(
         _ boxes: Set<LoginFocus>, of id: VirtualMachineID, with control: any MachineControl, origin: InputOrigin
     ) async throws -> LoginScreenRounds {
-        let deadline = SuspendingClock.now + timing.signInFocus
+        let deadline = now + timing.signInFocus
         var focus = LoginFocus.nothing
         repeat {
-            let round = SuspendingClock.now
+            let round = now
             try await perform(
                 [.press(Keystroke(.control))], on: id, with: control, by: .osmatesd, origin: origin, frame: nil)
-            let left = max(.zero, deadline - SuspendingClock.now)
+            let left = max(.zero, deadline - now)
             focus = try await loginFocus(of: id, with: control, waiting: min(timing.signInFocusRound, left))
             if boxes.contains(focus) { return .box(focus) }
             if let state = try? await session(of: control, in: id) {
@@ -2620,9 +2623,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 if Self.showsNoLoginScreen(state) { return .noLoginScreen }
             }
             // A guest that answers before the wait ends does not set the pace of the presses.
-            let next = min(round + timing.signInFocusRound, deadline)
-            if SuspendingClock.now < next { try await Task.sleep(until: next, clock: .suspending) }
-        } while SuspendingClock.now < deadline
+            let wait = min(round + timing.signInFocusRound, deadline) - now
+            if wait > .zero { try await timing.clock.sleep(for: wait) }
+        } while now < deadline
         return .elsewhere(focus)
     }
 

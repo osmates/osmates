@@ -297,15 +297,15 @@ date: 2026-12-09
   of the queue and posts it again, and COM's loop takes the key messages after it and drops them. A spy in Notepad on
   a clone of the Windows base with 3D on, on 2026-12-12, found the WM_KEYDOWN of every lost letter taken there by
   combase, and a Win32 edit box, a RichEdit and a WPF text box of Notepad's 3840 by 1934 pixels lost none. That paint
-  takes 14 ms on the 2D display. On the accelerated GPU it took 74 to 77 ms (median), 42 to 56 ms at 2600 by 1600:
-  its 20 or so requests to the GPU each waited for the renderer's thread, which copied the 5120 by 2724 scanout twice
-  a frame (ADR-0193), 41 ms of each paint, so keys queued 79 ms behind it and, typed through the launcher at 15 keys a
-  second, 11 of 70 phrases lost 29 letters. With the scanout shown in place and the Dock tile drawn small, the paint
-  takes 45 ms (31 ms at 2600 by 1600), keys reach Notepad 0.4 ms after the press, and 133 of 140 phrases came whole
-  in 20 runs through the launcher, 7 letters lost, at a load average of 7 to 26; the machine window's 2880 by 1800
-  typed 21 of 21 whole. The drop is Notepad's and COM's. The 31 ms the paint still takes over the 2D display's is the
-  3D driver's, which maps Notepad's whole window out of the GPU and back at each paint, and the render server's copy
-  of it each way.
+  takes 14 ms on the 2D display. On the accelerated GPU it took 74 to 77 ms (median), 42 to 56 ms at 2600 by 1600,
+  and typed through the launcher at 15 keys a second 11 of 70 phrases lost 29 letters: its 20 or so requests to the
+  GPU each waited for the renderer's thread, which copied the 5120 by 2724 scanout twice a frame (ADR-0193). With the
+  scanout shown in place and the Dock tile drawn small, the paint took 45 ms (31 ms at 2600 by 1600) and 7 letters of
+  140 phrases went. What was left was the 3D driver's two maps of a new staging texture in each paint, each through a
+  new pool blob on fresh memory, with a fence on each blob request (ADR-0193). With those requests answered at once,
+  the blob's memory and mapping kept for the next and DXMT's staging buffer reused, the paint takes 21 ms (14 ms at
+  2600 by 1600), and 70 of 70 phrases came whole in 10 runs through the launcher at a load average of 2 to 7. The
+  drop is Notepad's and COM's, so a paint that runs long under the Mac's load can still meet it.
 - A restore the guest makes reaches the Mac after the guest round trip. Measured on a clone of the Windows base on
   2026-12-12 with Notepad in its launcher, the Mac's load average at 8: the agent answered `restore` 9 to 21 ms after
   the request (the helper lists the desktop's windows before it acts), the list with the window restored came 30 to

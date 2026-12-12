@@ -84,6 +84,12 @@ date: 2026-11-12
    device's queue, which writes as much as the chain has room for and returns it unless the driver reset the device
    or the machine stopped since the chain was taken. The renderer's thread never waits for `deviceLock`, which a
    reset holds while the renderer lets go of the guest's memory.
+   - A fence on the device's timeline is vrend's, which covers vrend's work alone and which the renderer's thread
+     finds done at a poll, each millisecond while a fence waits. Only a request after vrend had work gets a fence of
+     its own; a later one waits for that fence, or is answered at once when it is done. A request gives vrend no work
+     when it names a context of the render server, or a blob such a context made, or asks for the displays, an EDID,
+     a capability set's size, a scanout, a flush or the cursor; any other counts as work. The Windows 3D driver waits
+     for each of its blob requests in turn, a millisecond or more each when every one had a fence of its own.
 4. **Displays.** A Linux display's EDID gives its size at the display's scale, as on Virtualization.framework
    (ADR-0157), and the 120 Hz extension of the engine's EDID ([ADR-0189](0189-120-hz-on-the-engine.md)); another
    system's has no size. A new size of a scanout reaches the renderer before the display event the driver reads it
@@ -115,6 +121,15 @@ date: 2026-11-12
    `ERR_UNSPEC`; the renderer lets a blob's memory go only after `hv_vm_unmap` took it out of the guest (ADR-0157).
    Hypervisor.framework refuses an unmap only of a VM that is gone, as Virtualization.framework's region does, so a
    refused unmap leaves the guest nothing to see either.
+   - Kept mappings. The render server gives a destroyed Direct3D blob's memory, zeroed, to its context's next blob of
+     that size (the fork's `77429ed0`), and the Windows 3D driver puts that blob where the destroyed one was. So the
+     unmap of a Direct3D context's blob whose memory the worker mapped from shared memory itself leaves the mapping
+     where the guest saw it, the memory kept, four at most, the oldest unmapped past that; the unmap is answered at
+     once. A map at the same offset and length of a blob on the same memory object takes the kept mapping as it is,
+     with no `hv_vm_map`, and the guest's stage 2 entries for it are already there. Any other map that meets a kept
+     mapping, a map of its memory at another offset, or one that would pass the mapped-bytes limit with the kept ones
+     first unmaps them and waits for the host, so the guest never sees two memories at one offset or one memory at
+     two. A reset or a stop unmaps them; their memory goes only after that, as any blob's.
    - The VM's page is Hypervisor.framework's IPA granule, fixed when the VM is made, before any driver runs. A 3D
      driver that takes no `BLOB_ALIGNMENT`, Linux's before 7.2 or the Windows 3D driver package, places and sizes
      blobs on its own 4 KiB pages, which a stage 2 of 16 KiB pages cannot map. A machine whose GPU has the region has
@@ -251,6 +266,15 @@ date: 2026-11-12
   of its 3840 by 1934 window, about 20 requests, waited 41 ms of its 83 (ADR-0249). Shown in place, it waited 5 ms of
   56, nearly all behind the Dock tile's picture, which read the whole scanout once a second in 49 to 97 ms; the tile
   now has the renderer draw the scanout at most twice its size before reading it.
+- The Windows 3D driver maps a staging texture of Notepad's text box, 3816 by 1710 pixels, twice in each paint, each
+  a new texture through a new 32 MiB pool blob that replaces the last. Measured with a guest program that does the
+  same 20 times (`d3dmap.exe`, 2026-12-12, Mac mini M4 Pro): each map met fresh memory three times, DXMT's Metal
+  buffer for the GPU's copy and the render server's read, the render server's blob for its copy, and the guest's
+  stage 2 for its first touch of the 26 MB, 7.4 ms; and the blob requests around it waited for a vrend fence each,
+  about 1.3 ms. A map and first touch took 23 to 29 ms (median), against 4 to 5 ms for a texture kept. With point
+  3's fences, point 7's kept mappings, the render server's reused memory and DXMT's reused staging buffers they take
+  7 to 10 ms, the first touch 0.1 ms. Notepad's paint at 3840 by 1934 took 45 to 51 ms (median) and takes 21 ms,
+  against 14 ms on the 2D display, and at 2600 by 1600 31 to 33 ms and 14 ms (ADR-0249).
 - A test-signed driver loads in a Debug build's clone, never in a Release build's machine. Every build installs the
   Microsoft-signed Windows 3D driver package on a Windows machine's accelerated GPU (the amendment of 2026-12-07),
   but on a Debug build's clone with Secure Boot off, which keeps its developer's driver.

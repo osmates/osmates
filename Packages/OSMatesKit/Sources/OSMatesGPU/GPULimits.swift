@@ -86,6 +86,8 @@ public struct GPUCounters: Equatable, Sendable {
     public var mappedBytes = 0 {
         didSet { peakMappedBytes = max(peakMappedBytes, mappedBytes) }
     }
+    // Maps that found the blob's memory still where the guest had unmapped it.
+    public var mapsKept = 0
     // The most at once since the device was made, across its resets.
     public private(set) var peakContexts = 0
     public private(set) var peakServerContexts = 0

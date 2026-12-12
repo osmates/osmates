@@ -40,6 +40,15 @@ public protocol GPURenderer: AnyObject {
     func mapBlob(_ id: UInt32, length: Int, capset: UInt32) -> GPUBlobMapping?
     // Before the resource goes, and only once the guest no longer sees the memory.
     func unmapBlob(_ id: UInt32)
+    // The blob's mapping, which the guest still sees, kept past the blob instead of unmapped, for a later blob the
+    // render server gives the same memory; nil when the mapping is not the worker's own of shared memory.
+    func keepMemory(ofBlob id: UInt32) -> GPUKeptMemory?
+    // What `GPUKeptMemory.memory` would be for the blob's host memory; nil when it has none the worker maps itself.
+    func memory(ofBlob id: UInt32) -> UInt64?
+    // The kept mapping as the blob's own, when it is the blob's memory; nil leaves both as they were.
+    func adopt(_ kept: GPUKeptMemory, forBlob id: UInt32) -> GPUBlobMapping?
+    // Only once the guest no longer sees it.
+    func release(_ kept: GPUKeptMemory)
     // At least `length` bytes of a blob's host memory for the display to read, which stay until the resource goes or
     // the renderer resets; nil when the renderer holds none the worker may read.
     func displayBytes(ofBlob id: UInt32, length: Int) -> UnsafeRawPointer?
@@ -80,6 +89,19 @@ public struct GPUBlobMapping {
         self.bytes = bytes
         self.length = length
         self.cache = cache
+    }
+}
+
+// A blob's mapping kept after the blob; `memory` is the same for two mappings of the same shared memory object.
+public struct GPUKeptMemory: @unchecked Sendable {
+    public var bytes: UnsafeMutableRawPointer
+    public var length: Int
+    public var memory: UInt64
+
+    public init(bytes: UnsafeMutableRawPointer, length: Int, memory: UInt64) {
+        self.bytes = bytes
+        self.length = length
+        self.memory = memory
     }
 }
 

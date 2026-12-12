@@ -383,6 +383,57 @@ public final class VirglRenderer: GPURenderer {
 
     private static let vrendCapsets: Set<UInt32> = [0, GPUProtocol.Capset.virgl, GPUProtocol.Capset.virgl2]
 
+    public func keepMemory(ofBlob id: UInt32) -> GPUKeptMemory? {
+        guard let mapping = mappings[id], mapping.isOwn, let memory = Self.memoryObject(at: mapping.bytes) else {
+            return nil
+        }
+        mappings[id] = nil
+        return GPUKeptMemory(bytes: mapping.bytes, length: mapping.length, memory: memory)
+    }
+
+    public func memory(ofBlob id: UInt32) -> UInt64? {
+        var type: UInt32 = 0
+        var descriptor: Int32 = -1
+        guard virgl_renderer_resource_export_blob(id, &type, &descriptor) == 0, descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
+        let page = Int(getpagesize())
+        guard let bytes = mapShared(descriptor, type: type, length: page, protection: PROT_READ) else { return nil }
+        defer { munmap(bytes, page) }
+        return Self.memoryObject(at: bytes)
+    }
+
+    public func adopt(_ kept: GPUKeptMemory, forBlob id: UInt32) -> GPUBlobMapping? {
+        guard mappings[id] == nil, memory(ofBlob: id) == kept.memory else { return nil }
+        var cache: UInt32 = 0
+        if virgl_renderer_resource_get_map_info(id, &cache) != 0 {
+            cache = 0
+        }
+        mappings[id] = (kept.bytes, kept.length, true)
+        return GPUBlobMapping(bytes: kept.bytes, length: kept.length, cache: cache)
+    }
+
+    public func release(_ kept: GPUKeptMemory) {
+        munmap(kept.bytes, kept.length)
+    }
+
+    // The VM object behind a mapping in this process, which two mappings of one shared memory object share.
+    private static func memoryObject(at bytes: UnsafeMutableRawPointer) -> UInt64? {
+        var address = mach_vm_address_t(UInt(bitPattern: bytes))
+        var size: mach_vm_size_t = 0
+        var depth: natural_t = 0
+        var info = vm_region_submap_info_data_64_t()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<vm_region_submap_info_data_64_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: Int32.self, capacity: Int(count)) {
+                mach_vm_region_recurse(mach_task_self_, &address, &size, &depth, $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS, address == mach_vm_address_t(UInt(bitPattern: bytes)), info.object_id != 0
+        else { return nil }
+        return UInt64(info.object_id)
+    }
+
     private func mapShared(
         _ descriptor: Int32, type: UInt32, length: Int, protection: Int32 = PROT_READ | PROT_WRITE
     ) -> UnsafeMutableRawPointer? {

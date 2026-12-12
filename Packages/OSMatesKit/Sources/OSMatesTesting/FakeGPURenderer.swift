@@ -55,6 +55,10 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
         public var blobs: [UInt32: (blob: GPUBlob, context: UInt32, capset: UInt32)] = [:]
         // The blobs whose host memory the device holds mapped, and their lengths.
         public var maps: [UInt32: Int] = [:]
+        // The render server's memory under each blob the test names, which a later blob may get again.
+        public var memoryOf: [UInt32: UInt64] = [:]
+        // Mappings kept past their blob that the device has not released.
+        public var kept = 0
         // What a map's memory says of its caching, and how far off the Mac's pages it starts.
         public var mapCache: UInt32 = 1
         public var mapMisalignment = 0
@@ -343,6 +347,41 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
         state.withLock { $0.maps[id] = nil }
     }
 
+    public func keepMemory(ofBlob id: UInt32) -> GPUKeptMemory? {
+        guard let memoryID = current.memoryOf[id], let bytes = memory.removeValue(forKey: id) else { return nil }
+        let length = state.withLock { state in
+            defer {
+                state.maps[id] = nil
+                state.kept += 1
+            }
+            return state.maps[id] ?? 0
+        }
+        return GPUKeptMemory(bytes: bytes, length: length, memory: memoryID)
+    }
+
+    public func memory(ofBlob id: UInt32) -> UInt64? {
+        current.memoryOf[id]
+    }
+
+    public func adopt(_ kept: GPUKeptMemory, forBlob id: UInt32) -> GPUBlobMapping? {
+        guard memory[id] == nil, current.blobs[id] != nil, current.memoryOf[id] == kept.memory else { return nil }
+        memory[id] = kept.bytes
+        let cache = state.withLock { state in
+            state.maps[id] = kept.length
+            state.kept -= 1
+            return state.mapCache
+        }
+        return GPUBlobMapping(bytes: kept.bytes, length: kept.length, cache: cache)
+    }
+
+    public func release(_ kept: GPUKeptMemory) {
+        if let region, region.sees(kept.bytes, length: kept.length) {
+            violation("kept memory went while the guest still saw it")
+        }
+        kept.bytes.deallocate()
+        state.withLock { $0.kept -= 1 }
+    }
+
     // The guest's map when there is one, else memory of the fake's own, for a blob of a host's memory the test allows.
     public func displayBytes(ofBlob id: UInt32, length: Int) -> UnsafeRawPointer? {
         if let mapped = memory[id], (current.maps[id] ?? 0) >= length { return UnsafeRawPointer(mapped) }
@@ -457,6 +496,9 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
         }
         if !memory.isEmpty {
             violation("a reset with blobs mapped: \(memory.keys.sorted())")
+        }
+        if current.kept != 0 {
+            violation("a reset with \(current.kept) kept mappings")
         }
         vectors.removeAll()
         state.withLock { state in

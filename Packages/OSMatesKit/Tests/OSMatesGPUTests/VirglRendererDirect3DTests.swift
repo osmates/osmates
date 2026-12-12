@@ -134,6 +134,55 @@ extension VirglRendererTests {
         #expect(gpu.capsets == [1, 2, 4])
         #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 7), ram: TestRAM())) == 0x1205)
     }
+
+    // A Windows driver frees a pool blob and makes the next at the same place each paint: the render server gives
+    // the next its memory, zeroed, and the guest's mapping of it stays. A shareable blob's memory goes as before.
+    @Test(.enabled(if: VenusBundle.server != nil)) func givesADestroyedBlobsMemoryZeroedToTheNextOfItsSize() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let venus = try #require(VenusBundle.server)
+        let server = RenderServer(
+            executable: venus.executable, driverManifest: venus.driverManifest,
+            direct3D: venus.executable.deletingLastPathComponent().deletingLastPathComponent()
+                .appending(path: "Frameworks/\(RenderServer.direct3DLibrary)"))
+        let gpu = VirglGPU(
+            width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
+        try gpu.start { try VirglRenderer(libraries: folder, renderServer: server) }
+        defer { gpu.stop() }
+        gpu.driverReady(features: [.virgl, .edid, .resourceBlob, .contextInit])
+        let region = FakeGPUSharedMemory(size: 1 << 23, page: 4096)
+        region.update { $0.answersAtOnce = true }
+        gpu.attach(sharedMemory: region)
+        let ram = TestRAM()
+        let size: UInt64 = 1 << 20
+        func type(_ request: GPURequest) throws -> UInt32 { R.type(of: try send(gpu, request, ram: ram)) }
+        func bytes(at offset: UInt64) throws -> UnsafeMutableRawPointer {
+            try #require(region.current.mapped[offset].flatMap { UnsafeMutableRawPointer(bitPattern: $0.address) })
+        }
+
+        #expect(try type(R.contextCreate(1, name: "notepad.exe", contextInit: 7)) == 0x1100)
+        #expect(try type(R.createBlob(3, flags: 1, blob: 0, size: size, context: 1)) == 0x1100)
+        #expect(try type(R.mapBlob(3, at: 0)) == 0x1106)
+        let first = try bytes(at: 0)
+        first.initializeMemory(as: UInt8.self, repeating: 0xA5, count: Int(size))
+        #expect(try type(R.unmapBlob(3)) == 0x1100)
+        #expect(try type(R.unref(3)) == 0x1100)
+        #expect(try type(R.createBlob(4, flags: 1, blob: 0, size: size, context: 1)) == 0x1100)
+        #expect(try type(R.mapBlob(4, at: 0)) == 0x1106)
+        #expect(gpu.counters.mapsKept == 1, "the same memory where it was")
+        #expect(try bytes(at: 0) == first)
+        let reused = UnsafeRawBufferPointer(start: first, count: Int(size))
+        #expect(reused.allSatisfy { $0 == 0 }, "zeroed as a new blob's")
+
+        first.initializeMemory(as: UInt8.self, repeating: 0x5A, count: Int(size))
+        #expect(try type(R.unmapBlob(4)) == 0x1100)
+        #expect(try type(R.unref(4)) == 0x1100)
+        #expect(try type(R.createBlob(5, flags: 3, blob: 0, size: size, context: 1)) == 0x1100)
+        #expect(try type(R.mapBlob(5, at: 0)) == 0x1106)
+        #expect(gpu.counters.mapsKept == 1, "a shareable blob takes no memory back")
+        let shareable = UnsafeRawBufferPointer(start: try bytes(at: 0), count: Int(size))
+        #expect(shareable.allSatisfy { $0 == 0 } && region.current.violations.isEmpty)
+        #expect(gpu.counters.rendererErrors == 0)
+    }
 }
 
 // A dylib of an arm64 Mach-O header and an export trie with one name, at address 0: all the renderer reads of a

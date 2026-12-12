@@ -394,6 +394,11 @@ impl Record {
             return;
         }
         drop(state);
+        self.time_out();
+    }
+
+    // Past the deadline, a group that still runs or holds its output open is killed.
+    fn time_out(&self) {
         let kept = self.clipboard_to_keep();
         let mut state = self.lock();
         if !state.released && !state.finished() {
@@ -472,6 +477,26 @@ impl Record {
     #[cfg(all(test, unix))]
     pub fn held_bytes(&self, stream: Stream) -> usize {
         self.lock().held(stream).len()
+    }
+
+    // Returns once the pump holds `bytes` of the stream, or the stream ended short of them.
+    #[cfg(all(test, unix))]
+    pub fn until_held(&self, stream: Stream, bytes: usize) {
+        let state = self.lock();
+        drop(
+            self.changed
+                .wait_while(state, |state| {
+                    let held = state.held(stream);
+                    held.len() < bytes && !held.ended
+                })
+                .expect("the process lock is never poisoned"),
+        );
+    }
+
+    // The time limit's end, without waiting for its deadline.
+    #[cfg(all(test, unix))]
+    pub fn reach_time_limit(&self) {
+        self.time_out();
     }
 
     #[cfg(all(test, unix))]

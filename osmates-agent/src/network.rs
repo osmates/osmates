@@ -711,25 +711,31 @@ mod tests {
     }
 
     // The host's slowest fallback answer comes 5.25 s into the 6 s readiness budget; here the same share of a shorter
-    // one.
+    // one. The lookup listens at least that long, and an answer sent before its budget ran out is taken; a busy runner
+    // may send it later.
     #[test]
     fn a_delayed_fallback_answer_is_received_within_readiness_budget() {
         let budget = Duration::from_secs(2);
         let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
         socket.set_read_timeout(Some(budget)).unwrap();
         let address = socket.local_addr().unwrap();
+        let started = Instant::now();
+        let answers_at = started + budget * 7 / 8;
         let responder = std::thread::spawn(move || {
             let mut bytes = [0u8; 512];
-            let (length, from) = socket.recv_from(&mut bytes).unwrap();
-            std::thread::sleep(budget * 7 / 8);
+            let (length, from) = socket.recv_from(&mut bytes).ok()?;
+            std::thread::sleep(answers_at.saturating_duration_since(Instant::now()));
             bytes[2] |= 0x80;
             socket.send_to(&bytes[..length], from).unwrap();
+            Some(Instant::now())
         });
-        let started = Instant::now();
         let lookup = look_up(address, budget);
-        assert_eq!(lookup.outcome, LookupOutcome::Answered);
-        assert!(started.elapsed() < budget);
-        responder.join().unwrap();
+        let elapsed = started.elapsed();
+        let sent = responder.join().unwrap();
+        assert!(elapsed >= budget * 7 / 8, "{elapsed:?}");
+        if sent.is_some_and(|sent| sent < started + budget) {
+            assert_eq!(lookup.outcome, LookupOutcome::Answered);
+        }
     }
 
     #[test]

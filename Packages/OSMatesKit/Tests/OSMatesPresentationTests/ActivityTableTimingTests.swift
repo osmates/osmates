@@ -172,19 +172,32 @@ struct ActivityTableTimingTests {
             running.store(false, ordering: .relaxed)
         }
 
-        // Late and own are infinite when no ping was answered.
+        // Late and own are infinite when no ping was answered. A wait in AppKit's menu bar update is the runner's.
         func held(from start: Double, to end: Double) -> Held {
             let read = stacks.withLock { $0.filter { $0.at >= start && $0.at <= end } }
+            let symbols = read.map { $0.frames.map(Self.symbol) }
+            let menuBarAt = zip(read, symbols).filter { Self.isMenuBarUpdate($0.1) }.map { $0.0.at }
             return pings.withLock { pings in
+                // From each menu bar wait's stack to the main thread's next answer.
+                let menuBar = menuBarAt.map { at in at...(pings.first { $0.answered >= at }?.answered ?? .infinity) }
+                func own(_ ping: Ping) -> Double {
+                    let waited = min(ping.waitedFrom, ping.answered)...ping.answered
+                    return menuBar.contains { $0.overlaps(waited) } ? ping.busy : ping.busy + ping.blocked
+                }
                 let within = pings.filter { $0.answered >= start && $0.asked <= end }
                 return Held(
                     late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
                     busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
                     uninterruptible: within.map(\.uninterruptible).max() ?? 0,
-                    own: within.map { $0.busy + $0.blocked }.max() ?? .infinity, pings: within.count,
-                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity,
-                    stacks: read.map { $0.frames.map(Self.symbol) })
+                    own: within.map(own).max() ?? .infinity, pings: within.count,
+                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity, stacks: symbols)
             }
+        }
+
+        // AppKit asks WindowServer for the menu bar's state when the runner's display, space or appearance changes,
+        // which the table neither causes nor waits for.
+        static func isMenuBarUpdate(_ frames: [String]) -> Bool {
+            frames.contains { $0.contains("NSMenuBarPresentationInstance") }
         }
 
         // How long the main thread waited for a core between two times, once both are drained.

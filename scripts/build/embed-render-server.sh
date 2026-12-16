@@ -1,7 +1,7 @@
 #!/bin/sh
-# RenderServer.app: virglrenderer's render server as two programs, the server and its contexts', with the libraries they
-# open, signed for App Sandbox (ADR-0254). Xcode's identity signs it; a build that signs nothing, and the tests, do it
-# ad hoc.
+# RenderServer.app: virglrenderer's render server with the libraries it opens, and the slots that start it, each in a
+# container of its own, signed for App Sandbox (ADR-0254, ADR-0255). Xcode's identity signs it; a build that signs
+# nothing, and the tests, do it ad hoc.
 # Usage: scripts/build/embed-render-server.sh <Frameworks> <RenderServer.app> [bundle identifier]
 set -eu
 
@@ -13,6 +13,9 @@ frameworks=$1
 app=$2
 configuration=$(cd "$(dirname "$0")/../.." && pwd)/Configs/RenderServer
 identifier=${3:-$(plutil -extract CFBundleIdentifier raw -o - "$configuration/Info.plist")}
+minimum=$(plutil -extract LSMinimumSystemVersion raw -o - "$configuration/Info.plist")
+# RenderServer.slotCount in OSMatesPlatform.
+slots=16
 identity=-
 [ "${CODE_SIGNING_ALLOWED:-NO}" = NO ] || identity=${EXPANDED_CODE_SIGN_IDENTITY:--}
 
@@ -28,11 +31,11 @@ sign() {
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 plutil -replace CFBundleIdentifier -string "$identifier" -o "$app/Contents/Info.plist" "$configuration/Info.plist"
 cp "$frameworks/RenderServer/kosmickrisp_icd.json" "$app/Contents/Resources/"
-for program in virgl_render_server virgl_render_context; do
-    cp "$frameworks/RenderServer/virgl_render_server" "$app/Contents/MacOS/$program"
-done
+cp "$frameworks/RenderServer/virgl_render_server" "$app/Contents/MacOS/"
 # DXMT is there once `make dxmt` ran; without it the render server runs no Direct3D.
 for library in "$frameworks"/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib \
     "$frameworks"/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib \
@@ -41,6 +44,16 @@ for library in "$frameworks"/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib
     cp "$library" "$app/Contents/Frameworks/"
     sign "$app/Contents/Frameworks/${library##*/}"
 done
-sign --identifier "$identifier.Context" --entitlements "$configuration/Context.entitlements" \
-    "$app/Contents/MacOS/virgl_render_context"
+
+xcrun clang -arch arm64 -mmacosx-version-min="$minimum" -Os -Wall -Werror -c "$configuration/Slot.c" -o "$work/slot.o"
+slot=1
+while [ "$slot" -le "$slots" ]; do
+    plutil -create xml1 "$work/slot-$slot.plist"
+    plutil -insert CFBundleIdentifier -string "$identifier.$slot" "$work/slot-$slot.plist"
+    xcrun clang -arch arm64 -mmacosx-version-min="$minimum" "$work/slot.o" -o "$app/Contents/MacOS/slot-$slot" \
+        -Wl,-sectcreate,__TEXT,__info_plist,"$work/slot-$slot.plist"
+    sign --identifier "$identifier.$slot" --entitlements "$configuration/Slot.entitlements" \
+        "$app/Contents/MacOS/slot-$slot"
+    slot=$((slot + 1))
+done
 sign --entitlements "$configuration/Server.entitlements" "$app"

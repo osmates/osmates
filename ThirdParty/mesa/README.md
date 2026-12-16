@@ -11,58 +11,61 @@ nothing but macOS. The script signs it ad hoc into `libvulkan_kosmickrisp.xcfram
 `RenderServer/kosmickrisp_icd.json`, which names the library as `../Frameworks/libvulkan_kosmickrisp.dylib`: the loader
 opens it from there beside the manifest's folder, in the server's own bundle in the worker.
 
-- Upstream: <https://gitlab.freedesktop.org/mesa/mesa>, `main` at `aef7195d4f0e` (2026-12-05), after 26.3.0, for
-  KosmicKrisp's geometry shaders, which 26.3.0 lacks and DXVK needs. Since the previous base, `5dc8f58febcb`, it
-  reworked the driver's barriers, with a visibility argument on each, refuses an allocation past 95% of Metal's
-  recommended working set (`KK_WORKAROUND_20`, Metal panics the kernel when device memory runs out), keeps 32-bit
-  integer subgroup reductions native, and took OSMates' Bresenham topology fix as `f8069bb2f04`. It has KosmicKrisp's
-  fix of host pointer imports at an offset, which Venus' host visible memory is, and no fix of Venus' own: the pinned
-  virglrenderer gives a guest a device-local memory type of its own (merge request !1692), so tiled images never land
-  in imported host memory, which Mesa's merge requests !44221 (open) and !44929 (closed) would have fixed in the
-  driver. That type, when not allocated for export, is also the only memory that can back sparse tiles: the driver
-  maps tiles only from memory it allocated itself, and binds imported memory as unbound. A 3D image's tail bound in
-  pieces is the one case where tiles map memory the image holds itself. It builds on macOS as it is.
-- Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `aef7195d4f0e` plus, in this order, each
-  commit signed. OSMates' own carry `Generated-by: LLM`, the trailer Mesa asks of code an agent wrote. The branches
-  named below for merge requests still sit on the previous base, `5dc8f58febcb`, and are rebased when a request is
-  sent; the commits on `osmates` differ from them only where upstream's barrier rework, `KK_WORKAROUND_20` and
-  feature lists met them.
-  - Willie Abrams' seven commits of
+- Upstream: <https://gitlab.freedesktop.org/mesa/mesa>, `main` at `b1a8c827bbf6` (2026-12-16), after 26.3.0, for
+  KosmicKrisp's geometry shaders, which 26.3.0 lacks and DXVK needs. Since the previous base, `aef7195d4f0e`, upstream
+  touched KosmicKrisp only to drop `VK_KHR_portability_subset`'s name, took the Vulkan headers from 1.4.368 to 1.4.370,
+  and fixed NIR's algebraic rules and constant folding, which every shader goes through. The driver gives each barrier
+  a visibility argument, refuses an allocation past 95% of Metal's recommended working set (`KK_WORKAROUND_20`, Metal
+  panics the kernel when device memory runs out), and has OSMates' Bresenham topology fix as `f8069bb2f04`. It has
+  KosmicKrisp's fix of host pointer imports at an offset, which Venus' host visible memory is, and no fix of Venus'
+  own: the pinned virglrenderer gives a guest a device-local memory type of its own (merge request !1692), so tiled
+  images never land in imported host memory, which Mesa's merge requests !44221 (open) and !44929 (closed) would have
+  fixed in the driver. That type, when not allocated for export, is also the only memory that can back sparse tiles:
+  the driver maps tiles only from memory it allocated itself, and binds imported memory as unbound. A 3D image's tail
+  bound in pieces is the one case where tiles map memory the image holds itself.
+- Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `b1a8c827bbf6` plus the commits below, each
+  signed, in this order but for !46565's, which sits among the bounds commits. OSMates' own carry `Generated-by: LLM`,
+  the trailer Mesa asks of code an agent wrote. The branches named below for merge requests sit on older bases,
+  `kk-drm-format-modifier`, `kk-custom-border` and `kk-unused-attachments` on `aef7195d4f0e` and the others on
+  `5dc8f58febcb`, and are rebased when a request is sent; the commits on `osmates` differ from those on `5dc8f58febcb`
+  only where upstream's barrier rework, `KK_WORKAROUND_20` and feature lists met them.
+  - Willie Abrams' eight commits of
     [!44928](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/44928), kk: Implement
-    VK_EXT_transform_feedback, rebased with their author kept, each saying where it comes from: `a0f56b31` kk: Keep GS
-    metadata with the pipeline's VS, `4428fd9c` kk: Support transform feedback in GS emulation, `376d30eb` kk: Add a
-    passthrough GS for transform feedback, `4602aa83` kk: Rasterize the selected GS stream, `3459e14c` kk: Support
-    transform feedback stream queries, `e6dcd11f` kk: Implement vkCmdDrawIndirectByteCount2EXT and `e5619be9` kk:
-    Advertise VK_EXT_transform_feedback. Transform feedback with four streams, its queries and byte count draws,
-    through the geometry shader emulation KosmicKrisp shares with Honeykrisp; Direct3D 11's stream output needs it
-    through DXVK. Two of them say how they meet KosmicKrisp's compute dispatch workaround for M1 and M2, which
-    landed after the request's base. Their dispatch barriers in the GS prerasterization take the alias visibility
-    the barrier rework gives the same barriers.
-  - `9b361a0e` kk: Barrier transform feedback for the reworked barriers, OSMates', for !44928 on the new base. The
-    rework maps each Vulkan stage to the Metal stages that run it and had no entry for transform feedback, so a
-    barrier from or to it waited for nothing; the stage now maps to the GS emulation's dispatches. A byte count draw
-    makes its draw command in a dispatch, which the rework no longer made visible to the vertex stage, and now
-    barriers it. 53 transform feedback cases failed without it.
+    VK_EXT_transform_feedback, as the request has them since 2026-12-14, with their author kept, each saying where it
+    comes from: `ce54143b` kk: Keep GS metadata with the pipeline's VS,
+    `1fb59392` kk: Support transform feedback in GS emulation,
+    `124f4a2c` kk: Add a passthrough GS for transform feedback,
+    `12b64b1e` kk: Rasterize the selected GS stream,
+    `35aed229` kk: Support transform feedback stream queries,
+    `dc1d7289` kk: Implement vkCmdDrawIndirectByteCount2EXT,
+    `01d7f7dc` kk: Map the transform feedback stage in barriers and
+    `d04b8876` kk: Advertise VK_EXT_transform_feedback. Transform feedback with
+    four streams, its queries and byte count draws, through the geometry shader emulation KosmicKrisp shares with
+    Honeykrisp; Direct3D 11's stream output needs it through DXVK. The request maps the transform feedback stage to the
+    Metal stages that run it, barriers a byte count draw's command, and barriers the counters around the begin and end
+    of a capture.
   - OSMates' four commits for polygon modes, Vulkan's `fillModeNonSolid`, which DXVK requires of every device, one
-    merge request on the fork's branch `polygon-mode`, not sent yet: `d06c8d32` kk: Rasterize VK_POLYGON_MODE_LINE
-    with Metal's lines fill mode, `bba9bb12` poly: Rasterize a geometry shader's triangles as points, `e8aa0d27` kk:
-    Emulate VK_POLYGON_MODE_POINT in the geometry stage and `3dc94410` kk: Advertise fillModeNonSolid. It builds on
-    the Bresenham fix upstream took, which changes the same lines, and on !44928's passthrough GS (`376d30eb`), so it
+    merge request on the fork's branch `polygon-mode`, not sent yet: `275c7daa` kk: Rasterize VK_POLYGON_MODE_LINE
+    with Metal's lines fill mode, `3bc41b9c` poly: Rasterize a geometry shader's triangles as points, `655694b6` kk:
+    Emulate VK_POLYGON_MODE_POINT in the geometry stage and `42da5d92` kk: Advertise fillModeNonSolid. It builds on
+    the Bresenham fix upstream took, which changes the same lines, and on !44928's passthrough GS (`124f4a2c`), so it
     goes upstream after !44928. Metal draws a triangle's edges as lines but has no fill mode for points, so a geometry
     shader, the application's or a passthrough one, draws the vertices of each triangle left after culling and
     clipping as points, with the polygon's facing, flat values and depth bias. Transform feedback still captures the
-    triangles. `bba9bb12` changes `src/poly` and `src/asahi`, whose maintainers take no patch an agent wrote, so it
-    cannot be sent as it is.
+    triangles. `3bc41b9c` changes `src/poly` and `src/asahi`, whose maintainers take no patch an agent wrote, so it
+    cannot be sent as it is. The open request
+    [!46989](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46989) draws the lines the same way, without
+    points or the feature.
   - OSMates' two commits for texel buffer offsets, which vkd3d-proton requires of every device for Direct3D 12, in one
-    merge request not sent yet, on the fork's branch `texel-offset`: `3bb011ec` kk: Allow texel buffer views at any
-    texel offset and `9db3f6fd` kk: Report single texel alignment for texel buffers. Metal starts a texture buffer
+    merge request not sent yet, on the fork's branch `texel-offset`: `6a0ecab8` kk: Allow texel buffer views at any
+    texel offset and `ab3d775b` kk: Report single texel alignment for texel buffers. Metal starts a texture buffer
     only at a multiple of 16 bytes, so the driver creates a view's texture at the multiple below the view's offset,
     keeps the texels in between in the descriptor and adds them to every coordinate in the shader. They apply to
     upstream's `main` without the commits above.
   - OSMates' seven commits for sparse resources and min/max filtering, which Direct3D's tiled resources need through
     vkd3d-proton and DXVK, in six merge requests not sent yet, each on a fork branch at its last commit. The four
     sparse requests build on each other, in this order:
-    - `4a49f774` kk: Implement sparse binding on placement sparse resources, on the branch `kk-sparse-binding`.
+    - `631b9ea2` kk: Implement sparse binding on placement sparse resources, on the branch `kk-sparse-binding`.
       Metal 4 maps 64 KB tiles of a heap into placement sparse buffers and textures as operations on the command
       queue; `vkQueueBindSparse` becomes those operations after the submit's waits. Metal leaves staying inside a
       resource and its heap to the caller, so a bind that does not start on a tile, or reaches past its resource or
@@ -71,28 +74,28 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
       resource goes. A batch that unmaps ends by mapping a tile of the driver's own, as work that read through an
       unmapped tile keeps reading its old page until the queue maps something. A sparse heap is allocated after
       `KK_WORKAROUND_20`'s check, as every heap is.
-    - `8d90124b` kk: Implement sparse residency for buffers and 2D images, on the branch `kk-sparse-residency`:
+    - `e6f253b0` kk: Implement sparse residency for buffers and 2D images, on the branch `kk-sparse-residency`:
       image binds by region of tiles, sparse format properties and mip tails, aliasing and the standard 2D block
       shapes. An image bind of a layer or level the image lacks is dropped. BC, ETC2 and EAC formats get no
       residency: Metal misplaces levels of their placement sparse textures at sizes such as 51 x 65, 1028 x 1028
       and 1920 x 1080. Residency is not strict here: a write to an unbound tile is dropped, but the invocation that
       wrote it reads it back until the next barrier.
-    - `6fb6e844` kk: Bind sparse images of every type and sample count Metal takes, on the branch
+    - `bde23cbf` kk: Bind sparse images of every type and sample count Metal takes, on the branch
       `kk-sparse-image-types`, as Vulkan requires sparse binding of every image type once the device has it.
       Residency stays with single sample 2D images. A 2D tail maps tile by tile from the memory bound to it. A 3D
       tail maps in one piece, from the bound memory when it is bound whole to consecutive tiles of one memory
       object, and otherwise from a heap of the image's own, made on the first such bind, so such a tail neither
       lives in nor aliases the memory bound to it: Metal misplaces or faults on a 3D tail whose tiles come from
       several heaps.
-    - `10fc1345` kk: Back texel buffer views of sparse buffers with sparse texture buffers, on the branch
+    - `074ede17` kk: Back texel buffer views of sparse buffers with sparse texture buffers, on the branch
       `kk-sparse-texel-buffers`, which holds the texel buffer offset commits it needs, as Metal makes no texture
       buffer over a sparse buffer.
-    - `94220a0e` nir: Add a texop for the sampler's reduction state and `4ba932dc` kk: Emulate min/max sampler
+    - `1f8f7df0` nir: Add a texop for the sampler's reduction state and `3a9030b8` kk: Emulate min/max sampler
       reduction, one request. On the branch `kk-minmax` the same two commits apply to upstream's `main` alone
       (`56313cb4`, `e6166582`). Metal reduces min/max only from Apple10 GPUs and ignores the mode when a filter is
       nearest, so wherever Metal would not, the shader reads each texel of the filter's footprint through a nearest
       sampler and takes their min or max.
-    - `159b5d5e` kk: Implement shaderResourceResidency and residencyNonResidentStrict, on the branch `kk-tier2`, after
+    - `18b9c613` kk: Implement shaderResourceResidency and residencyNonResidentStrict, on the branch `kk-tier2`, after
       all of the above; vkd3d-proton gives tiled resources tier 2 and feature level 12_0 with both. Metal's own
       residency is wrong through a view from a later mip level, so each sparse image the shader can read, write or
       render to gets a shadow texture whose tiles map a heap of ones wherever the image maps memory, and a sparse read
@@ -101,26 +104,28 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
       shadow or mirror first, and framebuffer reads check the attachment's shadow. A sparse buffer's device address
       carries the distance to its mirror in bits 43 to 47. Shaders get these branches only when the device enables a
       sparse residency feature.
-    - `0b1f3ad5` kk: Keep alias visibility in encoder barriers when sparse binding is on, after the requests above.
+    - `8d3cfdfb` kk: Keep alias visibility in encoder barriers when sparse binding is on, after the requests above.
       The barrier rework gives a barrier inside a compute encoder device visibility only, but sparse resources alias
       tiles of one heap and Metal keeps a dropped write to an unmapped tile until a resource alias barrier, so on a
       device with `sparseBinding` such a barrier keeps alias visibility, as every barrier had before. 344 sparse
       cases failed without it.
   - OSMates' two commits for the Windows 3D driver's Direct3D runtimes, in one merge request not sent yet, on the
     fork's branch `kk-linear-color-attachment`, after all of the above. Both apply to upstream's `main` alone.
-    - `fa3bf191` kk: Allow linear 2D color attachments. The Windows driver makes every shared texture of one level,
+    - `37c8a5b9` kk: Allow linear 2D color attachments. The Windows driver makes every shared texture of one level,
       layer and sample linear, as host memory sharing needs, and Direct3D renders to them.
       Linear color formats now report color attachment, blit destination and, but for snorm, blending, as optimal ones
       do, and a linear 2D image takes color attachment usage, as Metal renders to buffer-backed 2D textures. Input
       attachments go through 2D array views, which Metal lacks for linear textures, so linear images stay refused for
       input attachment and depth/stencil usage and for color attachment usage outside 2D.
-    - `6805c6de` kk: Emit fcanonicalize. dxil-spirv asks every DXBC shader to flush 32-bit denormals, which the driver
+      Willie Abrams' open request [!44990](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/44990) allows the
+      same attachments and reads linear input attachments too; this commit goes when it lands.
+    - `6c7ef195` kk: Emit fcanonicalize. dxil-spirv asks every DXBC shader to flush 32-bit denormals, which the driver
       does not offer, and NIR then keeps `fcanonicalize`, which the driver printed as an op the Metal compiler
       refused, so vkd3d-proton's graphics pipelines failed. It is now a select that flushes a denormal to zero where
       the shader's float controls ask for its bit size, and the value itself otherwise.
   - OSMates' commit for a Windows 3D driver's Direct3D driver that renders through Venus, not sent yet, on the fork's
     branch `kk-drm-format-modifier`, after all of the above.
-    - `54c3431d` kk: Implement VK_EXT_image_drm_format_modifier for the linear modifier. The Direct3D driver imports
+    - `9b37a6f3` kk: Implement VK_EXT_image_drm_format_modifier for the linear modifier. The Direct3D driver imports
       its primaries and shared surfaces into Venus at the linear layout of the host's texture of them, which needs the
       extension. `DRM_FORMAT_MOD_LINEAR` is the one modifier, for single-plane formats that linear tiling takes, with
       linear tiling's features: an image of it is a linear Metal texture, a modifier list must name it, and an
@@ -133,7 +138,7 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
     yet, on the fork's branch `kk-custom-border`, after all of the above. Upstream put custom border colours and the
     image view min LOD behind `MESA_KK_EXPERIMENTAL` for the cost of their emulation, a descriptor read and a branch
     in every sample, with conformance clean either way (merge requests !43078 and !43357).
-    - `31650af1` kk: Apply custom border colours to depth comparisons. With custom border colours on, the shader
+    - `459fced5` kk: Apply custom border colours to depth comparisons. With custom border colours on, the shader
       emulates opaque black and custom borders, but depth comparisons kept Metal's clamp-to-1 border, so a compare
       sampler with an opaque black border compared against depth 1. A compare sampler samples depth alone, which takes
       the border's red component: opaque black and custom depths of 0 and 1 now take Metal's own borders, and the
@@ -141,7 +146,7 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
       descriptor carries. That is exact for every ordering comparison with depths and references in [0, 1]; equal and
       not equal against a reference that is the border depth itself still compare as if the border were 0 and 1.
       Honeykrisp skips depth comparisons the same way.
-    - `c7496836` kk: Give DXVK, vkd3d and Zink custom borders and view min LOD. The drirc options
+    - `3474e1dd` kk: Give DXVK, vkd3d and Zink custom borders and view min LOD. The drirc options
       `kk_custom_border_color` and `kk_image_view_min_lod` turn on `VK_EXT_custom_border_color` with
       `customBorderColorWithoutFormat`, `VK_EXT_border_color_swizzle` and, below Apple11 GPUs, where Metal does it
       natively, `VK_EXT_image_view_min_lod`, for the engines `DXVK`, `vkd3d` and `mesa zink`, as Honeykrisp's drirc
@@ -150,43 +155,74 @@ opens it from there beside the manifest's folder, in the server's own bundle in 
       vkd3d-proton and Zink get them too.
   - OSMates' commit for `VK_EXT_dynamic_rendering_unused_attachments`, which vkd3d-proton's baseline profile lists, not
     sent yet, on the fork's branch `kk-unused-attachments`, after all of the above.
-    - `d9238e6f` kk: Implement VK_EXT_dynamic_rendering_unused_attachments. Metal wants a render pipeline's color
+    - `95ad16a5` kk: Implement VK_EXT_dynamic_rendering_unused_attachments. Metal wants a render pipeline's color
       formats to be the pass's, and a pass attachment the pipeline has no format for loses its contents. A draw whose
       pass has color attachments other than the bound pipeline's takes a variant of its render pipeline with the
       pass's formats that writes none of the attachments the pipeline lacks, compiled on the first such draw and kept
       with the pipeline. A fragment shader no longer writes an output without an attachment format, so a variant can
       take any format there. Depth and stencil formats are not part of a Metal 4 render pipeline.
-  - OSMates' nine commits on bounds and limits, not sent yet and without a request branch. Seven apply to upstream's
-    `main` alone. `a4111e03` changes lines !44928 changes as well, and `d84b1192` changes lines the sparse commits
-    changed.
-    - `a4111e03` kk: Keep occlusion query slots inside the query table. The driver keeps the results of every occlusion
+  - Four commits that size buffers of the geometry and tessellation stages in 64 bits, as a large draw's size wrapped in
+    32 and the draw was lost. Willie Abrams' two of
+    [!47023](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47023), with their author kept, `55d66e77` kk:
+    Size GS draw buffers in 64 bits and `9d1ad402` kk: Size direct tessellation buffers in 64 bits, and OSMates' two for
+    the sizes the request leaves in 32, not sent yet: `bd943aad` poly: Size TCS inputs in 64 bits and `69c2334f` kk:
+    Size the transform feedback count buffer in 64 bits.
+  - OSMates' eighteen commits on bounds and limits, not sent yet and without a request branch. Fifteen apply to
+    upstream's `main` alone. `d01b2cc0` changes lines !44928 changes as well, `39a03d51` changes lines the sparse
+    commits changed, and `5dab9d37` needs those commits.
+    - `d01b2cc0` kk: Keep occlusion query slots inside the query table. The driver keeps the results of every occlusion
       query in one table and reaches a query's entry only through an index inside it.
-    - `4ac1ed4c` vulkan/meta: Draw clear rects in groups. `vkCmdClearAttachments` draws its rects 1,024 layers at a
+    - `c6b60377` vulkan/meta: Draw clear rects in groups. `vkCmdClearAttachments` draws its rects 1,024 layers at a
       time, so the memory it takes does not grow with their number.
-    - `bd571ac0` kk: Count sampler planes in descriptor set layouts. A sampler that filters chroma differently has two
+    - `038c472b` kk: Count sampler planes in descriptor set layouts. A sampler that filters chroma differently has two
       planes whatever its format, and `vkGetDescriptorSetLayoutSupport` counts planes as the layout's creation does.
-    - `8940e9f0` vulkan/meta: Blit only the aspects an image has.
-    - `a7ecb29e` kk: Make room for the end of the last mip level, for the images of 16 levels Apple10 GPUs take.
-    - `d84b1192` kk: Hold host imports to the working set limit. `KK_WORKAROUND_20` covers imported host memory too, and
+    - `641d759d` vulkan/meta: Blit only the aspects an image has.
+    - `c702b68f` kk: Make room for the end of the last mip level, for the images of 16 levels Apple10 GPUs take.
+    - `39a03d51` kk: Hold host imports to the working set limit. `KK_WORKAROUND_20` covers imported host memory too, and
       an import Metal makes no buffer for is an error.
-    - `6aad6087` vulkan/pipeline: Leave out stages the pipeline can't have. A stage the device lacks is an error, and
+    - `a6b4a45b` vulkan/pipeline: Leave out stages the pipeline can't have. A stage the device lacks is an error, and
       one outside a pipeline library's part is not compiled.
-    - `a0bb59a7` vulkan: Give unknown blend values a meaning, as applications leave junk in blend state that is off or
+    - `4389a07a` vulkan: Give unknown blend values a meaning, as applications leave junk in blend state that is off or
       dynamic.
-    - `da81a9ad` kk: Give formats Metal lacks no pixel format.
+    - `16f2cacf` kk: Give formats Metal lacks no pixel format.
+    - `c67c664f` kk: Bound descriptor writes by the set. A combined image sampler writes as many planes as its view's
+      sampler has, which can be more than the layout counted.
+    - `ab4c5491` kk: Size the host image copy buffer for both images.
+    - `cfb6f0fb` kk: Fail a clear whose image view cannot be made. The command buffer ends with the error.
+    - `c9dea42a` vulkan/meta: Keep only known filters and resolve modes, as the runtime caches a pipeline or a sampler
+      for each.
+    - `34fc8057` vulkan: Refuse to read the value of a binary semaphore.
+    - `14385c26` vulkan: Take a depth resolve without a depth attachment.
+    - `3fd2ba3c` vulkan: Record commands that name no layout, as maintenance6 allows, and pipeline layouts that leave
+      out a set.
+    - `eb6f185c` kk: Limit how deep command buffers nest. A secondary's commands replay recursively into the primary, so
+      the driver offers 16 nesting levels instead of unlimited ones, and a primary whose secondaries nest deeper, as one
+      that executes itself does, ends with an error.
+    - `5dab9d37` kk: Drop sparse binds of resources that are not sparse.
+  - Sercan Firat's commit of [!46565](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46565), with its author
+    kept, `3636fcb6` kk: Work around zero-extended 32-bit shift miscompile (`KK_WORKAROUND_21`, Apple's FB25499479).
+    Metal computes a 32-bit shift that only indexes an address in 64 bits, so a load whose shift drops set bits reads
+    the wrong place and a store is lost. The request names M5. An M4 Pro with macOS 27.0.1 does it too: 3,840 of 4,096
+    such loads are wrong without the commit and none with it, in Metal alone and through Vulkan. Drop it when Metal is
+    fixed on every macOS OSMates runs on.
 - Tests: Khronos' conformance tests run against the driver on a Mac, as Mesa keeps no tests of its own for
   KosmicKrisp. [Conformance](#conformance) compares the fork with 26.3.0, with `a08142c3`, the pin before polygon
   modes, with `db10c617`, the pin before texel buffer offsets, with `fa3c7b57`, the pin before sparse resources, with
   `81f3ba31`, the pin before tiled resources tier 2, with `50fedb44`, the pin before linear color attachments and
-  `fcanonicalize`, the 2026-12-06 rebase case by case against the pin before it, and `d9238e6f` with `54c3431d`, the
-  pin before custom border colours and unused attachments, and names what no run reached.
+  `fcanonicalize`, the 2026-12-06 rebase case by case against the pin before it, `d9238e6f` with `54c3431d`, the pin
+  before custom border colours and unused attachments, and the 2026-12-16 rebase with `da81a9ad`, the pin before it,
+  and names what no run reached.
   `KosmicKrispFeatureTests` checks the bundled driver's features, and for the linear color attachments and
   `fcanonicalize` renders and blends into a linear image and runs a shader that asks to flush denormals. For the
   modifier it reads the format's modifier lists and the image query with a modifier in host memory, refuses a tiled
-  modifier and three layouts Metal cannot take, and clears a 60 x 32 image at an offset of 4 KiB and rows of 256
-  bytes in memory of the host's, which leaves every byte outside its rows as it was. No conformance run covers the
-  modifier: most of `dEQP-VK.drm_format_modifiers.*` exports dma-buf, which macOS has none of. For the drirc
-  entries it reads the features an instance with each engine name gets, and those of one without.
+  modifier and three layouts Metal cannot take, and clears a 60 x 32 image at an offset of 4 KiB and rows of 256 bytes
+  in memory of the host's, which leaves every byte outside its rows as it was. No conformance run covers the modifier:
+  most of `dEQP-VK.drm_format_modifiers.*` exports dma-buf, which macOS has none of. For the drirc entries it reads the
+  features an instance with each engine name gets, and those of one without. Its tests in
+  `KosmicKrispValidityTests.swift` load through addresses whose shift drops set bits, ask for a binary semaphore's
+  value, make a render pass with a depth resolve alone, nest secondaries 16 levels deep, one level deeper and in
+  themselves, record one that pushes constants without a layout and with one that leaves out a set, and bind a sparse
+  tile to an ordinary image.
 - License: the files `licenses/MIT`, `licenses/Apache-2.0` and `licenses/BSL-1.0` are the tree's own, unchanged.
   `LICENSE-softfloat` is lines 1 to 44 of `src/util/softfloat.c` and `LICENSE-xxhash` lines 1 to 34 of
   `src/util/xxhash.h`, unchanged, the notices of the BSD code the driver builds in. BLAKE3 in `src/util/blake3`, which
@@ -456,6 +492,84 @@ No case failed, and no case that passes on `54c3431d` or with the options off st
   - M1 and M2, which have 1,024 unique samplers: a sampler with an emulated border takes two.
   - The cost of a variant's compile, made on the first draw of a pass that needs it.
 
+The rebase onto `b1a8c827bbf6` (2026-12-16), the same way, case by case: `da81a9ad`, the pin before it, and the fork at
+`5dab9d37`, release builds. The first eight rows ran on a build of the same commits whose nesting fix refused every
+nested secondary, and the 24 cases it changed ran three more times on `5dab9d37`. The last two rows ran on `5dab9d37`.
+
+| Group | Cases | `da81a9ad` | `5dab9d37` |
+| --- | --- | --- | --- |
+| The groups of the 2026-12-06 rebase | 222,849 | 32,990 pass, 189,859 not supported | 32,990 pass, 0 fail, 189,859 not supported |
+| `dEQP-VK.texture.filtering.*`, `mipmap.*`, `shadow.*` and `glsl.texture_functions.*` | 21,347 | 10,380 pass, 10,967 not supported | 10,380 pass, 0 fail, 10,967 not supported |
+| `dEQP-VK.renderpasses.dynamic_rendering.*unused_attachments*` | 2,616 | 2,366 pass, 250 not supported | 2,366 pass, 0 fail, 250 not supported |
+| `dEQP-VK.draw.renderpass.*` | 12,424 | 7,486 pass, 4,938 not supported | 7,486 pass, 0 fail, 4,938 not supported |
+| `dEQP-VK.tessellation.*` | 1,114 | 820 pass, 294 not supported | 820 pass, 0 fail, 294 not supported |
+| `dEQP-VK.multiview.*` | 838 | 739 pass, 99 not supported | 739 pass, 0 fail, 99 not supported |
+| Shader groups | 39,091 | 19,781 pass, 1 fail, 19,309 not supported | 19,781 pass, 1 fail, 19,309 not supported |
+| `dEQP-VK.api.info.*` and `api.device_init.*` | 10,742 | 7,137 pass, 3,605 not supported | 7,137 pass, 0 fail, 3,605 not supported |
+| Cases that execute secondaries | 501 | 434 pass, 67 not supported | 434 pass, 0 fail, 67 not supported |
+| A sample of what the commits on bounds and limits touch | 42,007 | 17,936 pass, 24,071 not supported | 17,936 pass, 0 fail, 24,071 not supported |
+
+On `5dab9d37` no case changed its result. The one failure,
+`dEQP-VK.spirv_assembly.instruction.compute.ptr_access_chain.workgroup_bad_stride`, fails on both, as it did on
+`d9238e6f`.
+
+- The shader groups are the ones whose NIR changed in the rebase: `glsl.builtin.*`, `operator.*`, `loops.*`,
+  `switch.*`, `terminate_invocation.*`, `discard.*` and `derivate.*`, `spirv_assembly.instruction.compute.*`,
+  `graphicsfuzz.*` and `subgroups.*compute*`.
+- The sample takes 8,471 resolve cases, 9,993 of buffer device addresses and physical storage buffers, 5,565 of
+  semaphores, 4,633 of the memory model, 4,564 clears, 4,248 host image copies, 2,067 blits, 123 descriptor updates
+  and 2,343 others. The semaphore cases not supported share them with another instance or device, or need a second
+  queue.
+- The 24 `multiview.*nested_cmd_buffer.no_queries.*` cases failed on the build that refused nested secondaries, and
+  pass on `5dab9d37`. No CTS case reaches the 16 levels it offers: `KosmicKrispFeatureTests` nests that deep, and one
+  level deeper, which fails.
+- No CTS case reaches what the new commits refuse or drop, as most of it is invalid use: a binary semaphore's value, a
+  depth resolve without a depth attachment, commands without a layout, sparse binds of resources that are not sparse,
+  a clear whose view fails and unknown resolve modes. `KosmicKrispFeatureTests` reaches the first four, and a probe
+  outside the CTS all six. 0.7.0 crashes or hangs on the first five and keeps a pipeline for each unknown resolve
+  mode, 14.7 MB for 300; `5dab9d37` refuses or drops each, and keeps 0.4 MB.
+
+The same commits with their asserts kept, against `da81a9ad` with its asserts kept: the 44,451 cases of the sample
+the asserts took for 0.7.0. Both give 27,537 pass, 2 quality warnings and 16,912 not supported, case by case the same,
+and no assert ends a case.
+
+With the drirc options on, as DXVK, vkd3d-proton and Zink see the driver: the first 50,000 cases of the sampler groups
+of the custom border table, the cases `d9238e6f` ran. `da81a9ad` and `5dab9d37` both give 16,414 pass and 33,586 not
+supported, case by case the same.
+
+Through Venus, as a Linux guest's programs reach the driver: Mesa's Venus driver built for macOS, the test server and
+render server of virglrenderer `3449364c`, and `5dab9d37`, against what the earlier runs through Venus gave on
+`926a9bc1` to `da81a9ad`. 34,947 of the 132,161 cases those runs took: every case of theirs in the groups the new
+commits reach, but every second to fourth case of the largest.
+
+| Group | Cases | Earlier | `5dab9d37` |
+| --- | --- | --- | --- |
+| `dEQP-VK.api.image_clearing.*` | 7,015 | 2,340 pass, 4,675 not supported | 2,340 pass, 0 fail, 4,675 not supported |
+| `dEQP-VK.api.copy_and_blit.*` | 5,024 | 1,709 pass, 3,315 not supported | 1,709 pass, 0 fail, 3,315 not supported |
+| `dEQP-VK.query_pool.*` | 4,819 | 117 pass, 4,702 not supported | 117 pass, 0 fail, 4,702 not supported |
+| `dEQP-VK.renderpasses.*` | 3,816 | 1,018 pass, 2,798 not supported | 1,018 pass, 0 fail, 2,798 not supported |
+| `dEQP-VK.synchronization.*`, `synchronization2.*`, semaphores | 3,152 | 1,572 pass, 1,580 not supported | 1,572 pass, 0 fail, 1,580 not supported |
+| `dEQP-VK.transform_feedback.*`, `geometry.*`, `tessellation.*` | 2,597 | 829 pass, 1,768 not supported | 829 pass, 0 fail, 1,768 not supported |
+| `dEQP-VK.pipeline.*` libraries and push constants | 2,050 | 22 pass, 2,028 not supported | 22 pass, 0 fail, 2,028 not supported |
+| `dEQP-VK.image.*` | 1,751 | 498 pass, 1,253 not supported | 498 pass, 0 fail, 1,253 not supported |
+| `dEQP-VK.ycbcr.*` | 1,627 | 259 pass, 1,368 not supported | 259 pass, 0 fail, 1,368 not supported |
+| `dEQP-VK.multiview.*`, `conditional_rendering.*`, `api.command_buffers.*` | 956 | 840 pass, 116 not supported | 840 pass, 0 fail, 116 not supported |
+| Device addresses, `ssbo.*`, `ubo.*`, descriptor updates | 854 | 653 pass, 201 not supported | 653 pass, 0 fail, 201 not supported |
+| `dEQP-VK.sparse_resources.*` | 692 | 299 pass, 1 fail, 392 not supported | 299 pass, 1 fail, 392 not supported |
+| `dEQP-VK.draw.*`, `dynamic_state.*`, `api.info.*`, `api.smoke.*` | 594 | 319 pass, 275 not supported | 319 pass, 0 fail, 275 not supported |
+
+Every case gives the result it gave before. The render server refused no command and did not crash.
+
+- Five cases ended without a result: three when the run was stopped, one past deqp-vk's time limit under load and
+  the case after it. Each gives its earlier result three times on both `5dab9d37` and `da81a9ad`, one per process.
+- The failure, `dEQP-VK.sparse_resources.buffer.misc.null_address_read_local_inv_idx_map_first`, fails through Venus
+  on every server so far.
+- Not run through Venus this time: 94,935 cases of the earlier runs, most of them of `draw`, `pipeline`,
+  `renderpasses`, `query_pool`, `binding_model`, `image`, `transform_feedback` and `ycbcr`, then `robustness`,
+  `memory`, `shader_object` and `memory_model`. 2,279 more ran before the run was narrowed, with their earlier results.
+- Untested: the shift workaround through Venus. The test server cannot export the memory the probe maps, so its
+  addresses ran natively alone, where `5dab9d37` reads none of 4,096 wrong and `da81a9ad` 3,840.
+
 ## Updating
 
 To take a newer upstream, in a clone of the fork with upstream as the remote `upstream`:
@@ -472,8 +586,10 @@ git push --force-with-lease origin osmates
 ```
 
 - `git rebase` drops a commit whose change upstream already has. Drop one whose merge request landed in another form
-  with `git rebase --skip`, and remove its line above. When !44928 lands, its seven commits go, and OSMates' own
-  commits stay, rebased onto what landed.
+  with `git rebase --skip`, and remove its line above. When !44928 lands, its eight commits go, and OSMates' own
+  commits stay, rebased onto what landed. While a request taken from someone else is open, compare the fork's copy with
+  the request's head (`git fetch upstream refs/merge-requests/44928/head`, then `git range-diff`) and take the newer
+  commits.
 - The tag keeps the commit that releases built reachable, so GitHub still serves its archive.
 - Build the driver and run the conformance tests above against it, then, in OSMates, set `version` to the new head,
   `source.url` to `https://github.com/osmates/mesa/archive/<head>.tar.gz`, `source.sha256` to the archive's digest

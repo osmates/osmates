@@ -231,7 +231,7 @@ and 0137 to 0140 were never used.
 | 0219 | [Machine Settings has the Settings window's sidebar, search and history, over an index of what each machine shows](0219-machine-settings-sidebar-search-and-history.md) | accepted |
 | 0220 | [The modules the helpers share with another program are one framework the app embeds, and the helpers ship arm64e alone](0220-shared-framework-and-arm64e-helpers.md) | accepted |
 | 0221 | [Support the current and the previous macOS from 26.4, with macOS 27 features behind availability gates](0221-current-and-previous-macos.md) | accepted |
-| 0222 | [Pro is sold before 1.0 as early access, whose year of updates starts on 1.0's release day](0222-pro-early-access-before-one-point-zero.md) | accepted |
+| 0222 | [Pro is sold before 1.0, and its year of updates starts on 1.0's release day](0222-pro-early-access-before-one-point-zero.md) | accepted |
 | 0223 | [Linux desktops run on the OSMates engine on every macOS, with Apple Virtualization a choice](0223-linux-desktops-on-the-engine.md) | accepted |
 | 0226 | [A Linux machine's displays extend one desktop across their windows and the Mac's screens, with the pointer on each through the layout its agent reports](0226-displays-extend-one-desktop.md) | accepted |
 | 0227 | [The engine starts the first boot option at once and gives Linux an entropy device](0227-engine-starts-without-waiting.md) | accepted |
@@ -262,3 +262,4 @@ and 0137 to 0140 were never used.
 | 0252 | [The engine's EDID gives each guest display driver its 120 Hz: Linux in DisplayID 1.3 past a detailed timing, and the Windows 3D driver the Mac screen's rate alone](0252-120-hz-for-each-guest-display-driver.md) | accepted |
 | 0253 | [A real-time thread wakes the engine's vCPUs on time for their timers](0253-timer-wake-for-vcpus.md) | accepted |
 | 0254 | [The render server and its contexts' processes run in App Sandbox, from a bundle of their own, on shared memory the worker makes](0254-app-sandbox-for-the-render-server.md) | accepted |
+| 0255 | [Each machine's render server runs in a slot with a container of its own, and its contexts' files, disk and memory are bounded](0255-render-server-slots-and-limits.md) | accepted |

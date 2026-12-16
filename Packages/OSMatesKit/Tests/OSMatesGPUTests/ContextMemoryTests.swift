@@ -1,3 +1,4 @@
+import CVirgl
 import Darwin
 import Foundation
 import OSMatesPlatform
@@ -9,6 +10,18 @@ import Testing
 
 // What a machine's contexts may hold in the Mac's memory together (ADR-0254).
 struct ContextMemoryTests {
+    // Shared memory that ended contexts left with others counts too, an eighth past the limit.
+    @Test func countsWhatEachContextHolds() {
+        let contexts = [
+            virgl_renderer_context_memory(pid: 10, own: 100, shared: 50),
+            virgl_renderer_context_memory(pid: 11, own: 30, shared: 0),
+        ]
+        let usage = ContextMemoryWatch.usage(contexts, shared: 80)
+        #expect(usage == ContextMemoryWatch.Usage(own: 130, shared: 50, withEnded: 210))
+        #expect(usage.held == 180)
+        #expect(ContextMemoryWatch.usage(contexts, shared: 0).withEnded == 180, "never less than the live contexts'")
+    }
+
     @Test(
         arguments: [
             // physical, guest, Metal's working set, what the contexts may hold, in GiB
@@ -60,8 +73,9 @@ extension VirglRendererTests {
         """
 
     // The context that passes the limit ends within a second, and the guest's others, its OpenGL and the server go on.
-    // At 2.5 GiB a second, as fast as one thread can, and with half the limit in shared memory.
-    @Test(.enabled(if: VenusBundle.server != nil), arguments: [(6000, 0), (0, 0), (6000, 512 << 20)])
+    // At 2.5 GiB a second, as fast as one thread can, and with a quarter of the limit in another's shared memory, which
+    // counts as that one's: with half, both would hold as much as the limit is passed.
+    @Test(.enabled(if: VenusBundle.server != nil), arguments: [(6000, 0), (0, 0), (6000, 256 << 20)])
     func endsAContextThatTakesTooMuchMemory(pause: Int, shared: UInt64) throws {
         let folder = try #require(ANGLELibraries.folder)
         let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-runaway-\(UUID().uuidString)")
@@ -190,6 +204,24 @@ extension VirglRendererTests {
         #expect(reply.loadUnaligned(fromByteOffset: 588, as: UInt64.self) == limit / 8 * 7)
         let budget = reply.loadUnaligned(fromByteOffset: 44, as: UInt64.self)
         #expect(budget > 0 && budget <= limit / 8 * 7)
+
+        // A second program that asks halves what each is told, so that the two together stay under the limit.
+        #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 4), ram: ram)) == 0x1100)
+        #expect(
+            R.type(of: try send(gpu, R.createBlob(10, flags: 1, blob: 0, size: 16384, context: 2), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.mapBlob(10, at: 16384), ram: ram)) == 0x1106)
+        let other = try #require(
+            region.current.mapped[16384].flatMap { UnsafeMutableRawPointer(bitPattern: $0.address) })
+        for command in [V.instance(1), V.physicalDevices(instance: 1, ids: [2]), V.memoryProperties(of: 2)] {
+            let commands = V.replyStream(10, size: 16384) + command
+            #expect(R.type(of: try send(gpu, R.submit(2, commands, fence: 1 << 40, ring: 0), ram: ram)) == 0x1100)
+        }
+        let commands = V.replyStream(9, size: 16384) + V.memoryProperties(of: 2)
+        #expect(R.type(of: try send(gpu, R.submit(1, commands, fence: (1 << 40) + 1, ring: 0), ram: ram)) == 0x1100)
+        let half = limit / 8 * 7 / 2 + (64 << 20)
+        for told in [reply, other].map({ $0.loadUnaligned(fromByteOffset: 44, as: UInt64.self) }) {
+            #expect(told > 0 && told <= half, "\(told >> 20) MiB")
+        }
     }
 }
 

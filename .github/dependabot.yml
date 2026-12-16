@@ -8,7 +8,7 @@ updates:
     commit-message:
       prefix: ci
   # The Xcode project's Package.resolved has every Swift package's pin. Dependabot can't load the packages themselves,
-  # whose built libraries aren't in the repository.
+  # whose built libraries aren't in the repository, so their Package.resolved files need its pins by hand.
   - package-ecosystem: swift
     directory: /
     schedule:
@@ -27,6 +27,12 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    # A new release of these changes their API, so the agent is ported by hand.
+    ignore:
+      - dependency-name: windows
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: windows-sys
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     commit-message:
       prefix: build
   - package-ecosystem: npm

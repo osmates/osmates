@@ -125,7 +125,7 @@ side:
 | `osmatesd --latest-restore-image` | the person | as `osmatesd` | Apple's restore image catalog, read by Virtualization.framework ([ADR-0068](adr/0068-restore-image-lookup-process.md)) | one lookup | the person's account |
 | `osmatesd --login`, the login job | the person | as `osmatesd` | no guest bytes: its own session record and the library's `config.json` files, which `osmatesd` wrote ([ADR-0123](adr/0123-machine-start-at-login.md)) | that login's start of the machines set to start at login | the person's account |
 | `OSMatesWorker.app` | the person | hardened runtime, Enhanced Security's runtime protections, `com.apple.security.hypervisor`, `com.apple.security.virtualization`, `com.apple.security.device.audio-input`, `com.apple.security.device.camera` and `com.apple.developer.accessory-access.usb` ([ADR-0191](adr/0191-usb-devices-of-the-mac-in-virtualization-machines.md)); no App Sandbox ([ADR-0091](adr/0091-quitting-a-machine-asks-first.md)) | on the engine, everything the guest writes to its devices; the agent's frames and replies; frames from the network; the frames, DNS, TLS ClientHellos and HTTP requests its egress filter reads, of every engine machine and of a Virtualization.framework run that started limited ([ADR-0086](adr/0086-worker-enforces-network-egress-policy.md)); FUSE requests; an MCP client's clipboard PNG; the descriptors and strings of the USB devices the person gave OSMates and, on the engine, their answers to the guest's requests ([ADR-0192](adr/0192-usb-devices-of-the-mac-on-the-engine.md)) | its machine, stopped as a pulled plug would; `osmatesd` marks it failed; other machines go on | the person's account, with the hypervisor entitlement; exclusive access to every USB device the person gave OSMates, security keys among them; the Secure Enclave keys of its machine's own security key ([ADR-0199](adr/0199-fido-security-key-on-the-engine.md)) |
-| `virgl_render_server`, the render server of Venus and Direct3D, and `virgl_render_context`, its contexts' processes | the person; `osmatesd` starts the server for the worker of a machine with 3D acceleration, so that it has none of the worker's privacy grants ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md) point 9), and the server starts the others | hardened runtime; App Sandbox with no exception to it, for the contexts' program by inheritance, both from a bundle of their own whose entitlements `osmatesd` and the worker read first ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)); no Enhanced Security; a context's process can start no program; its own variables of environment and its socket alone, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, in a process group the worker ends | a guest's Vulkan commands and shaders, which Venus decodes and KosmicKrisp compiles for Metal; for a Windows guest with 3D, on by default, the guest's Direct3D calls and shaders, which the Direct3D renderer decodes and DXMT runs and compiles for Metal; and the worker's requests | that context's Vulkan or Direct3D programs, or with the server every such context until the machine starts again; the machine goes on with OpenGL | what App Sandbox leaves: the files in `~/Library/Keychains` but the data protection keychain's, to read and to write, securityd by its items' access lists, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler service, and the render server's container and caches, which other machines' contexts read; none of the person's documents, no network, no microphone or camera, no Accessibility, no signal outside its own server's processes |
+| `virgl_render_server`, the render server of Venus and Direct3D and its contexts' processes, and `slot-1` to `slot-16`, which start it | the person; `osmatesd` starts the server through the slot of the machine's worker, so that it has none of the worker's privacy grants ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md) point 9, [ADR-0255](adr/0255-render-server-slots-and-limits.md)), and the server starts the others | hardened runtime; App Sandbox with no exception to it, in a container for each slot that the server and its contexts' processes inherit, from a bundle of their own whose entitlements `osmatesd` and the worker read first ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md), [ADR-0255](adr/0255-render-server-slots-and-limits.md)); no Enhanced Security; a context's process can start no program, has at most 8192 descriptors of the quarter of the Mac's its server's contexts share, and writes no file past 1 GiB; its own variables of environment and its socket alone, through posix_spawn with `POSIX_SPAWN_CLOEXEC_DEFAULT`, in a process group the worker ends | a guest's Vulkan commands and shaders, which Venus decodes and KosmicKrisp compiles for Metal; for a Windows guest with 3D, on by default, the guest's Direct3D calls and shaders, which the Direct3D renderer decodes and DXMT runs and compiles for Metal; and the worker's requests | that context's Vulkan or Direct3D programs, or with the server every such context until the machine starts again; the machine goes on with OpenGL | what App Sandbox leaves: the files in `~/Library/Keychains` but the data protection keychain's, to read and to write, securityd by its items' access lists, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler service, and its slot's container and caches, 4 GiB at most, which only its own machine's contexts read; none of the person's documents, no network, no microphone or camera, no Accessibility, no signal outside its own server's processes |
 | `com.apple.Virtualization.VirtualMachine` | the person | Apple's XPC service | a Virtualization.framework machine's device traffic | its machine | Apple's to answer |
 | `osmates`, `osmates mcp`, `osmates agent` | the person | hardened runtime, Enhanced Security's runtime protections | an MCP client's messages and user-data; an agent's `osmates agent` arguments and JSON; the person's own commands; the environment and scripts GitLab Runner gives `osmates runner gitlab`, whose job numbers alone name a clone ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)); a recording's index; the logs and console text diagnostics collects; an activation file `osmates account import` reads up to 16 KiB and hands to `osmatesd` ([ADR-0212](adr/0212-account-sign-in-and-entitlements.md)) | that command, or that agent's session | the person's account |
 | a launcher, `~/Applications/OSMates/<machine>/<app>.app` | the person; LaunchServices starts it from the Dock, Spotlight or the Apps view, or `osmatesd` from the worker's request, when its app's window shows ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)) | hardened runtime, Enhanced Security's runtime protections, signed ad hoc on the Mac by `osmatesd` from a copy of `OSMates App.app`, which links only system frameworks, `OSMatesSeamlessWire` and `OSMatesSeamlessHost`, never `OSMatesCore.framework` | the worker's messages: its app's windows' places and titles, IOSurfaces of the display, the guest's cursor, key answers; `osmatesd`'s answer | its app's Mac windows; the guest app runs on, and the worker shows its windows again when the launcher is opened | the person's account, and its one machine's display and input in the apps-only view, as the person's command line has them |
@@ -230,14 +230,18 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   so the controls below hold against a context's process the guest has taken over
   ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
 - Controls:
-  - Messages: a reply has exactly the length and the descriptors its request is due, or that context's socket ends, and
-    every descriptor too many is closed. A process that stops reading or answering has 60 seconds, in which that
-    machine's 3D waits. A socket that ends retires the context's fences, and the guest's other contexts go on.
+  - Messages: a reply has exactly the length and the descriptors its request is due, or that context's socket ends,
+    and every descriptor too many is closed. A process that stops reading or answering has 60 seconds, in which that
+    machine's 3D waits, as a context that compiles a large shader can be silent for 38 seconds on a busy Mac
+    ([ADR-0255](adr/0255-render-server-slots-and-limits.md) point 10). A socket that ends retires the context's fences,
+    and the guest's other contexts go on.
   - Memory: a machine's contexts have one limit for their processes and their shared memory, what the guest and macOS
     leave of the Mac's memory or half of it, and at most nine tenths of Metal's working set. The worker makes the shared
-    memory, on a size a process asks for, and refuses what would pass the limit. When the processes' own memory passes
-    it, the worker ends the largest context. The log's lines about it are bounded. It stops a program that takes memory
-    without end, not a process that has been taken over.
+    memory, on a size a process asks for, and refuses what would pass the limit. Shared memory counts while any other
+    process has a descriptor of it or maps it, whatever the context says. When the total passes the limit, the worker
+    ends the context that holds the most, its shared memory counted. A Vulkan program's budget is its share of what is
+    free, so programs that keep to theirs stay under the limit together. The log's lines about it are bounded
+    ([ADR-0255](adr/0255-render-server-slots-and-limits.md)).
   - Shared memory that comes back: the worker takes a blob or a context's fence memory only as POSIX shared memory of at
     least the length asked for, which can't shrink under the worker's map of it, and never maps a dma-buf or an opaque
     descriptor through virglrenderer, which would load Vulkan into the worker.
@@ -255,13 +259,18 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   lengths and descriptors, too many of each, or nothing. `RenderServerSandboxTests` tries the person's files, the
   network, a signal to the worker, a program and a locked page from inside a context's process, and ends one context
   among others. In `opensNoLibraryAContextLeft` a context writes files under the libraries' names into the container,
-  and the next contexts open the bundle's. `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take
-  memory past the limit among others, `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and
-  `refusesSharedMemoryPastTheLimit` asks for more shared memory than is left. `tellsVulkanProgramsTheLimit` reads the
-  heap and the budget a Vulkan program sees.
+  and the next contexts open the bundle's. `keepsEachSlotsFilesApartAndEmptiesThem` plants locked files in every folder a
+  slot may write and one folder no one may read, which another slot's contexts can't open and emptying removes, and
+  `endsTheContextsOfASlotThatFillsTheDisk` writes past a slot's limit. `sharesAQuarterOfTheMacsFilesAmongContexts` reads
+  each context's limit on open files.
+  `givesTheDriverOnlyPipelineCachesItSigned` gives Venus changed, unsigned and foreign pipeline caches.
+  `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among others,
+  `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and `refusesSharedMemoryPastTheLimit` asks for more
+  shared memory than is left. `tellsVulkanProgramsTheLimit` reads the heap and the budget two Vulkan programs see. In
+  `test_memory_counts_while_anyone_has_it` a context keeps shared memory mapped, in a memory entry or in a message after
+  it said it gave it back.
 - Left: the proxy is C, which OSMates does not fuzz. A process that never signals a fence stalls only its own guest's
-  Vulkan or Direct3D programs. What a process says it gave back leaves the total of its shared memory, whether it still
-  maps it or not, and its processor time and the GPU's have no bound.
+  Vulkan or Direct3D programs. A process's processor time and the GPU's have no bound.
 
 ### Guest agent to the host
 
@@ -1394,10 +1403,13 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   they name before the driver sees them, up to `7b54d99a`, and a command that doesn't fit ends its context. A guest
   that drives a fault there into code execution has what the sandbox leaves: the login keychain's file, encrypted as it
   is, securityd, windows on the screen, the pasteboard, opening a URL or an app, the GPU's driver and Metal's compiler
-  service, an end to its machine's other contexts, and the caches that every machine's contexts share, where it can
-  leave entries for another machine's ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). The memory of a
-  guest's Vulkan and Direct3D programs is bounded for all of them together, by what the guest and macOS leave of the
-  Mac's or half of it, so one program can have another ended.
+  service, an end to its machine's other contexts, and the container of its machine's slot
+  ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)). Each machine's server runs in a slot of its own, which
+  `osmatesd` empties before another machine uses it and after a revert or a delete, and which holds 4 GiB at most. Venus
+  gives a program back only a pipeline cache it signed with the slot's key
+  ([ADR-0255](adr/0255-render-server-slots-and-limits.md)). The memory of a guest's Vulkan and Direct3D programs is
+  bounded for all of them together, by what the guest and macOS leave of the Mac's or half of it, so one program can
+  have another ended.
 - KosmicKrisp, in the same processes, is built from OSMates' Mesa fork, with the transform feedback commits of Mesa's
   open merge request !44928, not yet taken upstream. They handle the guest's transform feedback buffers, counters and
   byte count draws. The fork also carries OSMates' own polygon mode commits, not sent upstream. They rewrite the
@@ -1424,10 +1436,12 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   can already do through any device address, so the tag gives it no reach it lacked. A min or max sample reads the
   texels of its footprint through two more samplers the driver makes from the guest's, nearest and with its address
   modes and borders. Its linear color attachment and fcanonicalize commits, not sent upstream, let a guest render into
-  a linear 2D image and flush denormals where its shader's float controls ask. Its commits `a4111e03` to `da81a9ad`,
-  not sent upstream either, hold query slots, clears, sampler planes, mip levels, pipeline stages and imported host
-  memory to the driver's own tables and limits. OSMates builds none of these commits for fuzzing
-  ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
+  a linear 2D image and flush denormals where its shader's float controls ask. Its bounds commits, not sent upstream
+  either, hold query slots, clears, sampler planes, mip levels, pipeline stages, imported host memory, descriptor
+  writes and host image copies to the driver's own tables and limits, and refuse or drop what the driver does not
+  support. Two open merge requests of others size geometry and tessellation buffers in 64 bits (!47023) and keep the
+  shift of a shader's address offset in 32 bits (!46565). `ThirdParty/mesa/README.md` lists each commit. OSMates
+  builds none of these commits for fuzzing ([ADR-0183](adr/0183-third-party-changes-in-forks.md)).
 - For a Windows guest with 3D, which every Windows machine on the engine has unless the person turns it off, the render
   server also runs the guest's Direct3D calls, in a process for each Direct3D context, under the terms of Venus' above:
   the Direct3D renderer of OSMates' virglrenderer fork decodes them with a decoder generated from the protocol of the

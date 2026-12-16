@@ -337,7 +337,7 @@ public enum WelcomeWords {
         String(localized: "This Mac runs \(EditionWords.edition(edition)).", bundle: .module)
     }
 
-    // Pro early access: "Your year of updates starts at OSMates 1.0." (ADR-0222).
+    // Pro bought before 1.0: "Your year of updates starts at OSMates 1.0." (ADR-0222).
     static func updatesFrom(_ release: String) -> String {
         String(localized: "Your year of updates starts at OSMates \(release).", bundle: .module)
     }

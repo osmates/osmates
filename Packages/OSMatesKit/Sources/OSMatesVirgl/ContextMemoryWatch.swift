@@ -6,8 +6,8 @@ import OSMatesPlatform
 import os
 
 // Ends the largest of a machine's contexts when together they hold more of the Mac's memory than they may. The worker
-// watches, as App Sandbox refuses the render server its own contexts' footprints (ADR-0254). Their shared memory counts
-// whole, as a footprint leaves out what only the GPU touched.
+// watches, as App Sandbox refuses the render server its own contexts' footprints (ADR-0254). A context's size is its
+// footprint and the shared memory made for it that anyone still has, as a footprint leaves out what only the GPU touched.
 final class ContextMemoryWatch: @unchecked Sendable {
     // What eight threads of one process that only touch new pages take in a second on an M4 Pro. The next reading comes
     // before the contexts could pass the limit at that rate.
@@ -41,38 +41,59 @@ final class ContextMemoryWatch: @unchecked Sendable {
     private func read(_ contexts: @escaping @Sendable () -> [pid_t: Int64]) {
         let running = contexts()
         guard !running.isEmpty else {
-            _ = virgl_renderer_count_context_memory(0)
+            _ = virgl_renderer_count_context_memory(nil, 0)
             isReading = false
             return
         }
         ended = ended.filter { running[$0.key] == $0.value }
-        let footprints = running.filter { ended[$0.key] == nil }
-            .reduce(into: [pid_t: UInt64]()) { $0[$1.key] = Self.footprint(of: $1.key) }
-        let own = footprints.values.reduce(0, +)
-        let shared = virgl_renderer_count_context_memory(own)
-        let held = own + shared
-        if held > limit, let largest = footprints.max(by: { $0.value < $1.value }), let started = running[largest.key] {
-            end(largest.key, started: started, footprint: largest.value, own: own, shared: shared)
-            // The others may have shared memory again at once.
-            _ = virgl_renderer_count_context_memory(own - largest.value)
+        var counted = running.keys.filter { ended[$0] == nil }.compactMap { process in
+            Self.footprint(of: process).map { virgl_renderer_context_memory(pid: process, own: $0, shared: 0) }
         }
-        let room = Double(limit - min(held, limit))
+        let shared = virgl_renderer_count_context_memory(&counted, UInt32(counted.count))
+        let usage = Self.usage(counted, shared: shared)
+        if usage.held > limit || usage.withEnded > limit + limit / 8,
+            let largest = counted.max(by: { $0.own + $0.shared < $1.own + $1.shared }),
+            let started = running[largest.pid]
+        {
+            end(largest, started: started, usage: usage)
+            // The others may have shared memory again at once.
+            var others = counted.filter { $0.pid != largest.pid }
+            _ = virgl_renderer_count_context_memory(&others, UInt32(others.count))
+        }
+        let room = Double(limit - min(usage.held, limit))
         let wait = min(max(room / Self.fastestGrowth, Self.readings.lowerBound), Self.readings.upperBound)
         queue.asyncAfter(deadline: .now() + wait) { [weak self] in self?.read(contexts) }
     }
 
-    private func end(_ context: pid_t, started: Int64, footprint: UInt64, own: UInt64, shared: UInt64) {
-        guard RenderServerProcess.isRunning(context, started: started) else { return }
-        kill(context, SIGKILL)
-        ended[context] = started
+    struct Usage: Equatable {
+        // The running contexts' footprints, and their shared memory.
+        var own: UInt64
+        var shared: UInt64
+        // With what is left of ended contexts that others still have, which may pass the limit by an eighth before a
+        // running context ends for it.
+        var withEnded: UInt64
+        var held: UInt64 { own + shared }
+    }
+
+    static func usage(_ contexts: [virgl_renderer_context_memory], shared all: UInt64) -> Usage {
+        let own = contexts.reduce(0) { $0 + $1.own }
+        let shared = contexts.reduce(0) { $0 + $1.shared }
+        return Usage(own: own, shared: shared, withEnded: own + max(all, shared))
+    }
+
+    private func end(_ context: virgl_renderer_context_memory, started: Int64, usage: Usage) {
+        guard RenderServerProcess.isRunning(context.pid, started: started) else { return }
+        kill(context.pid, SIGKILL)
+        ended[context.pid] = started
         ends += 1
         guard ends <= Self.loggedEnds else { return }
         Self.logger.error(
             """
-            Ended the graphics context of process \(context, privacy: .public), which held \
-            \(footprint >> 20, privacy: .public) MiB: the machine's contexts held \(own >> 20, privacy: .public) MiB \
-            and \(shared >> 20, privacy: .public) MiB of shared memory, and may hold \
-            \(self.limit >> 20, privacy: .public) MiB
+            Ended the graphics context of process \(context.pid, privacy: .public), which held \
+            \(context.own >> 20, privacy: .public) MiB and \(context.shared >> 20, privacy: .public) MiB of shared \
+            memory: the machine's contexts held \(usage.own >> 20, privacy: .public) MiB and \
+            \(usage.shared >> 20, privacy: .public) MiB of shared memory, \(usage.withEnded >> 20, privacy: .public) MiB \
+            with ended ones', and may hold \(self.limit >> 20, privacy: .public) MiB
             """)
     }
 

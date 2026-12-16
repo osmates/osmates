@@ -239,10 +239,10 @@ official app stops unless:
 - `ThirdParty/virtio-win/component.json` names viofs' source commit, which goes into the release with WinFsp's, as the
   app hands WinFsp on under plain GPLv3;
 - `https://api.osmates.com/v2/pricing` lists a `starter` license, each `starter` license lists every Pro code of
-  `docs/reference/edition-features.json`, and each `team` license, while Team is for sale, lists every code. Before
-  1.0.0, Pro is sold as early access, so each `starter` license also names in `updates_from` the release from 1.0.0 on
-  that starts its year of updates ([ADR-0222](../adr/0222-pro-early-access-before-one-point-zero.md)). The check
-  doesn't read `on_sale`, as a release comes before selling opens.
+  `docs/reference/edition-features.json`, and each `team` license, while Team is for sale, lists every code. Pro bought
+  before 1.0.0 has a year of updates that starts with a release from 1.0.0 on, so until then each `starter` license
+  also names that release in `updates_from` ([ADR-0222](../adr/0222-pro-early-access-before-one-point-zero.md)). The
+  check doesn't read `on_sale`, as a release comes before selling opens.
 
 Once built, the official app stops unless `osmatesd` alone carries `OSMatesPro` and reads none of the Debug defaults
 `TestEdition`, `TestAccount` and `TestMacOSVersion`. Every release writes the release commit's date in UTC to the app's

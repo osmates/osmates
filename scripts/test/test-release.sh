@@ -560,16 +560,16 @@ renewal='{"plan":"starter","cycle":"lifetime","kind":"renewal","currency":"USD",
 prices() {
     jq -nc '{country: "VN", on_sale: false, plans: $ARGS.positional}' --jsonargs "$@" >"$WORK/pricing.json"
 }
-early_access="$(license starter lifetime "$pro_codes" 1.0.0)"
+waiting_pro="$(license starter lifetime "$pro_codes" 1.0.0)"
 takes "$DOWNLOADS" beta priced 0.4.0
 refuses "https://api.osmates.com/v2/pricing doesn't answer" "" "" priced 0.4.0
-prices "$early_access"
+prices "$waiting_pro"
 takes "" "" priced 0.4.0
 takes "" "" priced 1.0.0
 takes "$DOWNLOADS" beta priced 1.2.0
-prices "$early_access" "$(license team yearly "$every_code")"
+prices "$waiting_pro" "$(license team yearly "$every_code")"
 takes "" "" priced 0.4.0
-prices "$early_access" "$(license team yearly "$pro_codes")"
+prices "$waiting_pro" "$(license team yearly "$pro_codes")"
 refuses "Team's license in https://api.osmates.com/v2/pricing leaves out audit_export, shared_images" \
     "" "" priced 0.4.0
 prices "$(license starter lifetime "$(jq -c '. - ["watchdog", "test_matrix"]' <<<"$pro_codes")" 1.0.0)"
@@ -578,9 +578,9 @@ refuses "Pro's license in https://api.osmates.com/v2/pricing leaves out test_mat
 prices "$renewal" "$(license team yearly "$every_code")"
 refuses "sells no Pro license" "" "" priced 0.4.0
 refuses "sells no Pro license" "" "" priced 1.0.0
-# Before 1.0.0, Pro is early access, whose year waits for a release from 1.0.0 on; from 1.0.0 it starts at purchase.
+# Before 1.0.0, Pro's year of updates waits for a release from 1.0.0 on; from 1.0.0 it starts at purchase.
 prices "$(license starter lifetime "$pro_codes")" "$renewal"
-refuses "has updates_from '': before 1.0.0 Pro is early access" "" "" priced 0.4.0
+refuses "has updates_from '': before 1.0.0, Pro's year of updates starts at a release from 1.0.0 on" "" "" priced 0.4.0
 takes "" "" priced 1.0.0
 for from in 0.9.0 1.0 01.0.0 1.0.0-beta 1000000000.0.0; do
     prices "$(license starter lifetime "$pro_codes" "$from")"
@@ -936,12 +936,12 @@ confined() {
     entitlements_of() { cat "$WORK/$(basename "$1").json" 2>/dev/null; }
     check_render_server "$WORK/Any.app"
 }
-for entry in server:Server context:Context; do
-    plutil -convert json -o "$WORK/virgl_render_${entry%%:*}.json" \
-        "$ROOT/Configs/RenderServer/${entry#*:}.entitlements"
+plutil -convert json -o "$WORK/virgl_render_server.json" "$ROOT/Configs/RenderServer/Server.entitlements"
+for ((slot = 1; slot <= 16; slot++)); do
+    plutil -convert json -o "$WORK/slot-$slot.json" "$ROOT/Configs/RenderServer/Slot.entitlements"
 done
 takes "" "" confined
-for program in virgl_render_server virgl_render_context; do
+for program in virgl_render_server slot-1 slot-16; do
     mv "$WORK/$program.json" "$WORK/committed.json"
     refuses "$program has no entitlements, so macOS would not confine it" "" "" confined
     for change in 'del(."com.apple.security.app-sandbox")' '. + {"com.apple.security.network.client": true}' \
@@ -951,8 +951,13 @@ for program in virgl_render_server virgl_render_context; do
     done
     mv "$WORK/committed.json" "$WORK/$program.json"
 done
-cp "$WORK/virgl_render_server.json" "$WORK/virgl_render_context.json"
-refuses "virgl_render_context claims {\"com.apple.security.app-sandbox\":true}, not" "" "" confined
+cp "$WORK/virgl_render_server.json" "$WORK/server.json"
+cp "$WORK/slot-1.json" "$WORK/virgl_render_server.json"
+refuses "virgl_render_server claims {\"com.apple.security.app-sandbox\":true}, not" "" "" confined
+cp "$WORK/server.json" "$WORK/virgl_render_server.json"
+cp "$WORK/server.json" "$WORK/slot-7.json"
+refuses "slot-7 claims {\"com.apple.security.app-sandbox\":true,\"com.apple.security.inherit\":true}, not" "" "" confined
+cp "$WORK/slot-1.json" "$WORK/slot-7.json"
 plutil -insert OSMatesTeam -string D7HJ5TFYCU "$launcher_info"
 takes "" "" launched
 

@@ -1,11 +1,11 @@
 {
   "name": "DXMT",
   "supplier": "Organization: TablePro",
-  "version": "beacd877d5b1b97801b65c8f0b7cfd02db03d7c9",
+  "version": "4e9875f3e72c9921b05fc1cbbf2073ffbac713d9",
   "homepage": "https://github.com/3Shain/dxmt",
   "source": {
-    "url": "https://github.com/osmates/dxmt/archive/beacd877d5b1b97801b65c8f0b7cfd02db03d7c9.tar.gz",
-    "sha256": "4bf253560c026836eb31de3a101d853509e2cb21d27fa2affe3c0dd5b8f0533b"
+    "url": "https://github.com/osmates/dxmt/archive/4e9875f3e72c9921b05fc1cbbf2073ffbac713d9.tar.gz",
+    "sha256": "8ea668cf79d6451474ca0b299989f0b8f50dd10ee764d8e8b579e4ff2ae1a9c4"
   },
   "fork": {
     "repository": "https://github.com/osmates/dxmt",

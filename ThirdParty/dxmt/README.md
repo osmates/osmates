@@ -174,9 +174,27 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
       bitcode alone, for callers that ask for it, passes LLVM's verifier first, and is held to the types, metadata and
       stage limits it has. Signature elements load and store the columns they declare, and 16-bit values, discards and
       divisions by 0 follow Direct3D.
+  - `9528721` and `0357d19` are upstream's [pull request 251](https://github.com/3Shain/dxmt/pull/251), its author
+    kept, not merged there yet: an event query is done no sooner than the timestamps ended before it, as Windows orders
+    them, and stream output queries have an answer. Unreal Engine 5's Direct3D 11 stops at its start when they aren't
+    ([issue 230](https://github.com/3Shain/dxmt/issues/230)). `b5b38cb` turns that order on in the native build.
+  - `34a85c6` claims blending only for the formats Metal blends, so not for integer ones. `0a8ee09` gives Direct3D 12
+    the logic operations Direct3D 11 has, on the same Metal calls, for integer targets. D3D11On12, which Unity's
+    Direct3D 12 and Direct2D over Direct3D 12 use, needs them: Windows' Direct3D 11 runtime refuses a device over a
+    driver of feature level 11_1 without them.
+  - `8e4d464` puts the updates of a Direct3D 11 buffer of default usage in one page of memory. Each update made a Metal
+    buffer before, and encoding slows with their number: 24,000 draws with an update each took 109 ms on an M4 Pro, and
+    take 15.
+  - `e75f0b7` to `5acf0da` check a staging texture's subresource and a structured buffer's stride, and keep a swap
+    chain's back buffer until the new one is made. `82c8f74` to `87e1595` go over a DXIL program's bitcode before LLVM
+    reads it, and refuse what Microsoft's compiler doesn't write.
+  - `e5ad03e` gives Direct3D 11 unordered access and render target views of a 3D texture that start at any depth slice.
+    Metal can't make such a view, so the shader gets the first slice and count beside the view
+    ([issue 246](https://github.com/3Shain/dxmt/issues/246)). `4e9875f` adds NV12 textures to Direct3D 11, as two
+    planes, for video through Media Foundation ([issue 229](https://github.com/3Shain/dxmt/issues/229)).
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache: on
-  `beacd87` the Direct3D 11 suite's 21336 checks and the Direct3D 12 suite's 3566 pass. Their README in the fork says
+  `4e9875f` the Direct3D 11 suite's 21592 checks and the Direct3D 12 suite's 3631 pass. Their README in the fork says
   what each covers. All 159 compute and 148 graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`;
   on `71adb00`, 13 of the compute ones crashed Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface

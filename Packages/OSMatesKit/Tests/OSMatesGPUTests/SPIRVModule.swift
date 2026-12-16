@@ -10,6 +10,7 @@ struct SPIRVModule {
         case typeInt = 21
         case typeFloat = 22
         case typeVector = 23
+        case typeArray = 28
         case typeRuntimeArray = 29
         case typeStruct = 30
         case typePointer = 32
@@ -25,6 +26,8 @@ struct SPIRVModule {
         case memberDecorate = 72
         case compositeConstruct = 80
         case convertSToF = 111
+        case uConvert = 113
+        case convertUToPtr = 120
         case iAdd = 128
         case fSub = 131
         case fMul = 133
@@ -36,7 +39,9 @@ struct SPIRVModule {
 
     enum Capability {
         static let shader: UInt32 = 1
+        static let int64: UInt32 = 11
         static let denormFlushToZero: UInt32 = 4465
+        static let physicalStorageBufferAddresses: UInt32 = 5347
     }
 
     enum ExecutionModel {
@@ -72,6 +77,7 @@ struct SPIRVModule {
         static let output: UInt32 = 3
         static let pushConstant: UInt32 = 9
         static let storageBuffer: UInt32 = 12
+        static let physicalStorageBuffer: UInt32 = 5349
     }
 
     // Magic, version 1.3, generator, bound and schema.
@@ -167,6 +173,95 @@ extension SPIRVModule {
         m.op(.iAdd, uint, j, i, eight)
         m.op(.accessChain, floatPointer, destination, values, zero, j)
         m.op(.store, destination, y)
+        m.op(.return)
+        m.op(.functionEnd)
+        return m.words
+    }
+
+    // Words 8 to 15 become what lies at the address at byte 64 plus words 0 to 7 shifted left by 4.
+    static func loadsAtAShiftedOffset() -> [UInt32] {
+        var m = SPIRVModule()
+        let main = m.id()
+        let index = m.id()
+        let values = m.id()
+        let block = m.id()
+        let array = m.id()
+        let void = m.id()
+        let function = m.id()
+        let uint = m.id()
+        let ulong = m.id()
+        let blockPointer = m.id()
+        let indexPointer = m.id()
+        let uintPointer = m.id()
+        let ulongPointer = m.id()
+        let physicalPointer = m.id()
+        let zero = m.id()
+        let one = m.id()
+        let four = m.id()
+        let eight = m.id()
+        let sixteen = m.id()
+        let entry = m.id()
+        let i = m.id()
+        let source = m.id()
+        let x = m.id()
+        let shifted = m.id()
+        let offset = m.id()
+        let baseSource = m.id()
+        let base = m.id()
+        let address = m.id()
+        let pointer = m.id()
+        let word = m.id()
+        let j = m.id()
+        let destination = m.id()
+
+        m.op(.capability, Capability.shader)
+        m.op(.capability, Capability.int64)
+        m.op(.capability, Capability.physicalStorageBufferAddresses)
+        m.op(.extension, literal("SPV_KHR_physical_storage_buffer"))
+        m.op(.memoryModel, 5348, 1)
+        m.op(.entryPoint, [ExecutionModel.glCompute, main] + literal("main") + [index])
+        m.op(.executionMode, main, ExecutionMode.localSize, 8, 1, 1)
+        m.op(.decorate, index, Decoration.builtIn, BuiltIn.localInvocationIndex)
+        m.op(.decorate, array, Decoration.arrayStride, 4)
+        m.op(.memberDecorate, block, 0, Decoration.offset, 0)
+        m.op(.memberDecorate, block, 1, Decoration.offset, 64)
+        m.op(.decorate, block, Decoration.block)
+        m.op(.decorate, values, Decoration.descriptorSet, 0)
+        m.op(.decorate, values, Decoration.binding, 0)
+        m.op(.typeVoid, void)
+        m.op(.typeFunction, function, void)
+        m.op(.typeInt, uint, 32, 0)
+        m.op(.typeInt, ulong, 64, 0)
+        m.op(.constant, uint, zero, 0)
+        m.op(.constant, uint, one, 1)
+        m.op(.constant, uint, four, 4)
+        m.op(.constant, uint, eight, 8)
+        m.op(.constant, uint, sixteen, 16)
+        m.op(.typeArray, array, uint, sixteen)
+        m.op(.typeStruct, block, array, ulong)
+        m.op(.typePointer, blockPointer, StorageClass.storageBuffer, block)
+        m.op(.variable, blockPointer, values, StorageClass.storageBuffer)
+        m.op(.typePointer, indexPointer, StorageClass.input, uint)
+        m.op(.variable, indexPointer, index, StorageClass.input)
+        m.op(.typePointer, uintPointer, StorageClass.storageBuffer, uint)
+        m.op(.typePointer, ulongPointer, StorageClass.storageBuffer, ulong)
+        m.op(.typePointer, physicalPointer, StorageClass.physicalStorageBuffer, uint)
+        m.op(.function, void, main, 0, function)
+        m.op(.label, entry)
+        m.op(.load, uint, i, index)
+        m.op(.accessChain, uintPointer, source, values, zero, i)
+        m.op(.load, uint, x, source)
+        m.op(.shiftLeftLogical, uint, shifted, x, four)
+        m.op(.uConvert, ulong, offset, shifted)
+        m.op(.accessChain, ulongPointer, baseSource, values, one)
+        m.op(.load, ulong, base, baseSource)
+        m.op(.iAdd, ulong, address, base, offset)
+        m.op(.convertUToPtr, physicalPointer, pointer, address)
+        // Aligned to 4 bytes.
+        m.op(.load, uint, word, pointer, 2, 4)
+        m.op(.iAdd, uint, j, i, eight)
+        m.op(.accessChain, uintPointer, destination, values, zero, j)
+        m.op(.store, destination, word)
         m.op(.return)
         m.op(.functionEnd)
         return m.words

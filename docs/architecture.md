@@ -222,9 +222,11 @@ thread, and asks `osmatesd` to start virglrenderer's render server, `virgl_rende
 runs each Venus context's Vulkan driver, KosmicKrisp, in a process of its own, and for a Windows guest each Direct3D
 context's replay on DXMT, Direct3D 11 and 12 on Metal, in one too. The server and those processes run in App Sandbox,
 without the network or the person's documents, on shared memory the worker makes and bounds, and the worker ends them
-with the machine ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
+with the machine. `osmatesd` starts the server through one of the bundle's 16 slots, each with a container of its own,
+and keeps one slot for each machine, so that a machine's shader caches are its own. It empties a slot for another
+machine, a revert or a delete, and a slot holds 4 GiB at most ([ADR-0157](adr/0157-accelerated-linux-graphics.md),
 [ADR-0166](adr/0166-vulkan-through-venus-on-kosmickrisp.md), [ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md),
-[ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
+[ADR-0254](adr/0254-app-sandbox-for-the-render-server.md), [ADR-0255](adr/0255-render-server-slots-and-limits.md)).
 
 In the apps-only view a Windows machine's worker hides its window and shows each window of the guest's apps as a Mac
 window of its own. It keeps the machine, the guest's window list and the display's frames, which it hands as
@@ -534,8 +536,9 @@ template for Xcode work copies it into a machine ([ADR-0179](adr/0179-macos-temp
 the worker's engine ([ADR-0205](adr/0205-nested-virtualization-at-el2.md)), and `MetalLinearTextures` asks Metal how the
 GPU aligns a Windows guest's surfaces, which a Windows machine's 3D needs
 ([ADR-0193](adr/0193-accelerated-gpu-on-the-engine.md)). `RenderServer` finds the render server's bundle, checks that
-both its programs are signed for App Sandbox and starts the server, which osmatesd does through
-`BundledRenderServerLauncher` for a machine's worker ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md)).
+the server and its slots are signed for App Sandbox, starts the server in a slot and empties a slot. osmatesd does it
+through `BundledRenderServerLauncher` for a machine's worker, with `RenderServerSlots` keeping which machine has which
+slot ([ADR-0254](adr/0254-app-sandbox-for-the-render-server.md), [ADR-0255](adr/0255-render-server-slots-and-limits.md)).
 `FileTeamMacReportStore` keeps a Mac's report to its team, its state and each team's key as the person's files, 0600 in
 a 0700 folder ([ADR-0239](adr/0239-macs-report-to-their-team.md)).
 

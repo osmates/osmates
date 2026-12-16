@@ -587,4 +587,34 @@ import Testing
         #expect(write(new[1], &byte, 1) == 1)
         #expect(woken.wait(timeout: .now() + 5) == .success, "the new descriptor wakes the thread")
     }
+
+    @Test func fenceWatchReadsABoundedAmountPerWake() throws {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer {
+            for end in ends {
+                close(end)
+            }
+        }
+        try #require(fcntl(ends[0], F_SETFL, O_NONBLOCK) == 0)
+        let written = [UInt8](repeating: 1, count: 4096)
+        #expect(write(ends[1], written, written.count) == written.count)
+        let left = Mutex<[Int64]>([])
+        let woken = DispatchSemaphore(value: 0)
+        let readEnd = ends[0]
+        let watch = FenceWatch(descriptor: readEnd, queue: DispatchQueue(label: "test.fence-flood")) {
+            // A pipe's size on macOS is what is left to read in it.
+            var status = stat()
+            _ = fstat(readEnd, &status)
+            left.withLock { $0.append(status.st_size) }
+            woken.signal()
+        }
+        defer { watch.cancel() }
+        #expect(woken.wait(timeout: .now() + 5) == .success)
+        let first = try #require(left.withLock { $0.first })
+        #expect(Int(first) == written.count - FenceWatch.readsPerWake * 32, "one wake reads 16 times 32 bytes")
+        while left.withLock({ $0.last }) != 0 {
+            #expect(woken.wait(timeout: .now() + 5) == .success, "the source fires again while bytes are left")
+        }
+    }
 }

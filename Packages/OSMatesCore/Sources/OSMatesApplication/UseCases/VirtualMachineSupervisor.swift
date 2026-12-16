@@ -935,6 +935,7 @@ public actor VirtualMachineSupervisor {
         }
         try await library.delete(machine)
         await launchers?.machineDeleted(machine.id, name: machine.name)
+        await discardRenderCaches(of: machine.id, deleted: true)
         records[machine.id] = nil
         thumbnails[machine.id] = nil
         // An imported machine's identifier comes back when it is imported again (ADR-0117).

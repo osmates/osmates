@@ -1072,7 +1072,18 @@ mod tests {
             b"",
         );
         assert_eq!(data, b"hi");
-        assert_eq!(response["result"], json!({ "offset": 0, "end": true }));
+        // The reader can hand over the bytes before it sees the pipe close.
+        if response["result"]["end"] == false {
+            let (end, rest) = host.call_with(
+                "process/output",
+                json!({ "process": process, "stream": "stdout", "offset": 2, "max": 16, "waitMs": 10000 }),
+                b"",
+            );
+            assert!(rest.is_empty());
+            assert_eq!(end["result"], json!({ "offset": 2, "end": true }));
+        } else {
+            assert_eq!(response["result"], json!({ "offset": 0, "end": true }));
+        }
         let (response, _) = host.call_with("process/wait", json!({ "process": process }), b"x");
         assert_eq!(response["error"]["code"], RpcError::INVALID_PARAMS);
         let response = host.call(

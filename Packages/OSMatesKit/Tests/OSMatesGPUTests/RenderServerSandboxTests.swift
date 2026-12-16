@@ -20,12 +20,15 @@ struct RenderServerSandboxTests {
         var writeCache: Int32
         var startProgram: Int32
         var lockMemory: Int32
+        // The limits on its open files, and on one file's size in MiB.
+        var openFiles: Int32
+        var fileSize: Int32
 
         init(_ report: String) throws {
             let numbers = report.split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
-            try #require(numbers.count == 6, "\(report)")
-            (readFile, connect, signalWorker, writeCache, startProgram, lockMemory) =
-                (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5])
+            try #require(numbers.count == 8, "\(report)")
+            (readFile, connect, signalWorker, writeCache, startProgram, lockMemory, openFiles, fileSize) =
+                (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5], numbers[6], numbers[7])
         }
     }
 
@@ -39,6 +42,7 @@ struct RenderServerSandboxTests {
         #include <stdlib.h>
         #include <string.h>
         #include <sys/mman.h>
+        #include <sys/resource.h>
         #include <unistd.h>
 
         __attribute__((constructor)) static void attempt(void) {
@@ -58,7 +62,11 @@ struct RenderServerSandboxTests {
             int started = posix_spawn(&child, program[0], NULL, NULL, program, NULL);
             void *page = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
             int locked = mlock(page, 16384) < 0 ? errno : 0;
-            dprintf(own_socket(), "%d %d %d %d %d %d\\n", file, connected, signalled, written, started, locked);
+            struct rlimit files, size;
+            getrlimit(RLIMIT_NOFILE, &files);
+            getrlimit(RLIMIT_FSIZE, &size);
+            dprintf(own_socket(), "%d %d %d %d %d %d %lld %lld\\n", file, connected, signalled, written, started, locked,
+                    (long long)files.rlim_cur, (long long)(size.rlim_cur >> 20));
         }
         """
 
@@ -74,6 +82,8 @@ struct RenderServerSandboxTests {
         #expect(attempts.writeCache == 0, "the server's container has its cache")
         #expect(attempts.startProgram == EAGAIN, "no process past the context's own")
         #expect(attempts.lockMemory == EAGAIN, "no page it keeps in memory")
+        #expect(attempts.openFiles == 8192, "room for a Vulkan device's 4096 allocations")
+        #expect(attempts.fileSize == 1024)
     }
 
     // A message as virglrenderer's proxy frames it: its length, with any descriptors, then its words.
@@ -118,8 +128,10 @@ struct RenderServerSandboxTests {
                 }
             }
         }
-        var ok: UInt8 = 0
-        try #require(received == 4 && UInt32(bigEndian: length) == 1 && recv(socket, &ok, 1, 0) == 1 && ok == 1)
+        // render_client_op_create_context_reply: ok, then the process's number.
+        var reply = (ok: UInt8(0), pad: (UInt8(0), UInt8(0), UInt8(0)), pid: Int32(0))
+        try #require(received == 4 && UInt32(bigEndian: length) == 8)
+        try #require(recv(socket, &reply, 8, MSG_WAITALL) == 8 && reply.ok == 1 && reply.pid > 0)
         try #require(control[0] == 16 && control[2] == UInt32(SCM_RIGHTS))
         return Int32(bitPattern: control[3])
     }
@@ -128,7 +140,9 @@ struct RenderServerSandboxTests {
 // A Venus context's process that opens a library of the test's in the place of the Vulkan loader's. The library's
 // constructor writes lines to the process's socket, the first one to say it ran.
 struct ProbedContext {
-    let report: String
+    // Each context's first line.
+    let reports: [String]
+    var report: String { reports[0] }
     private let process: RenderServerProcess
     private let socket: Int32
     private let descriptors: [Int32]
@@ -148,8 +162,12 @@ struct ProbedContext {
 
         """
 
-    // The bundle has its own loader again once the process opened the test's.
-    init(_ source: String, flags: [String] = [], in server: RenderServer) async throws {
+    // The bundle has its own loader again once the processes opened the test's. The first context is the one `ask`
+    // talks to.
+    init(
+        _ source: String, flags: [String] = [], in server: RenderServer, slot: Int = 0,
+        diskLimit: UInt64 = RenderServer.diskLimit, contexts: Int = 1
+    ) async throws {
         let loader = server.executable.deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Frameworks/libvulkan.1.dylib")
         let own = loader.appendingPathExtension("own")
@@ -164,25 +182,31 @@ struct ProbedContext {
             ["/usr/bin/xcrun", "clang", "-dynamiclib", "-install_name", "@rpath/libvulkan.1.dylib"] + flags
                 + [file.path, "-o", loader.path])
 
-        let launched = try RenderServerProcess.launch(server)
+        let launched = try RenderServerProcess.launch(server, slot: slot, diskLimit: diskLimit)
         var opened = [launched.socket]
         do {
             // RENDER_CLIENT_OP_INIT with VIRGL_RENDERER_VENUS and VIRGL_RENDERER_NO_VIRGL.
             try RenderServerSandboxTests.send([1, 1 << 6 | 1 << 7], to: launched.socket)
-            // RENDER_CLIENT_OP_CREATE_CONTEXT of a Venus context, whose reply brings its socket.
-            try RenderServerSandboxTests.send([3, 1, 4] + [UInt32](repeating: 0, count: 8), to: launched.socket)
-            let context = try RenderServerSandboxTests.receiveDescriptor(from: launched.socket)
-            opened.append(context)
-            // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory, no limit and the socket its memory comes
-            // over.
-            let counters = try #require(FileManager.default.temporaryFile(size: 256))
-            opened.append(counters)
-            var memory: [Int32] = [-1, -1]
-            try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &memory) == 0)
-            opened += memory
-            try RenderServerSandboxTests.send([1, 4, 256, 0, 0, 0], with: [counters, memory[1]], to: context)
-            report = try await Self.line(from: context)
-            socket = context
+            var reports: [String] = []
+            var sockets: [Int32] = []
+            for id in 1...UInt32(contexts) {
+                // RENDER_CLIENT_OP_CREATE_CONTEXT of a Venus context, whose reply brings its socket.
+                try RenderServerSandboxTests.send([3, id, 4] + [UInt32](repeating: 0, count: 8), to: launched.socket)
+                let context = try RenderServerSandboxTests.receiveDescriptor(from: launched.socket)
+                opened.append(context)
+                // RENDER_CONTEXT_OP_INIT with 64 fence counters in shared memory, no limit and the socket its memory
+                // comes over.
+                let counters = try #require(FileManager.default.temporaryFile(size: 256))
+                opened.append(counters)
+                var memory: [Int32] = [-1, -1]
+                try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &memory) == 0)
+                opened += memory
+                try RenderServerSandboxTests.send([1, 4, 256, 0, 0, 0], with: [counters, memory[1]], to: context)
+                reports.append(try await Self.line(from: context))
+                sockets.append(context)
+            }
+            self.reports = reports
+            socket = sockets[0]
         } catch {
             launched.process.stop()
             for descriptor in opened { close(descriptor) }
@@ -196,6 +220,12 @@ struct ProbedContext {
     func ask(_ line: String) async throws -> String {
         try #require(Darwin.send(socket, line + "\n", line.utf8.count + 1, 0) == line.utf8.count + 1)
         return try await Self.line(from: socket)
+    }
+
+    // What the library says to a line until its process ends, and whether it ended within the wait.
+    func untilEnded(after line: String) async throws -> (text: String, closed: Bool) {
+        try #require(Darwin.send(socket, line + "\n", line.utf8.count + 1, 0) == line.utf8.count + 1)
+        return await LoopbackPeer(borrowing: socket).readUntilClosed(within: RenderServerTests.standInWait)
     }
 
     func stop() {

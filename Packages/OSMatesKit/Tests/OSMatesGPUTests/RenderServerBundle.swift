@@ -54,8 +54,10 @@ enum RenderServerBundle {
 
 extension RenderServerProcess {
     // Started by this process, as osmatesd does it; the socket is the caller's to close.
-    static func launch(_ server: RenderServer) throws -> (process: RenderServerProcess, socket: Int32) {
-        let launched = try server.launch()
+    static func launch(
+        _ server: RenderServer, slot: Int = 0, diskLimit: UInt64 = RenderServer.diskLimit
+    ) throws -> (process: RenderServerProcess, socket: Int32) {
+        let launched = try server.launch(slot: slot, diskLimit: diskLimit)
         return (RenderServerProcess(launched.identifier), dup(launched.socket.fileDescriptor))
     }
 }

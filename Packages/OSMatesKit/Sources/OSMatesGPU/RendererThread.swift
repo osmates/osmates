@@ -90,8 +90,11 @@ final class RendererThread: Thread, @unchecked Sendable {
     }
 }
 
-// Reads a descriptor empty each time it turns readable, then wakes the thread, which finds what signalled by polling.
+// Reads what a descriptor holds each time it turns readable, then wakes the thread, which finds what signalled by
+// polling. The source fires again while bytes are left, so a context that writes without end holds up no one.
 final class FenceWatch: @unchecked Sendable {
+    static let readsPerWake = 16
+
     private let source: DispatchSourceRead
     private let cancelled = DispatchSemaphore(value: 0)
     private var isCancelled = false
@@ -100,7 +103,11 @@ final class FenceWatch: @unchecked Sendable {
         source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
         source.setEventHandler {
             var bytes = (UInt64(0), UInt64(0), UInt64(0), UInt64(0))
-            while withUnsafeMutableBytes(of: &bytes, { read(descriptor, $0.baseAddress, $0.count) }) > 0 {}
+            for _ in 0..<Self.readsPerWake {
+                guard withUnsafeMutableBytes(of: &bytes, { read(descriptor, $0.baseAddress, $0.count) }) > 0 else {
+                    break
+                }
+            }
             wake()
         }
         source.setCancelHandler { [cancelled] in cancelled.signal() }

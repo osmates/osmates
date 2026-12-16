@@ -343,7 +343,8 @@ extension VenusCommands {
 
     // 128 bytes of push constants for every stage.
     // A pipeline that draws nothing, with an empty vertex shader as each of its stages.
-    static func pipeline(_ id: UInt64, device: UInt64, layout: UInt64, stages: [UInt32]) -> [UInt32] {
+    static func pipeline(_ id: UInt64, device: UInt64, layout: UInt64, stages: [UInt32], cache: UInt64 = 0) -> [UInt32]
+    {
         let code: [UInt32] = [
             0x0723_0203, 0x10000, 0, 5, 0, 0x20011, 1, 0x3000e, 0, 1, 0x5000f, 0, 1, 0x6e69_616d, 0, 0x20013, 2,
             0x30021, 3, 2, 0x50036, 2, 1, 0, 3, 0x200f8, 4, 0x100fd, 0x10038,
@@ -360,7 +361,7 @@ extension VenusCommands {
             [28] + u64(0) + [0, UInt32(stages.count)] + u64(UInt64(stages.count)) + shaders + u64(1) + vertices
             + u64(1) + assembly + u64(0) + u64(0) + u64(1) + rasterization + u64(0) + u64(0) + u64(0) + u64(0)
             + u64(layout) + u64(0) + [0] + u64(0) + [0]
-        return shader + header(65) + u64(device) + u64(0) + [1] + u64(1) + info + u64(0) + u64(1) + u64(id)
+        return shader + header(65) + u64(device) + u64(cache) + [1] + u64(1) + info + u64(0) + u64(1) + u64(id)
     }
 
     static func pipelineLayout(_ id: UInt64, device: UInt64, sets: [UInt64]) -> [UInt32] {

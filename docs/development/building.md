@@ -160,9 +160,10 @@ The libraries are dynamic and signed ad hoc. The worker's bundle embeds ANGLE's 
 finds them by name. The rest goes into the render server's own bundle, `Contents/Helpers/RenderServer.app`, which the
 worker target's "Embed Render Server" phase makes with `scripts/build/embed-render-server.sh` and signs for App Sandbox
 with the entitlements in `Configs/RenderServer` ([ADR-0254](../adr/0254-app-sandbox-for-the-render-server.md)): the
-server and a copy of it for its contexts' processes in `MacOS`, the loader, the driver and DXMT in `Frameworks`, and the
-manifest in `Resources`. A build signed ad hoc leaves the hardened runtime off both programs, as library
-validation takes no library without a team. The revisions and checksums are in `ThirdParty/angle`,
+server, which is also its contexts' program, and the 16 slots it builds from `Configs/RenderServer/Slot.c`, each with an
+identifier of its own, in `MacOS`; the loader, the driver and DXMT in `Frameworks`; and the manifest in `Resources`
+([ADR-0255](../adr/0255-render-server-slots-and-limits.md)). A build signed ad hoc leaves the hardened runtime off the
+programs, as library validation takes no library without a team. The revisions and checksums are in `ThirdParty/angle`,
 `ThirdParty/libepoxy`, `ThirdParty/virglrenderer`, `ThirdParty/venus-protocol`, `ThirdParty/mesa` and
 `ThirdParty/vulkan-loader`. virglrenderer and Mesa come from OSMates' forks, with OSMates' changes as commits on their
 `osmates` branches; the script applies no patches ([Forks](../../ThirdParty/README.md#forks)). The script needs:

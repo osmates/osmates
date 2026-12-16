@@ -58,12 +58,19 @@ extension VirtualMachineSupervisor {
             throw ServiceError.unknownMachine(id)
         }
         guard let renderServers else { throw ServiceError.invalidInput("This osmatesd starts no render server.") }
-        let launched = try renderServers.launch()
+        // Off the supervisor: a slot another machine had is emptied first (ADR-0255).
+        let launched = try await Task.detached(priority: .userInitiated) { try renderServers.launch(for: id) }.value
         Task { [launcher, server = launched.identifier] in
             await launcher.exited(worker)
             renderServers.end(server)
         }
         return launched
+    }
+
+    // Off the supervisor, as emptying a slot runs a program of the render server's.
+    func discardRenderCaches(of id: VirtualMachineID, deleted: Bool) async {
+        guard let renderServers else { return }
+        await Task.detached(priority: .utility) { renderServers.discardCaches(of: id, deleted: deleted) }.value
     }
 
     // The worker ends a view when its socket closes, its input passes the bounds or the machine stops; a stop ends

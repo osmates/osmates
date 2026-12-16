@@ -352,7 +352,9 @@ let releases = releaseFeed.map { feed in
         source: AppReleaseCheckSource(app: application, feed: feed), editions: editions, running: version,
         macOS: macOS.version, log: { releaseLogger.notice("\($0, privacy: .public)") })
 }
-let renderServers = BundledRenderServerLauncher(workerApplication: workerApplication)
+let renderServers = BundledRenderServerLauncher(
+    workerApplication: workerApplication,
+    slots: URL.applicationSupportDirectory.appending(path: "OSMates/RenderServerSlots.json"))
 let supervisor = VirtualMachineSupervisor(
     networks: networks,
     launcher: WorkspaceWorkerLauncher(workerApplication: workerApplication),
@@ -686,8 +688,7 @@ do {
         )
     }
     logger.info("osmatesd is listening on its programs' Mach services")
-    // The first start of the render server makes its container, which a machine's 3D would wait a second or more for.
-    Task.detached(priority: .utility) { _ = try? renderServers.launch() }
+    Task.detached(priority: .utility) { renderServers.prepare() }
     withExtendedLifetime((listener, termination, launcherService)) {
         dispatchMain()
     }

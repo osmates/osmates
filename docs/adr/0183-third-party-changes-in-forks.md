@@ -132,6 +132,9 @@ date: 2026-11-12
   linear modifier: custom border colours for depth comparisons and for DXVK, vkd3d-proton and Zink, `31650af1` and
   `c7496836` on `kk-custom-border`, and `VK_EXT_dynamic_rendering_unused_attachments`, `d9238e6f` on
   `kk-unused-attachments`, which carries the first.
-- 2026-12-16: Mesa's `osmates` carries nine more commits not yet sent, without request branches, on bounds and limits
-  in the driver and in Mesa's shared Vulkan runtime: `a4111e03` to `da81a9ad`, which `ThirdParty/mesa/README.md`
-  names. Seven apply to Mesa's `main` alone.
+- 2026-12-16: Mesa's `osmates` carries eighteen commits on bounds and limits in the driver and in Mesa's shared Vulkan
+  runtime, not yet sent and without request branches, as they follow from no single request and most apply to Mesa's
+  `main` alone. It takes three requests of other people with their authors kept: !44928 in its newer form of eight
+  commits, whose barriers replace the commit OSMates had added for them; !47023 for sizes in 64 bits, with two commits
+  of OSMates' for the sizes it leaves out; and !46565 for a shift Metal gets wrong. `ThirdParty/mesa/README.md` names
+  each commit.

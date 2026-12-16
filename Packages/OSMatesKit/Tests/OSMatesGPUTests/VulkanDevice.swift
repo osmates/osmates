@@ -20,7 +20,10 @@ final class VulkanDevice {
     private let arena = VulkanArena()
     private var cleanups: [() -> Void] = []
 
-    init(_ vulkan: VulkanInstance, extensions: [String] = []) throws {
+    init(
+        _ vulkan: VulkanInstance, extensions: [String] = [], features: VkPhysicalDeviceFeatures? = nil,
+        bufferAddresses: Bool = false
+    ) throws {
         self.vulkan = vulkan
         var familyCount: UInt32 = 8
         var families = [VkQueueFamilyProperties](repeating: VkQueueFamilyProperties(), count: 8)
@@ -42,11 +45,18 @@ final class VulkanDevice {
         var vulkan13 = VkPhysicalDeviceVulkan13Features()
         vulkan13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
         vulkan13.dynamicRendering = VK_TRUE
+        if bufferAddresses {
+            var vulkan12 = VkPhysicalDeviceVulkan12Features()
+            vulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
+            vulkan12.bufferDeviceAddress = VK_TRUE
+            vulkan13.pNext = UnsafeMutableRawPointer(arena.output(vulkan12))
+        }
         var deviceInfo = VkDeviceCreateInfo()
         deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO
         deviceInfo.pNext = UnsafeRawPointer(arena.value(vulkan13))
         deviceInfo.queueCreateInfoCount = 1
         deviceInfo.pQueueCreateInfos = arena.value(queueInfo)
+        if let features { deviceInfo.pEnabledFeatures = arena.value(features) }
         if !extensions.isEmpty {
             deviceInfo.enabledExtensionCount = UInt32(extensions.count)
             let arena = arena
@@ -114,7 +124,7 @@ final class VulkanDevice {
         cleanups.append { destroy(device, object, nil) }
     }
 
-    private func hostMemory(_ requirements: VkMemoryRequirements) throws -> VkDeviceMemory {
+    private func hostMemory(_ requirements: VkMemoryRequirements, addressed: Bool = false) throws -> VkDeviceMemory {
         var properties = VkPhysicalDeviceMemoryProperties()
         try vulkan.function("vkGetPhysicalDeviceMemoryProperties", as: PFN_vkGetPhysicalDeviceMemoryProperties.self)(
             vulkan.physicalDevice, &properties)
@@ -131,6 +141,12 @@ final class VulkanDevice {
         allocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO
         allocateInfo.allocationSize = requirements.size
         allocateInfo.memoryTypeIndex = UInt32(type)
+        if addressed {
+            var flags = VkMemoryAllocateFlagsInfo()
+            flags.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO
+            flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT.rawValue
+            allocateInfo.pNext = UnsafeRawPointer(arena.value(flags))
+        }
         return try create("vkAllocateMemory", allocateInfo, destroyWith: "vkFreeMemory")
     }
 
@@ -193,21 +209,48 @@ final class VulkanDevice {
             image: image, view: view, pixels: try map(memory) + Int(layout.offset), rowPitch: Int(layout.rowPitch))
     }
 
-    func hostBuffer(size: VkDeviceSize) throws -> (buffer: VkBuffer, contents: UnsafeMutableRawPointer) {
+    func hostBuffer(size: VkDeviceSize, addressed: Bool = false) throws
+        -> (buffer: VkBuffer, contents: UnsafeMutableRawPointer)
+    {
         var info = VkBufferCreateInfo()
         info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO
         info.size = size
         info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT.rawValue
+        if addressed { info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT.rawValue }
         info.sharingMode = VK_SHARING_MODE_EXCLUSIVE
         let buffer = try create("vkCreateBuffer", info, destroyWith: "vkDestroyBuffer")
         var requirements = VkMemoryRequirements()
         try vulkan.function("vkGetBufferMemoryRequirements", as: PFN_vkGetBufferMemoryRequirements.self)(
             handle, buffer, &requirements)
-        let memory = try hostMemory(requirements)
+        let memory = try hostMemory(requirements, addressed: addressed)
         try VulkanFailure.check(
             vulkan.function("vkBindBufferMemory", as: PFN_vkBindBufferMemory.self)(handle, buffer, memory, 0),
             "vkBindBufferMemory")
         return (buffer, try map(memory))
+    }
+
+    func address(of buffer: VkBuffer) throws -> VkDeviceAddress {
+        var info = VkBufferDeviceAddressInfo()
+        info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO
+        info.buffer = buffer
+        return try vulkan.function("vkGetBufferDeviceAddress", as: PFN_vkGetBufferDeviceAddress.self)(handle, &info)
+    }
+
+    // One 64 KB tile of a host memory object, at the start of the image.
+    func bindsOneTile(of image: VkImage) throws {
+        var bind = VkSparseMemoryBind()
+        bind.size = 64 << 10
+        bind.memory = try hostMemory(VkMemoryRequirements(size: 64 << 10, alignment: 64 << 10, memoryTypeBits: ~0))
+        var info = VkBindSparseInfo()
+        info.sType = VK_STRUCTURE_TYPE_BIND_SPARSE_INFO
+        info.imageOpaqueBindCount = 1
+        info.pImageOpaqueBinds = arena.value(
+            VkSparseImageOpaqueMemoryBindInfo(image: image, bindCount: 1, pBinds: arena.value(bind)))
+        try VulkanFailure.check(
+            vulkan.function("vkQueueBindSparse", as: PFN_vkQueueBindSparse.self)(queue, 1, &info, nil),
+            "vkQueueBindSparse")
+        try VulkanFailure.check(
+            vulkan.function("vkQueueWaitIdle", as: PFN_vkQueueWaitIdle.self)(queue), "vkQueueWaitIdle")
     }
 
     func storageBufferSet(_ buffer: VkBuffer) throws -> (set: VkDescriptorSet, layout: VkDescriptorSetLayout) {
@@ -373,11 +416,13 @@ final class VulkanDevice {
         return pipeline
     }
 
-    func submit(_ record: (VulkanCommands) throws -> Void) throws {
+    func record(
+        _ level: VkCommandBufferLevel = VK_COMMAND_BUFFER_LEVEL_PRIMARY, _ record: (VulkanCommands) throws -> Void
+    ) throws -> VkCommandBuffer {
         var allocateInfo = VkCommandBufferAllocateInfo()
         allocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO
         allocateInfo.commandPool = commandPool
-        allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY
+        allocateInfo.level = level
         allocateInfo.commandBufferCount = 1
         var buffer: VkCommandBuffer?
         try VulkanFailure.check(
@@ -387,13 +432,24 @@ final class VulkanDevice {
         guard let buffer else { throw VulkanFailure.missing("a command buffer") }
         var beginInfo = VkCommandBufferBeginInfo()
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
-        beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT.rawValue
+        if level == VK_COMMAND_BUFFER_LEVEL_SECONDARY {
+            var inheritance = VkCommandBufferInheritanceInfo()
+            inheritance.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO
+            beginInfo.pInheritanceInfo = arena.value(inheritance)
+        } else {
+            beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT.rawValue
+        }
         try VulkanFailure.check(
             vulkan.function("vkBeginCommandBuffer", as: PFN_vkBeginCommandBuffer.self)(buffer, &beginInfo),
             "vkBeginCommandBuffer")
         try record(VulkanCommands(vulkan: vulkan, buffer: buffer, arena: arena))
         try VulkanFailure.check(
             vulkan.function("vkEndCommandBuffer", as: PFN_vkEndCommandBuffer.self)(buffer), "vkEndCommandBuffer")
+        return buffer
+    }
+
+    func submit(_ commands: (VulkanCommands) throws -> Void) throws {
+        let buffer = try record(VK_COMMAND_BUFFER_LEVEL_PRIMARY, commands)
 
         var fenceInfo = VkFenceCreateInfo()
         fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO
@@ -513,6 +569,11 @@ struct VulkanCommands {
     func push(_ values: [Float], layout: VkPipelineLayout, stages: VkShaderStageFlagBits) throws {
         try vulkan.function("vkCmdPushConstants", as: PFN_vkCmdPushConstants.self)(
             buffer, layout, stages.rawValue, 0, UInt32(values.count * MemoryLayout<Float>.size), values)
+    }
+
+    func execute(_ secondary: VkCommandBuffer) throws {
+        try vulkan.function("vkCmdExecuteCommands", as: PFN_vkCmdExecuteCommands.self)(
+            buffer, 1, arena.values([secondary]))
     }
 
     func draw(vertices: UInt32) throws {

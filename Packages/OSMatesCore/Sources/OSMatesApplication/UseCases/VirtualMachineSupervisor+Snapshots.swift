@@ -442,6 +442,7 @@ extension VirtualMachineSupervisor {
         let wasSuspended = await isSuspended(machine)
         let reverted = try await library.revert(
             machine, to: snapshot, by: RevertContext.by ?? .person, bootedBecause: bootedBecause)
+        await discardRenderCaches(of: machine.id, deleted: false)
         if wasSuspended {
             noteSuspensionDiscarded(machine.id, name: machine.name)
         }

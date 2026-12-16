@@ -825,8 +825,8 @@ struct VirglRendererTests {
         let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-no-server-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: bundle) }
         let server = try RenderServerBundle.make(in: bundle)
-        // The signed server with a library's Mach-O file type, MH_DYLIB for MH_EXECUTE, which starts no process.
-        let program = try FileHandle(forWritingTo: server.executable)
+        // The signed slot with a library's Mach-O file type, MH_DYLIB for MH_EXECUTE, which starts no process.
+        let program = try FileHandle(forWritingTo: server.slots[0])
         try program.seek(toOffset: 12)
         try program.write(contentsOf: [6])
         try program.close()

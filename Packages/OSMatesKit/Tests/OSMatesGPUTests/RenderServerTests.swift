@@ -32,7 +32,9 @@ struct RenderServerTests {
             URL(filePath: "/Applications/OSMates.app/Contents/Helpers/OSMatesWorker.app"))
         let contents = "OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents"
         #expect(server.executable.path.hasSuffix("\(contents)/MacOS/virgl_render_server"))
-        #expect(server.contextExecutable.path.hasSuffix("\(contents)/MacOS/virgl_render_context"))
+        #expect(server.slots.count == 16)
+        #expect(server.slots.first?.path.hasSuffix("\(contents)/MacOS/slot-1") == true)
+        #expect(server.slots.last?.path.hasSuffix("\(contents)/MacOS/slot-16") == true)
         #expect(server.driverManifest.path.hasSuffix("\(contents)/Resources/kosmickrisp_icd.json"))
     }
 
@@ -249,20 +251,21 @@ struct RenderServerTests {
         var missing = server
         missing.driverManifest = bundle.appending(path: "nothing")
         #expect(missing.unavailability() == "the Vulkan driver is missing")
-        for program in [\RenderServer.executable, \.contextExecutable] {
-            missing = server
-            missing[keyPath: program] = bundle.appending(path: "nothing")
-            #expect(missing.unavailability() == "the render server is missing")
-        }
+        missing = server
+        missing.executable = bundle.appending(path: "nothing")
+        #expect(missing.unavailability() == "the render server is missing")
+        missing = server
+        missing.slots[7] = bundle.appending(path: "nothing")
+        #expect(missing.unavailability() == "the render server is missing")
 
         // A build that signs neither program for App Sandbox, or one of them, runs without it.
         let unconfined = "the render server is not signed for App Sandbox"
         #expect(try StandIn.server(script: "exit 0").unavailability() == unconfined)
-        try RenderServerBundle.sign(server.contextExecutable, entitlements: "Server")
-        #expect(server.unavailability() == unconfined, "a context that inherits no sandbox")
-        try RenderServerBundle.sign(server.contextExecutable, entitlements: "Context")
-        try RenderServerBundle.sign(server.executable)
-        #expect(server.unavailability() == unconfined, "a server without one")
+        try RenderServerBundle.sign(server.executable, entitlements: "Slot")
+        #expect(server.unavailability() == unconfined, "a server that inherits no sandbox")
+        try RenderServerBundle.sign(server.executable, entitlements: "Server")
+        try RenderServerBundle.sign(server.slots[15])
+        #expect(server.unavailability() == unconfined, "a slot without one")
     }
 
     // Only the socket and the server's own variables cross, none of the worker's descriptors or environment. The stand-in reports
@@ -303,7 +306,8 @@ struct RenderServerTests {
             }, uniquingKeysWith: { first, _ in first })
         #expect(environment["VK_DRIVER_FILES"] == server.driverManifest.path)
         #expect(environment["VK_LOADER_LAYERS_DISABLE"] == "~all~")
-        #expect(environment["RENDER_SERVER_EXEC_PATH"] == server.contextExecutable.path)
+        #expect(environment["RENDER_SERVER_EXEC_PATH"] == server.executable.path)
+        #expect(environment["VKR_PIPELINE_CACHE_KEY"] == nil, "no key, so Venus starts every pipeline cache empty")
         let bundle = server.driverManifest.deletingLastPathComponent().path
         #expect(environment["XDG_CONFIG_HOME"] == bundle && environment["XDG_DATA_HOME"] == bundle)
         #expect(environment["DXMT_CONFIG_FILE"] == "\(bundle)/dxmt.conf" && environment["DXMT_LOG_PATH"] == "none")
@@ -402,7 +406,7 @@ struct RenderServerTests {
 
     @Test func refusesAMissingServer() throws {
         let server = try StandIn.server(script: "exit 0")
-        try FileManager.default.removeItem(at: server.executable)
+        try FileManager.default.removeItem(at: server.slots[0])
         #expect(throws: RenderServerError.self) { _ = try server.launch() }
     }
 }
@@ -476,7 +480,7 @@ enum StandIn {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
-        for program in [server.executable, server.contextExecutable] {
+        for program in [server.executable] + server.slots {
             try Data("#!/bin/sh\n\(script)\n".utf8).write(to: program)
             chmod(program.path, 0o755)
         }

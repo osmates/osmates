@@ -9,26 +9,28 @@ builds it with Meson, with venus-protocol and [directx-native](../directx-native
 subprojects: the library with libepoxy into `CVirgl.xcframework`, the vrend renderer on EGL and the render server's
 proxy, and the render server, `RenderServer/virgl_render_server`, which the worker carries in a bundle of its own,
 `Contents/Helpers/RenderServer.app`, and `osmatesd` starts for it, in App Sandbox
-([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)). The DRM native-context renderers, video, tests
-and tracing are off. The library's prefix is `/var/empty`, so the render server path it would fork and exec when the
-worker handed it none names nothing. Each Direct3D context's process opens [DXMT](../dxmt/README.md),
-`libdxmt-native.dylib`, by name from the program's rpath, that bundle's `Contents/Frameworks`; every build embeds it
-there, and a bundle without it offers no Direct3D ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md),
-amendment of 2026-11-14).
+([ADR-0254](../../docs/adr/0254-app-sandbox-for-the-render-server.md)), through one of 16 slot programs that each keep
+one machine's caches ([ADR-0255](../../docs/adr/0255-render-server-slots-and-limits.md)). The DRM native-context
+renderers, video, tests and tracing are off. The library's prefix is `/var/empty`, so the render server path it would
+fork and exec when the worker handed it none names nothing. Each Direct3D context's process opens
+[DXMT](../dxmt/README.md), `libdxmt-native.dylib`, by name from the program's rpath, that bundle's
+`Contents/Frameworks`; every build embeds it there, and a bundle without it offers no Direct3D
+([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md), amendment of 2026-11-14).
 
-- Upstream: <https://gitlab.freedesktop.org/virgl/virglrenderer>, `main` at `00f0626ffb5f` (2026-12-11), after
+- Upstream: <https://gitlab.freedesktop.org/virgl/virglrenderer>, `main` at `b8fcefb9` (2026-12-14), after
   1.3.0, for the bounds checks on guest commands, transfers and shaders that landed since, and Venus on macOS: the
   build (merge request !1600), each context's process started with `posix_spawn` (!1601), shared memory for
   host-visible memory (!1602), a driver behind the Khronos loader (!1621), the guest's device-local memory type
   (!1692), ring priorities (!1705), shared memory imported as host memory (!1685, osy's), and memory shared between
   contexts as shm imported as host memory (!1696, Venus' maintainer's, which replaced the four vkr commits OSMates
   carried for it until 2026-12-06). It builds on macOS as it is.
-- Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `00f0626ffb5f` plus OSMates' commits, one
-  or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `dc109c3a`,
-  `f8f72131`, `8024e878` and `aef0898b` each carry their test in virglrenderer's `tests/`. `95d466de`, the three vkr
-  commits, the shared image series, `de39f2b6`, `fee1f69e`, `a7364399`, `c4b97516` and `18c3171e` have none there;
-  OSMates' tests cover them, as their entries say. `5b9f73a0` and `0d24b973`, after `18c3171e`, close the shared
-  image series. The Direct3D series is not for upstream:
+- Fork: `main` mirrors upstream's `main`. `osmates` is OSMates' commits on upstream's `main` at `00f0626ffb5f`, with
+  `main` at `b8fcefb9` merged in by `d8bfc157` and the commits after it on top, one or a series for each merge request,
+  in this order, each signed. The seven vrend commits sent upstream, `dc109c3a`, `f8f72131`, `8024e878` and `aef0898b`
+  each carry their test in virglrenderer's `tests/`. `95d466de`, the three vkr commits, the shared image series,
+  `de39f2b6`, `fee1f69e`, `a7364399`, `c4b97516` and `18c3171e` have none there; OSMates' tests cover them, as their
+  entries say. `5b9f73a0` and `0d24b973`, after `18c3171e`, close the shared image series. The Direct3D series is not
+  for upstream:
   - `405e8f37` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -294,7 +296,8 @@ amendment of 2026-11-14).
   - `2eb1f0ef` to `7b54d99a` vkr: check guest commands against what they name, 20 commits, not sent upstream. Venus
     checks the counts, indices, offsets, sizes, strides and subresources of a guest's commands against the objects,
     device limits and replies they refer to before the driver sees them, and a command that doesn't fit ends its
-    context. A multi-draw is passed on with the stride of the array Venus decoded. A pipeline cache starts empty. An
+    context. A multi-draw is passed on with the stride of the array Venus decoded. A pipeline cache starts empty
+    unless `2a902691`, below, finds Venus' own signature on it. An
     optimal image is offered only the memory types the driver can bind it to, and a bind that fails ends the context.
     `VirglRendererTests.keepsVenusQueriesAndDescriptorsInsideTheirObjects`, `keepsVenusPassesInsideTheirObjects` and
     `keepsVenusImagesInsideTheirObjects` send commands up to and past the edges.
@@ -317,6 +320,34 @@ amendment of 2026-11-14).
     - `8ca956cc` logs the Venus command that ended a context, once, at warning level, which the system log keeps.
     - `691c2a94` opens the Vulkan loader and DXMT as `@rpath/<name>` on macOS: dyld looks a bare name up in the working
       directory first, which is the container every context can write to.
+  - `40315783` vrend: refuse commands that need GL functions ANGLE lacks, not yet sent. libepoxy ends the process at a
+    GL function the host lacks, and ANGLE on Metal has no `glClearTexImage`, `glFramebufferTexture` or `glTexBuffer`.
+    A clear_texture fails without the feature, a surface of several layers is its first where there are no geometry
+    shaders, and a buffer sampler view without texture buffers is refused. Every GL entry point vrend's decoder reaches
+    was called through libepoxy on ANGLE, and these were the only ones missing.
+    `VirglRendererTests.goesOnAfterEveryCommandItsOpenGLLacks` sends each of them.
+  - `c86f53aa` vrend: wait again when the sync thread's wait fails, not yet sent. The thread left its loop with the
+    thread still marked as running, so no later fence retired.
+  - `bfe9e381` vrend: offer S3TC from ANGLE's DXT extensions and copy compressed levels on GLES, not yet sent. ANGLE on
+    Metal lists DXT1, DXT3 and DXT5 as three extensions and sRGB S3TC as a fourth, where vrend looked for one name.
+    An OpenGL ES host reads back no texture it can't render to, so a copy from a compressed texture takes the levels
+    from the texture's guest memory. `VirglRendererTests.offersS3TC` and `copiesS3TC` check the formats and a copy,
+    staged and not.
+  - `f3960086`, `2a902691`, `2dbcfce8` and `879dcf20` proxy, venus and server: the render server's slots
+    ([ADR-0255](../../docs/adr/0255-render-server-slots-and-limits.md)), not for upstream.
+    - `f3960086` counts a shared memory object while any process but the worker has a descriptor of it or maps it,
+      whatever the context says, and the shared memory of ended contexts that others still hold. A context can ask
+      for its share of what is free, which Venus reports as its heap budget. `test_proxy_context.c` keeps memory in
+      maps, memory entries and messages, and `ContextMemoryTests.tellsVulkanProgramsTheLimit` reads two budgets.
+    - `2a902691` signs the data of `vkGetPipelineCacheData` with an HMAC-SHA256 of the key in
+      `VKR_PIPELINE_CACHE_KEY`, and gives the driver a program's saved cache only with that signature.
+      `VirglRendererTests.givesTheDriverOnlyPipelineCachesItSigned` checks it with CryptoKit.
+    - `2dbcfce8` shares a quarter of the Mac's descriptors among a server's contexts, 8192 at most for each, limits a
+      context's files to 1 GiB, and with `--disk-limit` empties the slot's container and ends its contexts when it
+      holds more. `--empty` removes what the container holds from inside the sandbox.
+    - `879dcf20` makes `--empty` run without a socket and remove also links, folders and what a context locked, and the
+      server end its contexts over the limit instead of waiting on its own pipe. `RenderServerSandboxTests` covers both
+      commits.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
@@ -346,6 +377,8 @@ git push --force-with-lease origin osmates
 - `git rebase` drops a commit whose change upstream already has. Drop one whose merge request landed in another form
   with `git rebase --skip`, and remove its line above.
 - The tag keeps the commit that releases built reachable, so GitHub still serves its archive.
+- While side branches build on `osmates`, merge upstream's `main` on such a branch instead,
+  `git merge -S --signoff upstream/main`, as `d8bfc157` did, so that `osmates` later moves to it without a rebase.
 - Run virglrenderer's tests on the Mac where they run, then, in OSMates, set `version` to the new head,
   `source.url` to `https://github.com/osmates/virglrenderer/archive/<head>.tar.gz`, `source.sha256` to the
   archive's digest (`curl -fsSL <url> | shasum -a 256`) and `fork.upstream.commit` to upstream's commit. Compare the

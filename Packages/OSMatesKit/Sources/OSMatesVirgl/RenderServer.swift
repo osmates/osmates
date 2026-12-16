@@ -10,7 +10,7 @@ public typealias RenderServerLaunch = @Sendable (RenderServer) throws -> Launche
 extension RenderServer {
     // Why Venus and Direct3D cannot run on this Mac from these files, or nil when they can.
     public func unavailability(device: (any MTLDevice)? = MTLCreateSystemDefaultDevice()) -> String? {
-        for program in [executable, contextExecutable]
+        for program in [executable] + slots
         where !FileManager.default.isExecutableFile(atPath: program.path) {
             return "the render server is missing"
         }

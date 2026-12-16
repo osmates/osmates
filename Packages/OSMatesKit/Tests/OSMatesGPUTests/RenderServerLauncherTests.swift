@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import OSMatesApplication
+import OSMatesDomain
 import OSMatesPlatform
 import OSMatesTesting
 import Testing
@@ -10,13 +11,18 @@ import Testing
 
 // The render server as osmatesd starts and ends it (ADR-0254).
 extension RenderServerSandboxTests {
+    static func slots(in folder: URL) -> URL {
+        folder.appending(path: "slots-\(UUID().uuidString).json")
+    }
+
     @Test func osmatesdStartsNoServerThatIsNotConfined() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-launcher-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let server = try RenderServerBundle.make(in: folder)
-        try RenderServerBundle.sign(server.contextExecutable)
+        try RenderServerBundle.sign(server.slots[0])
         #expect(throws: RenderServerError.self) {
-            _ = try BundledRenderServerLauncher(workerApplication: folder).launch()
+            _ = try BundledRenderServerLauncher(workerApplication: folder, slots: Self.slots(in: folder))
+                .launch(for: VirtualMachineID())
         }
     }
 
@@ -25,8 +31,8 @@ extension RenderServerSandboxTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-launcher-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         _ = try RenderServerBundle.make(in: folder)
-        let launcher = BundledRenderServerLauncher(workerApplication: folder)
-        let launched = try launcher.launch()
+        let launcher = BundledRenderServerLauncher(workerApplication: folder, slots: Self.slots(in: folder))
+        let launched = try launcher.launch(for: VirtualMachineID())
         let server = launched.identifier
         let socket = launched.socket.fileDescriptor
         try Self.send([1, 1 << 6 | 1 << 7], to: socket)
@@ -47,7 +53,8 @@ extension RenderServerSandboxTests {
     @Test func osmatesdEndsNoOtherProgram() throws {
         let other = try StandIn.server(script: "exec /bin/sleep 60").launch()
         defer { kill(other.identifier.process, SIGKILL) }
-        BundledRenderServerLauncher(workerApplication: FileManager.default.temporaryDirectory).end(other.identifier)
+        let folder = FileManager.default.temporaryDirectory
+        BundledRenderServerLauncher(workerApplication: folder, slots: Self.slots(in: folder)).end(other.identifier)
         usleep(100_000)
         #expect(ProcessStart.isRunning(other.identifier.process, startedAt: other.identifier.startedAt))
     }
@@ -66,12 +73,12 @@ extension VirglRendererTests {
                 exit;
             }
             POSIX::setpgid(0, 0);
-            exec "\(server.executable.path)", @ARGV;
+            exec "\(server.slots[0].path)", @ARGV;
             """
         try Data(script.utf8).write(to: starter)
         chmod(starter.path, 0o755)
         var started = server
-        started.executable = starter
+        started.slots[0] = starter
         let launched = try started.launch()
         guard RenderServerTests.waitUntil({ RenderServerTests.isGone(launched.identifier.process) }),
             let process = pid_t(try String(contentsOf: number, encoding: .utf8)),

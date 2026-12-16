@@ -76,9 +76,10 @@ date: 2026-12-16
    appends an HMAC-SHA256 of the driver's data to what `vkGetPipelineCacheData` returns, and gives a program's saved
    cache to the driver only when the signature matches. A cache from another machine, from before a revert, or changed
    by the guest starts empty. Without a key, as in the tests' default, Venus starts every cache empty as before.
-6. **Open files.** A server's contexts share a quarter of the Mac's descriptors, `kern.maxfiles`. Each new context's
-   process may have what its server's others left of that, 8192 at most, twice KosmicKrisp's allocations, and 256 at
-   least, and can't raise it. On a Mac with 24 GB the quarter is 46,080, so five contexts get 8192 each.
+6. **Open files.** A context's process may have 8192 descriptors, twice KosmicKrisp's allocations, and can't raise
+   that. A machine's contexts may have a quarter of the Mac's together, `kern.maxfiles`, which is 46,080 on a Mac with
+   24 GB. Where the worker reads their footprints, at least four times a second, it also counts the descriptors each has
+   open, and past the quarter it ends the context with the most.
 7. **Shared memory a context still holds.** The proxy keeps counting a shared memory object while any other process
    has a descriptor of it or maps it, whatever the context said. A context's word that it gave one back only makes the
    proxy look sooner. An ended context's objects count until no one has them. One context may hold half of the objects
@@ -104,8 +105,8 @@ date: 2026-12-16
   0.7.0's shared container, `com.osmates.OSMates.RenderServer`, stays until the app is removed.
 - A context can fill the disk past the limit between two measures, as fast as it writes, for a quarter of a second or
   256 MiB. `~/Library/Keychains`, which App Sandbox lets it write (ADR-0254), is outside the limit.
-- A machine's contexts can take a third of the Mac's descriptors: the quarter and 256 for each further context. A
-  program that makes more than four or five devices at once gets fewer descriptors for the later ones.
+- A machine's contexts can pass the quarter of the Mac's descriptors between two readings, for a quarter of a second.
+  On an M4 Pro one thread opens about 100,000 files a second, and each context stops at 8192.
 - A context that has been taken over knows its slot's key, and can sign caches for its own machine until the slot is
   emptied.
 - A program that keeps more than its budget is ended only when the machine's total passes the limit, as before.
@@ -126,5 +127,9 @@ date: 2026-12-16
 - **`osmatesd` removing a slot's files.** macOS lets only the container's own program remove them.
 - **A shorter deadline from processor time or a heartbeat.** The measured compile shows none, and a hostile context
   would fake one.
+- **A share of the quarter set aside for each context as it starts.** macOS can't raise a running process's limit, so a
+  share has to be the most it will ever need. With 8192 for each, the seventh context got 256. A Windows desktop has
+  more than ten contexts before its first game, and an Unreal game that got 256 was refused shared memory and lost its
+  device.
 - **Budgets from each context's own footprint.** The driver's usage already says what a program holds; what the others
   hold is the part a program can't see.

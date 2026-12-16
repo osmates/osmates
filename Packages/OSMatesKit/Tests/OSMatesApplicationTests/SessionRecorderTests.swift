@@ -244,7 +244,9 @@ import Testing
     }
 
     @Test func takesAnAfterScreenOnceTheDisplayIsStill() async throws {
-        let recorder = recorder()
+        var limits = Self.limits
+        limits.settleLimit = .seconds(60)
+        let recorder = recorder(limits)
         let lease = hold()
         await recorder.willServe(call(20, "perform", changes: true))
         await recorder.leaseStarted(lease, screen: true)

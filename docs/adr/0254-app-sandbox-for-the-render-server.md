@@ -177,7 +177,7 @@ date: 2026-12-16
   holds 16 slots, each with an identifier and a container of its own, which start `virgl_render_server`; the server now
   claims `app-sandbox` and `inherit`, and is also its contexts' program. Each machine's server runs in a slot of its
   own, which `osmatesd` empties for another machine, a revert or a delete, and which may hold 4 GiB. Venus signs
-  pipeline caches with the slot's key and gives programs back their own. A server's contexts share a quarter of the
-  Mac's descriptors, 8192 at most for each, and write no file past 1 GiB. Shared memory counts while any other process
+  pipeline caches with the slot's key and gives programs back their own. A context has 8192
+  descriptors at most and a machine's contexts a quarter of the Mac's, and none writes a file past 1 GiB. Shared memory counts while any other process
   still has it, the worker ends the context that holds the most counting it, and a Vulkan program's budget is its share
   of what is free. The 60 seconds of point 6 stay.

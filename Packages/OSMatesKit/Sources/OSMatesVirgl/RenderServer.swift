@@ -38,13 +38,16 @@ public final class RenderServerProcess: @unchecked Sendable {
     private let exits: any DispatchSourceProcess
     // The contexts' processes and when each started.
     private let contexts = OSAllocatedUnfairLock(initialState: [pid_t: Int64]())
-    private let memoryWatch: ContextMemoryWatch
+    private let contextWatch: ContextWatch
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "gpu")
 
-    // Its contexts together hold `contextMemory` bytes at most.
-    public init(_ server: RenderServerIdentifier, contextMemory: UInt64 = RenderServer.contextMemory(guest: 0)) {
+    // Its contexts together hold `contextMemory` bytes and `contextFiles` open files at most.
+    public init(
+        _ server: RenderServerIdentifier, contextMemory: UInt64 = RenderServer.contextMemory(guest: 0),
+        contextFiles: Int = RenderServer.contextFiles
+    ) {
         self.server = server
-        memoryWatch = ContextMemoryWatch(limit: contextMemory)
+        contextWatch = ContextWatch(memory: contextMemory, files: contextFiles)
         exits = DispatchSource.makeProcessSource(
             identifier: server.process, eventMask: .exit, queue: .global(qos: .utility))
         exits.setEventHandler { [weak self] in self?.look(hasExited: true) }
@@ -110,7 +113,7 @@ public final class RenderServerProcess: @unchecked Sendable {
             endContexts()
             return false
         }
-        memoryWatch.start { [weak self] in self?.runningContexts() ?? [:] }
+        contextWatch.start { [weak self] in self?.runningContexts() ?? [:] }
         return true
     }
 

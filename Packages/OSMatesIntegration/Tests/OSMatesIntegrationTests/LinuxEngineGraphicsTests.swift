@@ -52,6 +52,8 @@ extension IntegrationTests.LinuxOnTheEngine {
         // the surfaceless platform renders on the virtio GPU's render node.
         let egl = try environment.guestOutput(name, "eglinfo", "-B", "-p", "surfaceless")
         #expect(egl.contains("virgl (ANGLE"), "\(egl)")
+        let extensions = try environment.guestOutput(name, "eglinfo", "-p", "surfaceless")
+        #expect(extensions.contains("GL_EXT_texture_compression_s3tc"), "\(extensions.suffix(6000))")
         let vulkan = try environment.guestOutput(name, "sh", "-c", "vulkaninfo --summary 2>&1")
         #expect(vulkan.contains("Venus") && vulkan.contains("Apple"), "\(vulkan)")
         #expect(try environment.stored(name).fourKiBPages == true)

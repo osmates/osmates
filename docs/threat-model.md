@@ -240,7 +240,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
     memory, on a size a process asks for, and refuses what would pass the limit. Shared memory counts while any other
     process has a descriptor of it or maps it, whatever the context says. When the total passes the limit, the worker
     ends the context that holds the most, its shared memory counted. A Vulkan program's budget is its share of what is
-    free, so programs that keep to theirs stay under the limit together. The log's lines about it are bounded
+    free, so programs that keep to theirs stay under the limit together. The worker counts the contexts' open files too,
+    and past a quarter of the Mac's it ends the context with the most. The log's lines about it are bounded
     ([ADR-0255](adr/0255-render-server-slots-and-limits.md)).
   - Shared memory that comes back: the worker takes a blob or a context's fence memory only as POSIX shared memory of at
     least the length asked for, which can't shrink under the worker's map of it, and never maps a dma-buf or an opaque
@@ -261,10 +262,10 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   among others. In `opensNoLibraryAContextLeft` a context writes files under the libraries' names into the container,
   and the next contexts open the bundle's. `keepsEachSlotsFilesApartAndEmptiesThem` plants locked files in every folder a
   slot may write and one folder no one may read, which another slot's contexts can't open and emptying removes, and
-  `endsTheContextsOfASlotThatFillsTheDisk` writes past a slot's limit. `sharesAQuarterOfTheMacsFilesAmongContexts` reads
-  each context's limit on open files.
+  `endsTheContextsOfASlotThatFillsTheDisk` writes past a slot's limit. `givesEveryContextTheSameFiles` reads the limit on
+  open files of 16 contexts.
   `givesTheDriverOnlyPipelineCachesItSigned` gives Venus changed, unsigned and foreign pipeline caches.
-  `VirglRendererTests.endsAContextThatTakesTooMuchMemory` has one context take memory past the limit among others,
+  `VirglRendererTests.endsAContextThatTakesTooMuch` has one context take memory or open files past the limit among others,
   `endsAContextThatDoesNotAnswer` ends one that holds the renderer, and `refusesSharedMemoryPastTheLimit` asks for more
   shared memory than is left. `tellsVulkanProgramsTheLimit` reads the heap and the budget two Vulkan programs see. In
   `test_memory_counts_while_anyone_has_it` a context keeps shared memory mapped, in a memory entry or in a message after

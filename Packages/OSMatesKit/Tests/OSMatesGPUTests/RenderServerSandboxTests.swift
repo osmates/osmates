@@ -82,7 +82,9 @@ struct RenderServerSandboxTests {
         #expect(attempts.writeCache == 0, "the server's container has its cache")
         #expect(attempts.startProgram == EAGAIN, "no process past the context's own")
         #expect(attempts.lockMemory == EAGAIN, "no page it keeps in memory")
-        #expect(attempts.openFiles == 8192, "room for a Vulkan device's 4096 allocations")
+        #expect(
+            attempts.openFiles == min(8192, RenderServer.contextFiles),
+            "room for a Vulkan device's 4096 allocations, within what the machine's contexts may have")
         #expect(attempts.fileSize == 1024)
     }
 

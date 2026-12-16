@@ -333,7 +333,7 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     An OpenGL ES host reads back no texture it can't render to, so a copy from a compressed texture takes the levels
     from the texture's guest memory. `VirglRendererTests.offersS3TC` and `copiesS3TC` check the formats and a copy,
     staged and not.
-  - `f3960086`, `2a902691`, `2dbcfce8` and `879dcf20` proxy, venus and server: the render server's slots
+  - `f3960086`, `2a902691`, `2dbcfce8`, `879dcf20` and `2a6909ba` proxy, venus and server: the render server's slots
     ([ADR-0255](../../docs/adr/0255-render-server-slots-and-limits.md)), not for upstream.
     - `f3960086` counts a shared memory object while any process but the worker has a descriptor of it or maps it,
       whatever the context says, and the shared memory of ended contexts that others still hold. A context can ask
@@ -342,9 +342,11 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     - `2a902691` signs the data of `vkGetPipelineCacheData` with an HMAC-SHA256 of the key in
       `VKR_PIPELINE_CACHE_KEY`, and gives the driver a program's saved cache only with that signature.
       `VirglRendererTests.givesTheDriverOnlyPipelineCachesItSigned` checks it with CryptoKit.
-    - `2dbcfce8` shares a quarter of the Mac's descriptors among a server's contexts, 8192 at most for each, limits a
-      context's files to 1 GiB, and with `--disk-limit` empties the slot's container and ends its contexts when it
-      holds more. `--empty` removes what the container holds from inside the sandbox.
+    - `2dbcfce8` limits a context's files to 1 GiB, and with `--disk-limit` empties the slot's container and ends its
+      contexts when it holds more. `--empty` removes what the container holds from inside the sandbox.
+    - `2a6909ba` lets each context's process have 8192 descriptors, or a quarter of the Mac's where that is less. The
+      worker's `ContextWatch` counts what a machine's contexts have together.
+      `RenderServerSlotTests.givesEveryContextTheSameFiles` reads the limit of 16 contexts.
     - `879dcf20` makes `--empty` run without a socket and remove also links, folders and what a context locked, and the
       server end its contexts over the limit instead of waiting on its own pipe. `RenderServerSandboxTests` covers both
       commits.

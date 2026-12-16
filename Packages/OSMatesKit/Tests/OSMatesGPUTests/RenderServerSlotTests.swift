@@ -157,26 +157,15 @@ extension RenderServerSandboxTests {
         #expect(emptied.opened == [ENOENT, ENOENT, ENOENT, ENOENT, ENOENT])
     }
 
-    // A quarter of the Mac's descriptors for a server's contexts, 8192 at most and 256 at least for each.
-    @Test func sharesAQuarterOfTheMacsFilesAmongContexts() async throws {
+    // Windows has more than ten contexts before its first game starts, which needs as many files as the first had.
+    @Test func givesEveryContextTheSameFiles() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-files-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let server = try RenderServerBundle.make(in: folder)
-        var macFiles: Int32 = 0
-        var size = MemoryLayout<Int32>.size
-        try #require(sysctlbyname("kern.maxfiles", &macFiles, &size, nil, 0) == 0)
-        var left = Int(macFiles) / 4
-        var wanted: [String] = []
-        var files = 0
-        repeat {
-            files = min(max(left, 256), 8192)
-            left -= min(left, files)
-            wanted.append("\(files) \(files)")
-        } while files > 256
-        try #require(wanted.count <= 32)
-        let contexts = try await ProbedContext(Self.counting, in: server, contexts: wanted.count)
+        let files = min(8192, RenderServer.contextFiles)
+        let contexts = try await ProbedContext(Self.counting, in: server, contexts: 16)
         defer { contexts.stop() }
-        #expect(contexts.reports == wanted)
+        #expect(contexts.reports == Array(repeating: "\(files) \(files)", count: 16))
     }
 
     @Test func endsTheContextsOfASlotThatFillsTheDisk() async throws {

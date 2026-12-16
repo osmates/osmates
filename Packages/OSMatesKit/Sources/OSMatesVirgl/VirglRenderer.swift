@@ -90,6 +90,7 @@ public final class VirglRenderer: GPURenderer {
     // Let go once used, as it may hold a copy of the server's socket.
     private var launch: RenderServerLaunch?
     private let contextMemory: UInt64
+    private let contextFiles: Int
     // A renderer that failed before it claimed the process's one renderer leaves the running one alone as it goes.
     private var holdsClaim = false
     // The process Venus runs in, which virglrenderer asks for as it starts.
@@ -99,15 +100,17 @@ public final class VirglRenderer: GPURenderer {
 
     // ANGLE goes in before libepoxy looks for EGL by name, which ends the process when it finds none. `sharesImages`
     // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11). The
-    // render server, which `launch` starts, has contexts that together hold `contextMemory` bytes at most.
+    // render server, which `launch` starts, has contexts that together hold `contextMemory` bytes and `contextFiles`
+    // open files at most.
     public init(
         libraries folder: URL, renderServer: RenderServer? = nil, sharesImages: Bool = false,
         launch: @escaping RenderServerLaunch = { try $0.launch() },
-        contextMemory: UInt64 = RenderServer.contextMemory(guest: 0), context: Limits = .context,
-        total: Limits = .total, shader: ShaderLimits = .mesa
+        contextMemory: UInt64 = RenderServer.contextMemory(guest: 0), contextFiles: Int = RenderServer.contextFiles,
+        context: Limits = .context, total: Limits = .total, shader: ShaderLimits = .mesa
     ) throws {
         self.launch = launch
         self.contextMemory = contextMemory
+        self.contextFiles = contextFiles
         for name in Self.libraries {
             guard dlopen(folder.appending(path: name).path, RTLD_NOW | RTLD_LOCAL) != nil else {
                 throw VirglRendererError.libraryMissing(name, dlerror().map { String(cString: $0) } ?? "unknown")
@@ -213,7 +216,8 @@ public final class VirglRenderer: GPURenderer {
         self.launch = nil
         do {
             let launched = try launch(renderServer)
-            let process = RenderServerProcess(launched.identifier, contextMemory: contextMemory)
+            let process = RenderServerProcess(
+                launched.identifier, contextMemory: contextMemory, contextFiles: contextFiles)
             renderServerProcess = process
             Self.renderServerProcess.withLock { $0 = process }
             // virglrenderer closes the one it takes.

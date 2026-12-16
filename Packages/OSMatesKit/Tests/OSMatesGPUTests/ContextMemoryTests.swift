@@ -16,10 +16,10 @@ struct ContextMemoryTests {
             virgl_renderer_context_memory(pid: 10, own: 100, shared: 50),
             virgl_renderer_context_memory(pid: 11, own: 30, shared: 0),
         ]
-        let usage = ContextMemoryWatch.usage(contexts, shared: 80)
-        #expect(usage == ContextMemoryWatch.Usage(own: 130, shared: 50, withEnded: 210))
+        let usage = ContextWatch.usage(contexts, shared: 80)
+        #expect(usage == ContextWatch.Usage(own: 130, shared: 50, withEnded: 210))
         #expect(usage.held == 180)
-        #expect(ContextMemoryWatch.usage(contexts, shared: 0).withEnded == 180, "never less than the live contexts'")
+        #expect(ContextWatch.usage(contexts, shared: 0).withEnded == 180, "never less than the live contexts'")
     }
 
     @Test(
@@ -41,18 +41,21 @@ struct ContextMemoryTests {
 }
 
 extension VirglRendererTests {
-    // The Vulkan loader with a thread in front that takes memory without end, but for 3 GiB, in a context named
-    // "runaway".
+    // The Vulkan loader with a thread in front that opens FILES files, or with none takes memory without end, but for
+    // 3 GiB, in a context named "runaway".
     private static let runaway = """
         #include <crt_externs.h>
+        #include <fcntl.h>
         #include <pthread.h>
         #include <string.h>
         #include <sys/mman.h>
         #include <unistd.h>
 
         static void *take(void *unused) {
+            for (int i = 0; i < FILES; i++)
+                open("/dev/null", O_RDONLY);
             const size_t step = 16 << 20;
-            for (size_t taken = 0; taken < (size_t)3 << 30; taken += step) {
+            for (size_t taken = 0; !FILES && taken < (size_t)3 << 30; taken += step) {
                 char *memory = mmap(NULL, step, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
                 if (memory == MAP_FAILED)
                     break;
@@ -75,8 +78,10 @@ extension VirglRendererTests {
     // The context that passes the limit ends within a second, and the guest's others, its OpenGL and the server go on.
     // At 2.5 GiB a second, as fast as one thread can, and with a quarter of the limit in another's shared memory, which
     // counts as that one's: with half, both would hold as much as the limit is passed.
-    @Test(.enabled(if: VenusBundle.server != nil), arguments: [(6000, 0), (0, 0), (6000, 256 << 20)])
-    func endsAContextThatTakesTooMuchMemory(pause: Int, shared: UInt64) throws {
+    @Test(
+        .enabled(if: VenusBundle.server != nil),
+        arguments: [(6000, 0, 0), (0, 0, 0), (6000, 256 << 20, 0), (0, 0, 2000)])
+    func endsAContextThatTakesTooMuch(pause: Int, shared: UInt64, files: Int) throws {
         let folder = try #require(ANGLELibraries.folder)
         let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-runaway-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: bundle) }
@@ -91,14 +96,15 @@ extension VirglRendererTests {
         let source = bundle.appending(path: "runaway.c")
         try Data(Self.runaway.utf8).write(to: source)
         try RenderServerBundle.run(
-            "/usr/bin/xcrun", "clang", "-dynamiclib", "-DPAUSE=\(pause)", "-install_name", "@rpath/libvulkan.1.dylib",
-            source.path, "-Wl,-reexport_library,\(real.path)", "-o", loader.path)
+            "/usr/bin/xcrun", "clang", "-dynamiclib", "-DPAUSE=\(pause)", "-DFILES=\(files)", "-install_name",
+            "@rpath/libvulkan.1.dylib", source.path, "-Wl,-reexport_library,\(real.path)", "-o", loader.path)
 
         let limit: UInt64 = 1 << 30
         let made = Made()
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
         try gpu.start {
-            let renderer = try VirglRenderer(libraries: folder, renderServer: server, contextMemory: limit)
+            let renderer = try VirglRenderer(
+                libraries: folder, renderServer: server, contextMemory: limit, contextFiles: 1000)
             made.process = renderer.renderServerProcess
             return renderer
         }
@@ -130,7 +136,7 @@ extension VirglRendererTests {
         var passed: ContinuousClock.Instant?
         let deadline = clock.now + .seconds(20)
         while !RenderServerTests.isGone(runaway), clock.now < deadline {
-            peak = max(peak, ContextMemoryWatch.footprint(of: runaway) ?? 0)
+            peak = max(peak, ContextWatch.footprint(of: runaway) ?? 0)
             if passed == nil, peak + shared > limit { passed = clock.now }
             usleep(1000)
         }

@@ -5,10 +5,11 @@ import Metal
 import OSMatesPlatform
 import os
 
-// Ends the largest of a machine's contexts when together they hold more of the Mac's memory than they may. The worker
-// watches, as App Sandbox refuses the render server its own contexts' footprints (ADR-0254). A context's size is its
-// footprint and the shared memory made for it that anyone still has, as a footprint leaves out what only the GPU touched.
-final class ContextMemoryWatch: @unchecked Sendable {
+// Ends the context that holds the most when a machine's together hold more of the Mac's memory, or more open files, than
+// they may. The worker watches, as App Sandbox refuses the render server its own contexts' footprints (ADR-0254). A
+// context's size is its footprint and the shared memory made for it that anyone still has, as a footprint leaves out
+// what only the GPU touched.
+final class ContextWatch: @unchecked Sendable {
     // What eight threads of one process that only touch new pages take in a second on an M4 Pro. The next reading comes
     // before the contexts could pass the limit at that rate.
     private static let fastestGrowth = Double(50 << 30)
@@ -17,15 +18,17 @@ final class ContextMemoryWatch: @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "gpu")
 
     private let limit: UInt64
-    private let queue = DispatchQueue(label: "com.osmates.gpu.context-memory", qos: .userInitiated)
+    private let files: Int
+    private let queue = DispatchQueue(label: "com.osmates.gpu.context-watch", qos: .userInitiated)
     // These three on `queue`.
     private var isReading = false
     // Contexts it ended that are still giving their memory back.
     private var ended: [pid_t: Int64] = [:]
     private var ends = 0
 
-    init(limit: UInt64) {
+    init(memory limit: UInt64, files: Int) {
         self.limit = limit
+        self.files = files
     }
 
     // After each context's creation; it reads until none is left. `contexts` gives the processes that still run, with
@@ -55,10 +58,17 @@ final class ContextMemoryWatch: @unchecked Sendable {
             let largest = counted.max(by: { $0.own + $0.shared < $1.own + $1.shared }),
             let started = running[largest.pid]
         {
-            end(largest, started: started, usage: usage)
+            end(largest.pid, started: started, because: reason(largest, usage))
+            counted.removeAll { $0.pid == largest.pid }
             // The others may have shared memory again at once.
-            var others = counted.filter { $0.pid != largest.pid }
-            _ = virgl_renderer_count_context_memory(&others, UInt32(others.count))
+            _ = virgl_renderer_count_context_memory(&counted, UInt32(counted.count))
+        }
+        let opened = counted.map { (process: $0.pid, files: Self.openFiles(of: $0.pid)) }
+        let held = opened.reduce(0) { $0 + $1.files }
+        if held > files, let most = opened.max(by: { $0.files < $1.files }), let started = running[most.process] {
+            end(
+                most.process, started: started,
+                because: "it had \(most.files) files open and the machine's contexts \(held), and may have \(files)")
         }
         let room = Double(limit - min(usage.held, limit))
         let wait = min(max(room / Self.fastestGrowth, Self.readings.lowerBound), Self.readings.upperBound)
@@ -81,20 +91,23 @@ final class ContextMemoryWatch: @unchecked Sendable {
         return Usage(own: own, shared: shared, withEnded: own + max(all, shared))
     }
 
-    private func end(_ context: virgl_renderer_context_memory, started: Int64, usage: Usage) {
-        guard RenderServerProcess.isRunning(context.pid, started: started) else { return }
-        kill(context.pid, SIGKILL)
-        ended[context.pid] = started
+    private func end(_ process: pid_t, started: Int64, because reason: @autoclosure () -> String) {
+        guard RenderServerProcess.isRunning(process, started: started) else { return }
+        kill(process, SIGKILL)
+        ended[process] = started
         ends += 1
         guard ends <= Self.loggedEnds else { return }
+        let reason = reason()
         Self.logger.error(
-            """
-            Ended the graphics context of process \(context.pid, privacy: .public), which held \
-            \(context.own >> 20, privacy: .public) MiB and \(context.shared >> 20, privacy: .public) MiB of shared \
-            memory: the machine's contexts held \(usage.own >> 20, privacy: .public) MiB and \
-            \(usage.shared >> 20, privacy: .public) MiB of shared memory, \(usage.withEnded >> 20, privacy: .public) MiB \
-            with ended ones', and may hold \(self.limit >> 20, privacy: .public) MiB
-            """)
+            "Ended the graphics context of process \(process, privacy: .public): \(reason, privacy: .public)")
+    }
+
+    private func reason(_ context: virgl_renderer_context_memory, _ usage: Usage) -> String {
+        """
+        it held \(context.own >> 20) MiB and \(context.shared >> 20) MiB of shared memory. The machine's contexts held \
+        \(usage.own >> 20) MiB and \(usage.shared >> 20) MiB of shared memory, \(usage.withEnded >> 20) MiB with what \
+        ended ones left, and may hold \(limit >> 20) MiB
+        """
     }
 
     static func footprint(of process: pid_t) -> UInt64? {
@@ -104,10 +117,26 @@ final class ContextMemoryWatch: @unchecked Sendable {
         }
         return result == 0 ? usage.ri_phys_footprint : nil
     }
+
+    static func openFiles(of process: pid_t) -> Int {
+        withUnsafeTemporaryAllocation(of: proc_fdinfo.self, capacity: 8192) { list in
+            let size = MemoryLayout<proc_fdinfo>.stride
+            let listed = proc_pidinfo(process, PROC_PIDLISTFDS, 0, list.baseAddress, Int32(list.count * size))
+            return max(0, Int(listed)) / size
+        }
+    }
 }
 
 extension RenderServer {
     private static let forMacOS: UInt64 = 4 << 30
+
+    // The open files a machine's contexts may have together: a quarter of what macOS allows all programs.
+    public static let contextFiles: Int = {
+        var most: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.maxfiles", &most, &size, nil, 0) == 0, most > 0 else { return 1 << 14 }
+        return Int(most) / 4
+    }()
 
     // What a machine's contexts may hold in the Mac's memory together, to stop one that takes it without end: what the
     // guest and macOS leave or half of it, whichever is more, as a few programs that only draw take 2 GiB. Nine tenths

@@ -161,9 +161,10 @@ final class AgentCredentialsUITests: UITestCase {
         assertTheValueShowsNowhere()
     }
 
-    // The app reads TestAppEdition's Free; osmatesd, a Debug beta, still takes what the command line sets up.
+    // The app reads TestAppEdition's Free; osmatesd, a Debug beta, still takes what the command line sets up. Free
+    // adds and changes credentials, and only granting is off (ADR-0164 point 12).
     @MainActor
-    func testFreeLeavesRevokingOn() throws {
+    func testFreeTurnsOffOnlyGranting() throws {
         let name = try machine()
         let credential = "ui-" + UUID().uuidString.prefix(6).lowercased()
         try UITestSupport.osmates(
@@ -185,8 +186,9 @@ final class AgentCredentialsUITests: UITestCase {
             NSPredicate(format: "identifier == %@ AND label == %@", "agents.credentials.grantRow", name)
         ).firstMatch
         XCTAssertTrue(grant.waitForExistence(timeout: 15))
-        XCTAssertFalse(window.buttons["agents.credentials.add"].isEnabled)
-        XCTAssertTrue(window.descendants(matching: .any)["agents.credentials.requirement"].firstMatch.exists)
+        XCTAssertTrue(window.buttons["agents.credentials.add"].isEnabled)
+        let requirement = window.descendants(matching: .any)["agents.credentials.requirement"].firstMatch
+        XCTAssertEqual(UITestSupport.text(of: requirement), "Granting a credential to a machine requires OSMates Pro.")
         grant.click()
         XCTAssertFalse(window.buttons["agents.credentials.grant"].isEnabled)
         XCTAssertTrue(window.buttons["agents.credentials.revoke"].isEnabled)

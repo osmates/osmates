@@ -60,8 +60,8 @@ import Testing
         let lines = AccountText.help.split(separator: "\n", omittingEmptySubsequences: false)
         let editions: [Substring] = [
             "OSMates Free is for any use. Every edition runs any number of machines at once, up to two of them macOS.",
-            "Pro adds: Credentials, Recording export, Trajectories, Test matrix, Pushing templates, Watchdog "
-                + "restarts, Updates finished without the app.",
+            "Pro adds: Credentials granted to machines, Recording export, Trajectories, Test matrix, Pushing "
+                + "templates, Watchdog restarts, Updates finished without the app.",
             "Team adds to Pro: Audit export, Organization images, Your team's Macs on the web.",
         ]
         #expect(
@@ -85,8 +85,8 @@ import Testing
         #expect(
             AccountText.lines(AccountOverview(account: .notInThisBuild, entitlement: .beta)) == [
                 "This Mac runs OSMates Pro: before 1.0, a copy without account sign-in runs everything.",
-                "Pro features: Credentials, Recording export, Trajectories, Test matrix, Pushing templates, "
-                    + "Watchdog restarts, Updates finished without the app",
+                "Pro features: Credentials granted to machines, Recording export, Trajectories, Test matrix, "
+                    + "Pushing templates, Watchdog restarts, Updates finished without the app",
                 "Team features: Audit export, Organization images, Your team's Macs on the web",
                 "This copy has no account sign-in, and needs none before 1.0.",
             ])

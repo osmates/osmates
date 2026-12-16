@@ -2146,6 +2146,9 @@
     "Credentials May Be Out of Date" : {
 
     },
+    "Credentials granted to machines" : {
+
+    },
     "Ctrl+Alt+Delete" : {
 
     },
@@ -2874,6 +2877,9 @@
           }
         }
       }
+    },
+    "Granting a credential to a machine requires OSMates Pro." : {
+
     },
     "Granting again keeps the placeholder the machine has." : {
 

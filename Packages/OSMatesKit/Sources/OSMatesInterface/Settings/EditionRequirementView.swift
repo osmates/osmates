@@ -10,15 +10,18 @@ public struct EditionRequirementView: View {
     @Environment(SettingsNavigation.self) private var settings: SettingsNavigation?
     private let requirement: EditionRequirement
     private let identifier: String
+    private let text: String?
 
-    public init(_ requirement: EditionRequirement, identifier: String) {
+    // `text` names what needs the edition, for a footer that isn't under its one control.
+    public init(_ requirement: EditionRequirement, identifier: String, text: String? = nil) {
         self.requirement = requirement
         self.identifier = identifier
+        self.text = text
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: EditionWords.requires(requirement.feature))
+            Text(verbatim: text ?? EditionWords.requires(requirement.feature))
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier("\(identifier).requirement")
             ButtonRow {

@@ -16,6 +16,7 @@ public enum Edition: String, Codable, Hashable, Sendable, CaseIterable {
 // What Pro adds to Free, which Team includes; everything else is in every edition (ADR-0164 point 2, ADR-0238).
 // Declared in the order Settings > Account and `osmates account --help` list them.
 public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, Comparable {
+    // Giving a machine a credential through the proxy; keeping credentials is in every edition (ADR-0164 point 12).
     case proxyCredentials
     case recordingExport
     // `osmates trajectory`, an agent's task in throwaway clones as trajectories, and their export (ADR-0203).
@@ -51,7 +52,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
     // As `osmates account` lists it.
     public var title: String {
         switch self {
-        case .proxyCredentials: "Credentials"
+        case .proxyCredentials: "Credentials granted to machines"
         case .recordingExport: "Recording export"
         case .trajectories: "Trajectories"
         case .testMatrix: "Test matrix"

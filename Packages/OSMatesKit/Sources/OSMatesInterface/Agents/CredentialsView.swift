@@ -4,7 +4,8 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// Adding, changing and granting need OSMates Pro; revoking and removing never do (ADR-0164 point 12).
+// Only granting is off without OSMates Pro; osmatesd decides the rest, such as new hosts for a credential a machine
+// holds (ADR-0164 point 12).
 public struct CredentialsView: View {
     @Environment(AccountModel.self) private var account: AccountModel?
     @Environment(\.openURL) private var openURL
@@ -91,7 +92,7 @@ public struct CredentialsView: View {
             }
     }
 
-    // Off while the edition leaves credentials out; osmatesd's gate still decides (ADR-0164 point 18).
+    // Granting is off while the edition leaves it out; osmatesd's gate still decides (ADR-0164 point 18).
     private var requirement: EditionRequirement? {
         account?.requirement(for: .proxyCredentials, isOn: false)
     }
@@ -127,11 +128,7 @@ public struct CredentialsView: View {
                     bundle: .module)
             } actions: {
                 Button(String(localized: "Add Credential…", bundle: .module)) { add() }
-                    .disabled(requirement != nil)
                     .accessibilityIdentifier("agents.credentials.addFirst")
-                if let requirement {
-                    EditionRequirementView(requirement, identifier: "agents.credentials")
-                }
             }
         } else if listed.isEmpty, model.problem == nil {
             if let machineName, SearchQuery(model.search).isEmpty {
@@ -177,7 +174,8 @@ public struct CredentialsView: View {
             }
             if let requirement {
                 Section {
-                    EditionRequirementView(requirement, identifier: "agents.credentials")
+                    EditionRequirementView(
+                        requirement, identifier: "agents.credentials", text: CredentialWords.grantingRequiresPro)
                 }
             }
         }
@@ -205,13 +203,11 @@ public struct CredentialsView: View {
             credentialActions(id)
         case nil:
             Button(String(localized: "Add Credential…", bundle: .module)) { add() }
-                .disabled(requirement != nil)
         }
     }
 
     @ViewBuilder private func credentialActions(_ id: CredentialID) -> some View {
         Button(String(localized: "Change…", bundle: .module)) { change(id) }
-            .disabled(requirement != nil)
             .accessibilityIdentifier("agents.credentials.change")
         Button(String(localized: "Grant to a Machine…", bundle: .module)) { grant(id) }
             .disabled(requirement != nil)
@@ -226,11 +222,10 @@ public struct CredentialsView: View {
     }
 
     private func primary(_ selection: CredentialsModel.Selection?) {
-        guard requirement == nil else { return }
         switch selection {
-        case .grant(let id, let machine)?: grant(id, machine: machine)
+        case .grant(let id, let machine)? where requirement == nil: grant(id, machine: machine)
         case .credential(let id)?: change(id)
-        case nil: break
+        case .grant?, nil: break
         }
     }
 
@@ -241,7 +236,6 @@ public struct CredentialsView: View {
             } label: {
                 Label(String(localized: "Add Credential…", bundle: .module), systemImage: "plus")
             }
-            .disabled(requirement != nil)
             .help(String(localized: "Add a token or password, which stays in your Keychain", bundle: .module))
             .accessibilityIdentifier("agents.credentials.add")
             Button {

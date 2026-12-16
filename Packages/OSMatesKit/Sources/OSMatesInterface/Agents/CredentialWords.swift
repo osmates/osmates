@@ -139,6 +139,10 @@ public enum CredentialWords {
         return shown
     }
 
+    static var grantingRequiresPro: String {
+        String(localized: "Granting a credential to a machine requires OSMates Pro.", bundle: .module)
+    }
+
     public static func noneGranted(to machine: String) -> String {
         String(localized: "No Credential Is Granted to “\(machine)”", bundle: .module)
     }

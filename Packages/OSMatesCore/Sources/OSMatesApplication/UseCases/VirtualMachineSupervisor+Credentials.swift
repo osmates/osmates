@@ -11,22 +11,24 @@ extension VirtualMachineSupervisor: CredentialService {
         return definitions.map { Self.summary(of: $0, among: machines, at: date) }
     }
 
-    // Adding, changing and granting a credential need the edition; one set keeps serving, and revoking or removing it
-    // never needs it (ADR-0164 point 9).
+    // Every edition keeps credentials, a runner pool's token too; giving one to a machine is Pro (ADR-0164 point 12).
     public func addCredential(_ request: CredentialRequest, value: Data) async throws -> CredentialSummary {
-        try await editions.require(.proxyCredentials, .add)
-        return CredentialSummary(try await credentialLibrary().add(request, value: value))
+        CredentialSummary(try await credentialLibrary().add(request, value: value))
     }
 
     public func changeCredential(named name: String, _ change: CredentialChange, value: Data?) async throws
         -> CredentialSummary
     {
-        try await editions.require(.proxyCredentials, .add)
         let credentials = try credentialLibrary()
-        // Each machine it is granted to must allow its new hosts as a new grant would.
+        // New hosts are a new grant on each machine that holds it, for the edition and the machine's policy; a new
+        // value or variable keeps what is set.
         if let uses = change.uses {
             let definition = try await credentials.definition(named: name)
-            for machine in try await library.machines() where machine.holds(definition.id) {
+            let holders = try await library.machines().filter { $0.holds(definition.id) }
+            if !holders.isEmpty {
+                try await editions.require(.proxyCredentials, .add)
+            }
+            for machine in holders {
                 try Self.check(uses, on: machine)
             }
         }

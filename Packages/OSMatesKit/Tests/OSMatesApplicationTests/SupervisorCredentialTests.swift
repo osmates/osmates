@@ -63,9 +63,27 @@ import Testing
         }
     }
 
-    // ADR-0164: adding, changing and granting a credential need the edition; what is set stays, and comes off without
-    // it.
-    @Test func credentialsNeedTheEditionAndComeOffWithoutIt() async throws {
+    // A Free Mac keeps credentials, a runner pool's token among them, and grants none (ADR-0164 point 12).
+    @Test func freeKeepsCredentialsAndGrantsNone() async throws {
+        let free = Entitlement.free(.builtFromSource)
+        let supervisor = makeSupervisor(editions: .over(FakeEditionSource(free)))
+        try await machine(supervisor)
+        _ = try await add(supervisor, uses: [Self.api])
+        _ = try await supervisor.changeCredential(
+            named: "gh", CredentialChange(uses: [Self.api, Self.web], value: true), value: Self.value)
+        _ = try await supervisor.changeCredential(named: "gh", CredentialChange(value: true), value: Self.value)
+        #expect(try await supervisor.credentials().map(\.uses) == [[Self.api, Self.web]])
+
+        await #expect(throws: ServiceError.editionRequired(.proxyCredentials, free)) {
+            try await supervisor.grantCredential(CredentialGrantRequest(credential: "gh", machine: "dev"))
+        }
+        #expect(try await library.machine(named: "dev").credentials == nil)
+        _ = try await supervisor.removeCredential(named: "gh")
+        #expect(try await supervisor.credentials().isEmpty)
+    }
+
+    // A lapse keeps the grants set serving, with a new value too; new hosts for them are a new grant.
+    @Test func aLapseKeepsGrantsButRefusesNewOnes() async throws {
         let edition = FakeEditionSource(.pro())
         let supervisor = makeSupervisor(editions: .over(edition))
         try await machine(supervisor)
@@ -75,17 +93,23 @@ import Testing
         edition.set(lapsed)
         let refusal = ServiceError.editionRequired(.proxyCredentials, lapsed)
 
-        await #expect(throws: refusal) { try await add(supervisor, "npm") }
+        _ = try await add(supervisor, "npm")
+        _ = try await supervisor.changeCredential(named: "gh", CredentialChange(value: true), value: Self.value)
+        await #expect(throws: refusal) {
+            try await supervisor.changeCredential(
+                named: "gh", CredentialChange(uses: [Self.web], value: true), value: Self.value)
+        }
         await #expect(throws: refusal) {
             try await supervisor.grantCredential(CredentialGrantRequest(credential: "gh", machine: "dev"))
         }
-        await #expect(throws: refusal) {
-            try await supervisor.changeCredential(named: "gh", CredentialChange(value: true), value: Self.value)
-        }
+        #expect(try await supervisor.credentials().first { $0.name == "gh" }?.uses == [Self.api, Self.web])
         #expect(try await library.machine(named: "dev").credentials?.count == 1, "the grant set stays")
 
         _ = try await supervisor.revokeCredential(named: "gh", from: .machine("dev"))
+        _ = try await supervisor.changeCredential(
+            named: "gh", CredentialChange(uses: [Self.web], value: true), value: Self.value)
         _ = try await supervisor.removeCredential(named: "gh")
+        _ = try await supervisor.removeCredential(named: "npm")
         #expect(try await supervisor.credentials().isEmpty)
     }
 

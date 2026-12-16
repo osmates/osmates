@@ -13,7 +13,7 @@ enum EditionWords {
 
     static func feature(_ feature: EditionFeature) -> String {
         switch feature {
-        case .proxyCredentials: String(localized: "Credentials", bundle: .module)
+        case .proxyCredentials: String(localized: "Credentials granted to machines", bundle: .module)
         case .recordingExport: String(localized: "Recording export", bundle: .module)
         case .trajectories: String(localized: "Trajectories", bundle: .module)
         case .testMatrix: String(localized: "Test matrix", bundle: .module)

@@ -216,8 +216,9 @@ import Testing
         #expect(model.granted(on: open.id).isEmpty && model.granted(on: narrow.id).isEmpty)
     }
 
-    // Adding, changing and granting need Pro with its actions; revoking and removing never do.
-    @Test func withoutTheEditionOnlyRevokingAndRemovingWork() async throws {
+    // Without the edition, adding and changing work, and granting and new hosts for a grant set are refused with
+    // Pro's actions; revoking and removing work (ADR-0164 point 12).
+    @Test func withoutTheEditionOnlyGivingAMachineACredentialIsRefused() async throws {
         let dev = try await machine()
         let model = CredentialsModel(service: supervisor)
         let credential = try await added(model)
@@ -230,13 +231,15 @@ import Testing
         var other = githubEditor()
         other.name = "npm"
         other.variable = ""
-        #expect(!(await model.add(&other, value: Self.value)))
-        #expect(other.problem == refusal)
-        #expect(other.problem?.actions == [.openPage(.plans), .accountSettings])
+        #expect(await model.add(&other, value: Self.value))
         var change = try #require(model.editor(changing: credential.id))
         change.replacesValue = true
-        #expect(!(await model.change(&change, value: Self.value)))
-        #expect(change.problem == refusal)
+        #expect(await model.change(&change, value: Self.value))
+        var hosts = try #require(model.editor(changing: credential.id))
+        hosts.removeUse(hosts.uses[1].id)
+        #expect(!(await model.change(&hosts, value: Self.value)))
+        #expect(hosts.problem == refusal)
+        #expect(hosts.problem?.actions == [.openPage(.plans), .accountSettings])
         var renew = model.grantEditor(credential: credential.id, machine: dev.id)
         #expect(!(await model.grant(&renew)))
         #expect(renew.problem == refusal)
@@ -244,7 +247,7 @@ import Testing
         await model.revoke(credential.id, on: dev.id)
         #expect(model.failure == nil && model.granted(on: dev.id).isEmpty)
         await model.remove(credential.id)
-        #expect(model.failure == nil && model.credentials.isEmpty && keychain.values.isEmpty)
+        #expect(model.failure == nil && model.credentials.map(\.name) == ["npm"])
     }
 
     @Test func removingRevokesOnEveryMachineFirst() async throws {

@@ -261,8 +261,9 @@ grants doesn't become open.
 - This decision changes point 12 of [ADR-0151](0151-mac-pairing-and-remote-machine-control.md): `osmatesd` carries
   X509, SwiftASN1 and BoringSSL for the authority (point 6).
 
-- Amended by [ADR-0164](0164-free-pro-and-team-editions.md): adding, changing and granting a credential and installing the authority need OSMates Pro;
-  grants set keep serving in every edition, and revoking, ending and removing never need it.
+- Amended by [ADR-0164](0164-free-pro-and-team-editions.md), and again on 2026-12-16: granting a credential, new hosts
+  for one a machine holds and installing the authority need OSMates Pro; grants set keep serving in every edition, and
+  adding, changing, revoking, ending and removing a credential never need it.
 - Point 11's pane is built on 2026-11-10 ([ADR-0107](0107-agent-window-and-machine-access-settings.md) point 17):
   the library's Credentials and a machine's Settings > Agents add, change, grant, revoke and remove credentials and
   ask for the authority's trust through `CredentialService`, as the command line does, the value only from a secure

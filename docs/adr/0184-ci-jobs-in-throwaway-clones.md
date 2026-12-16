@@ -94,8 +94,9 @@ date: 2026-11-12
    - cleanup stops and deletes the clone and prints what it did, whatever happened before;
    - a GitLab Runner that ends before cleanup ends the clone's controlling process, so osmatesd stops it, and as an
      ephemeral machine deletes it. osmatesd deletes a stopped ephemeral machine at its own start.
-7. **Every edition.** CI runners need no edition ([ADR-0238](0238-free-for-every-use.md)). Listing, removing and
-   cleanup need nothing either.
+7. **Every edition.** CI runners need no edition ([ADR-0238](0238-free-for-every-use.md)), and neither does the
+   credential a GitHub pool names: adding and changing one need nothing, as only giving a machine a credential is Pro
+   ([ADR-0164](0164-free-pro-and-team-editions.md) point 12). Listing, removing and cleanup need nothing either.
 8. **Command line.** `osmates runner list|add|remove` print `[CIRunnerPoolStatus]` and `CIRunnerPoolStatus` with
    `--json`, from `DaemonRequest.ciRunners`, `addCIRunner` and `removeCIRunner`, which only the app and the person
    send; the trail records an add and a remove with the pool's names and the credential's name. The `gitlab` stages
@@ -135,3 +136,5 @@ date: 2026-11-12
   trajectory run's delete does ([ADR-0203](0203-agent-trajectories-for-training.md)).
 - Point 7 is rewritten in place by [ADR-0238](0238-free-for-every-use.md) on 2026-12-06: `EditionFeature.ciRunners`
   is gone, and CI runners are in every edition.
+- Point 7 is amended in place on 2026-12-16: a GitHub pool's credential needs no edition, since adding and changing a
+  credential need nothing ([ADR-0164](0164-free-pro-and-team-editions.md) point 12).

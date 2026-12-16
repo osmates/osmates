@@ -54,8 +54,10 @@ Some facts shape the seam:
    ssh, the command line, MCP and every tool and profile, permissions, approvals, the lease, Take Control, Undo Agent
    Session, the audit trail, viewing recordings, every remote path, Time Machine backups, Start at Login and the start
    after a power failure, keeping the Mac awake, the agent sandbox, making templates and the macos-xcode template,
-   machines from a template and pulling one, CI runners, an organization's managed preferences and 3D acceleration. A
-   Pro feature built later gets its case when it lands, with its code here under MIT.
+   machines from a template and pulling one, CI runners, keeping credentials in the Keychain, an organization's managed
+   preferences and 3D acceleration. `proxyCredentials` is giving a machine a credential, which the proxy serves to it,
+   so a runner pool's token needs no edition. A Pro feature built later gets its case when it lands, with its code here
+   under MIT.
 3. **One port, and osmatesd decides.** `EditionSource` (`OSMatesApplication/Ports`) answers `entitlement()`. osmatesd
    composes one source and wraps it in `Editions`, which reads it at each check, so a lapse needs no timer and a
    renewal shows at the next check. A source never waits on the network. `DaemonRequest.edition`, read-only and
@@ -118,8 +120,9 @@ Some facts shape the seam:
       (`add`); the sheet's finish drains in every edition;
     - an export (`add`): `recordings export`, `recordings show --json` and Export…, which the clients ask osmatesd
       about first, since they build the export themselves;
-    - adding, changing and granting a credential and installing its authority (`add`); grants set keep serving
-      (`keep`), and revoking, ending and removing are `remove`;
+    - granting a credential, new hosts for one a machine holds, and installing the authority in a guest (`add`);
+      grants set keep serving (`keep`), with a new value or variable too, and revoking and ending are `remove`. Adding,
+      changing and removing a credential need nothing;
     - `osmates matrix` and `osmates trajectory run`, `capture` and `export` (`add`);
     - `template push` (`add`);
     - Team: `audit export` and setting the daily export are `add`, each daily run `keep`, and listing the
@@ -161,10 +164,12 @@ Some facts shape the seam:
     or Not included, under a footer that says Free is for any use and what it has, with See Plans and the license
     agreement. `AccountModel` reads `EditionSource` at each view's appearance. A control a gate would refuse
     (`allows(feature, .add)` false) is disabled while off, with "Requires OSMates Pro." or "Requires OSMates Team." and
-    the refusal's actions: the watchdog's toggle, credentials' Add, Change and Grant, and a recording's Export…. One
-    that is on stays enabled, and an edition not read yet disables nothing, as osmatesd still decides. Account
-    Settings… of any refusal opens this pane, in the library and from a machine's window, whose worker opens the app
-    link `osmates://account`; both offer See Plans too. The pane signs nothing in until the private package adds it.
+    the refusal's actions: the watchdog's toggle, credentials' Grant and the authority's trust, and a recording's
+    Export…. The library's Credentials, whose Add and Change stay enabled, says "Granting a credential to a machine
+    requires OSMates Pro." instead. One that is on stays enabled, and an edition not read yet disables nothing, as
+    osmatesd still decides. Account Settings… of any refusal opens this pane, in the library and from a machine's
+    window, whose worker opens the app link `osmates://account`; both offer See Plans too. The pane signs nothing in
+    until the private package adds it.
 19. **Updates past the year.** Sparkle offers a Pro Mac the newest release its year covers, compared with the
     appcast item's date, which `appcast.sh` sets to the release commit's date that `OSMatesReleaseDate` carries and
     checks. A release past the year is offered only after Install Anyway… in Settings > Updates, which says it
@@ -380,3 +385,7 @@ Some facts shape the seam:
 - Points 15 and 19 are amended in place by [ADR-0240](0240-osmatesd-finds-newer-releases.md) on 2026-12-06:
   osmatesd's check of the appcast takes Sparkle's delegate's rule, so a Pro Mac hears of no release past its year, and
   a session's instructions name a newer release only when that rule offers one.
+- Points 2, 12 and 18 are amended in place on 2026-12-16: keeping credentials in the Keychain is in every edition, so a
+  GitHub runner pool, which [ADR-0238](0238-free-for-every-use.md) put in every edition, keeps its token on a Free Mac.
+  `proxyCredentials` stays Pro as giving a machine a credential: a grant, new hosts for a credential a machine holds and
+  installing the authority are `add`. Its title is "Credentials granted to machines".

@@ -6,43 +6,40 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>OSMates</title>
         <item>
-            <title>0.6.0</title>
-            <pubDate>Sat, 12 Dec 2026 17:15:16 +0000</pubDate>
+            <title>0.7.0</title>
+            <pubDate>Wed, 16 Dec 2026 03:11:29 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.6.0</sparkle:version>
-            <sparkle:shortVersionString>0.6.0</sparkle:shortVersionString>
+            <sparkle:version>0.7.0</sparkle:version>
+            <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[The sixth beta of OSMates. Windows apps can run in their own Mac windows with Apps Only, and each app in the Windows Start menu gets an app on your Mac to open from the Dock or Spotlight.
+            <description sparkle:format="markdown"><![CDATA[The seventh beta of OSMates. Windows games and apps that use Direct3D 12, or Direct3D 9 and older, now draw on your Mac's GPU, as Direct3D 11 and Vulkan did already.
 
-Some features need macOS 27. See [Requirements](https://osmates.com/docs/requirements) for what each version of macOS gets. On macOS 26, disk images, installer ISOs and imports are tested on 26.7.2, and machines are checked on macOS 27 only, so [report](https://osmates.com/docs/report-a-problem) what fails on macOS 26.
+Some features need macOS 27. See [Requirements](https://osmates.com/docs/requirements) for what each version of macOS gets. Machines are checked on macOS 27 only, so [report](https://osmates.com/docs/report-a-problem) what fails on macOS 26.
 
-Machines made with 0.5.0 carry over, and nothing needs making again. What still doesn't work is under Known issues below and in [Fix a known problem](https://osmates.com/docs/known-issues).
+Machines made with 0.6.0 carry over, and nothing needs making again. This release fixes security problems in 3D, so update if you run programs you don't trust in a machine. What still doesn't work is under Known issues below and in [Fix a known problem](https://osmates.com/docs/known-issues).
 
 ## Added
 
-- Apps Only, for Windows machines on the OSMates engine. Each Windows app shows in its own Mac windows with its own Dock icon, and the Windows desktop stays hidden. Choose View > Show Apps Only, click Apps Only in the toolbar, or run `osmates vm apps-only <machine> on`. It needs the guest agent and someone signed in. See [Use Windows apps in their own windows](https://osmates.com/docs/apps-only).
-- Each app in the Windows Start menu gets an app on your Mac in `~/Applications/OSMates/<machine>`. Open it from Spotlight, Finder or the Dock, and it starts the machine if it's off and opens the Windows app. To leave your Applications folder alone, turn off Add Apps to the Applications Folder in Machine Settings > Display, or run `osmates vm set <machine> --no-app-launchers`.
-- Command-Tab, Command-M and Command-Q work on Windows app windows. Switching to an app on your Mac brings it to the front in Windows too, apps run as administrator included.
+- Direct3D 12 on your Mac's GPU, in every Windows machine with 3D on. It goes up to feature level 11_1 and shader model 6.2. On an M4 Pro, Godot's Truck Town demo runs at 60 fps. See [3D in Windows](https://osmates.com/docs/windows-graphics).
+- Direct3D 9, 8 and 7 and DirectDraw on your Mac's GPU, so old Windows games use it too. On an M4 Pro, Spelunky Classic, which uses Direct3D 8, averages 57 fps, and Freedoom on Direct3D 9 averages 58 to 60.
+- 120 Hz, for Windows machines with 3D and for Linux machines, when your Mac has a 120 Hz display as the machine starts. Linux lists it beside 60 Hz, so choose it in the machine's display settings.
 
 ## Changed
 
-- With 3D on, Windows draws faster. The screen shows straight from the GPU's memory instead of being copied each frame, the Dock tile is read at its own size, and redraws that read back from the GPU take about half as long. Keys reach the app sooner while it redraws.
-- `osmates vm info`, `vm_info`, Machine Settings > Display and the help for `--3d` say that a suspend or a snapshot with memory of a Windows machine with 3D on quits most open apps, since Windows' own apps draw with Direct3D too.
-- An agent sandbox has drag and drop off, like its clipboard and shares. `osmates vm set --drag-and-drop` and the Sharing pane's switch can't turn it on there.
-- Activity opens sooner and adds new records in place instead of making its rows again.
-- Errors about a machine's state name the machine instead of its identifier, such as "win is stopping."
+- OSMates handles the Vulkan and Direct3D commands of a machine's programs in App Sandbox, without access to your documents or the network. If that can't start, the machine gets no Direct3D or Vulkan. OpenGL in Linux machines still runs in the machine's own process on your Mac.
+- Vulkan and Direct3D programs in a machine share a memory limit: half of your Mac's memory, or more if the machine's own memory leaves more free. Past it, the program that holds the most loses its 3D.
+- A Vulkan program that saves its pipeline cache starts with an empty one each time, so it compiles its shaders again. OSMates no longer reads those saved caches.
+- OSMates tells a Linux machine on the OSMates engine at once when the GPU has finished, instead of checking once a millisecond. On Debian 13 and an M4 Pro, glmark2 went from about 1,040 to over 5,000.
+- The OSMates engine wakes a machine closer to the time its timers ask for. On an idle Windows machine they end 0.3 to 0.5 ms late, against 0.6 to 2.1 before.
 
 ## Fixed
 
-- New Machine checks a macOS machine's password against your Mac's password rules, which your organization can make stricter, and says what's missing before anything downloads. A password the rules refused failed only after the download and the install.
-- In a Linux machine on Apple Virtualization, GNOME Files opens `/mnt/osmates` instead of showing "Oops! Something went wrong", and `gio info` works there.
-- An app pasted or dropped into a macOS machine arrives whole and runs. A copy failed when the app's frameworks had symbolic links, and its executables came out without their permission bits and failed with "Permission denied".
-- A macOS machine no longer reports that it can't mount its shares when they haven't changed.
-- A macOS machine's guest agent no longer stops answering when your Mac connects to it while it starts.
-- A `vm_exec` result lists the connections the machine's egress rules refused, also when the program ended right after one. They came only in `vm_events` then.
-- `osmates agents allow` with the path of an ad hoc signed app, such as Homebrew's Python, now lets it connect without asking.
-- Reverting a snapshot no longer fails with "There is no virtual machine" when the machine stops on its own during the revert.
+- A change of the machine's window size no longer gets lost when the guest's driver reads it late.
+
+## Security
+
+- A program in a machine with 3D on could damage the memory of the OSMates process on your Mac that draws for it, or make that process take memory until your Mac stopped answering. This affects Windows machines in 0.4.0 to 0.6.0, and Linux machines with Vulkan in every beta before this one.
 
 ## Known issues
 
@@ -111,15 +108,23 @@ Workaround: follow [Allow the Windows guest agent](https://osmates.com/docs/wind
 
 ### Windows program needs a newer OpenGL
 
-Windows has OpenGL 1.1 by default, and some programs need more.
+Windows has OpenGL 1.1 in software, and some programs need more. OSMates doesn't install Microsoft's OpenCL, OpenGL, and Vulkan Compatibility Pack, which adds a newer OpenGL.
 
-Workaround: [turn 3D acceleration off](https://osmates.com/docs/windows-graphics#turn-3d-acceleration-off), then install Microsoft's compatibility pack for OpenGL 4.6 from the Microsoft Store.
+With 3D acceleration on, the pack runs OpenGL 4.2 on your Mac's GPU. It also adds a Vulkan driver that comes before the GPU's own. A Vulkan program that takes the first GPU, such as vkcube, can then crash.
 
-### Windows program needs Direct3D 12 or 9
+Workaround: install the compatibility pack from the Microsoft Store. If a Vulkan program then crashes, remove the pack in **Settings > Apps > Installed apps**.
 
-With 3D acceleration on, Direct3D 12 and Direct3D 9 have no device on your Mac's GPU yet, so programs that need them fail to start.
+### Direct3D 12 or OpenGL runs below 60 fps with vsync on
 
-Workaround: [turn 3D acceleration off](https://osmates.com/docs/windows-graphics#turn-3d-acceleration-off). Windows then runs them in software.
+With 3D acceleration on, a Direct3D 12 or OpenGL program that waits for vsync with two buffers runs at about 54 fps. Direct3D 11 and Direct3D 9 run at 60.
+
+Workaround: turn vsync off in the program. A Direct3D 12 program that offers triple buffering reaches 60 fps with it on.
+
+### Vulkan game stays black at its first start
+
+With 3D acceleration on, a Vulkan game in Windows can show a black window for about 20 seconds at its first start. Your Mac compiles the game's shaders in that time. On an M4 Pro, vkQuake took 25 seconds to its first picture, and 2 at its second start.
+
+Workaround: wait. Later starts are faster.
 
 ### Notepad drops letters when you type fast
 
@@ -341,15 +346,31 @@ Workaround: stay logged in on the Mac with the machines. A running machine can k
 
 ## Open-source software
 
-- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/OSMates-0.6.0.spdx.json), SPDX 2.3
-- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
-- [winfsp-2.1-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
+- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates-0.7.0.spdx.json), SPDX 2.3
+- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
+- [winfsp-2.1-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/winfsp-2.1-source.tar.gz), the source of what OSMates carries under the GPL
 
 ## Earlier version
 
-- [OSMates 0.5.0](https://github.com/osmates/osmates/releases/download/v0.5.0-beta.1/OSMates-0.5.0.dmg), the release before this one
+- [OSMates 0.6.0](https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/OSMates-0.6.0.dmg), the release before this one
 - [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
 ]]></description>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates-0.7.0.dmg" length="85066321" type="application/octet-stream" sparkle:edSignature="IsB0pYQeAGZDJdDgMBB3WlOBHv+VmTT0G8JIoTnwLRKCGXs5H5/YELJ5KqasQyB7zIAsRSwcHGo2Q0YNDk9KAg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.6.0.delta" sparkle:deltaFrom="0.6.0" length="9885690" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="TytSJF71D0zCeXoVpMbpGJqHRKrUTsS6u/OTx2654c34KQ0UBwiysSfJ/d1UOZnDtmrR/8IowrGotRPUQfjgDg=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.5.0.delta" sparkle:deltaFrom="0.5.0" length="14934226" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="3heMqUo/ybkepIyX27YP3AF5bHSFsdAXlALtVDrQm5WP3pVYM2052w1LUwRL0Ui4LjePSi1Yd0hn3HXYHNR8BA=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.4.0.delta" sparkle:deltaFrom="0.4.0" length="15457742" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="DiMRL0611usXEvWQZZVZj6pExTetfBAlNCcQ9Rv7oao83yQIG8eshNdZrX8FqEiIXOEXTifiUeYssTeqZ54uCg=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="42815250" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="AJ7ivYiO8eUwxyzx/PaHJei4QnACW7fZFRRU48BvGl9k6OkVrOk0eCiJJiKT+77clkBFF30bYoSSJhyqRd26Cg=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
+            <title>0.6.0</title>
+            <pubDate>Sat, 12 Dec 2026 17:15:16 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>0.6.0</sparkle:version>
+            <sparkle:shortVersionString>0.6.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/OSMates-0.6.0.dmg" length="83913788" type="application/octet-stream" sparkle:edSignature="sdSUzEuIKR5CEUOrU5+eStxN4HT7p47jNkLY1p58mfxywcLCh03jhqdq+e72aO0EYtsI2ZR4/kt4S70aibMsCg=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/osmates/osmates/releases/download/v0.6.0-beta.1/OSMates0.6.0-0.5.0.delta" sparkle:deltaFrom="0.5.0" length="13292686" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="PItO7bBPw4iOFugw/np+41Gsbkjt2IfsOVDX9ceBZ1kNr6KK91RPDLsJsEStUdioXXGT4R5/Gx5ZJS0wLmtyCw=="/>
@@ -375,22 +396,6 @@ Workaround: stay logged in on the Mac with the machines. A running machine can k
             </sparkle:deltas>
         </item>
         <item>
-            <title>0.4.0</title>
-            <pubDate>Tue, 08 Dec 2026 15:39:15 +0000</pubDate>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.4.0</sparkle:version>
-            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates-0.4.0.dmg" length="82449959" type="application/octet-stream" sparkle:edSignature="G+LD+zaUgD29QC/9/W/gQNaeidy9ZpecDNYXhbl6izctC/2U4x7QHknHvJjy1PDfk8S6sK+mqKMkXZNDR1qDBg=="/>
-            <sparkle:deltas>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.3.1.delta" sparkle:deltaFrom="0.3.1" length="22855854" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="DjO/QmY8cYxTZC95MiWZqCLNVeSt47m4xdTaQTaHrstwzZpRpTPaNFosjoc1ocSFux1Z1iXBEC7qJ2ji6auUAA=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.3.0.delta" sparkle:deltaFrom="0.3.0" length="24234522" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="54N2T/b2RTqT6Tr1qr4MF8TwsH1YBJSWpkC1AjplsKRHmqp5x1J1tzHUO05iYCFMxLv0/THOGkfX+ni3UMRlDg=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.2.0.delta" sparkle:deltaFrom="0.2.0" length="29230250" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Ql4FLz95hY8iEUjyV/GXJvZP4uVtMFxLdERVVI3ZaLoVtp1Ev2ner4VHlHFhk850mRqPW7RaSLkAY54GBlMjDQ=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.4.0-beta.1/OSMates0.4.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="41361450" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Rs9rzaJEFOuCqHA8vel2pNoHoPZnkILgAs2O7LWq/WxMdStM425iytjQqzDF0w/jBh55MB4P3nRPOZvYaeT+BA=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
             <title>0.1.0</title>
             <pubDate>Wed, 02 Dec 2026 19:01:34 +0700</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -402,6 +407,6 @@ Workaround: stay logged in on the Mac with the machines. A running machine can k
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: OmLJ3TxNI0+xzpsT2C5GfforPkRnxCLYGi6hQH4bZRlQamKwmgNTJ9aEBMNbRWQrfLW/ZLXRGjXTxl+JRqpxDA==
-length: 31829
+edSignature: B9xegjxHgPS2jyAjjcRLSnH7zvIyRmNKijOnkolffwcbiI3FUZHwl/3ItUY6qUutW8uqvPJ0Fhze/nR0mRD6DA==
+length: 31480
 -->

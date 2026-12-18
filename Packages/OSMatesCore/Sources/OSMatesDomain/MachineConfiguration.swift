@@ -680,6 +680,9 @@ public struct MachineBundle: Hashable, Sendable {
     public var tpmState: URL { tpmFolder ?? url.appending(path: "tpm", directoryHint: .isDirectory) }
     // The machine key of the TPM's state, sealed to this Mac and its recovery recipient (ADR-0260 point 16).
     public var keyProtector: URL { url.appending(path: "key-protector.json") }
+    // A roaming machine's index of its last checkpoint, and the mark of a run since (ADR-0260 points 13 and 18).
+    public var roamingIndex: URL { url.appending(path: "roaming/index.json") }
+    public var roamingRun: URL { url.appending(path: "roaming/ran") }
     // The one a new TPM replaced on a Mac that couldn't open it, which its recovery key may still open.
     public var replacedKeyProtector: URL { url.appending(path: "key-protector.replaced.json") }
     // A Windows machine's real-time clock, as its offset from the Mac's UTC clock (ADR-0065).

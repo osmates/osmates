@@ -362,6 +362,11 @@ pulls templates as jobs: it reaches a registry through the `ImageRegistry` and `
 `OCIRegistries` implements, and a template's files through `MachineImageFiles`, which Storage's
 `FileMachineImageFiles` implements; the command line reads the person's registry login through
 `RegistryCredentialSource`, Platform's `DockerCredentials` ([ADR-0186](adr/0186-templates-through-oci-registries.md)).
+`Roaming` serves the person's roaming stores and their Macs: it reaches a store through the `RoamingStoreConnector`
+and `RoamingStore` ports, which Images' `S3RoamingStores` implements, keeps each store's access key through
+`RoamingCredentialStore`, Platform's `KeychainRoamingCredentials`, and what it verified of each store through
+`RoamingRecordStore`, Storage's `FileRoamingRecordStore`, under the Mac's device ID
+([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
 `OrganizationPolicy` reads the `ManagedPolicySource` port at each check: osmatesd's and the worker's source is
 Platform's `ManagedPreferences`, the forced values of the app's preference domain an MDM's profile sets, and the
 app's, the command line's and MCP's ask osmatesd. The supervisor applies the keys at every start and refuses a change
@@ -576,7 +581,9 @@ conversion ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md),
 [ADR-0068](adr/0068-restore-image-lookup-process.md), [ADR-0090](adr/0090-linux-machines-from-arm-disk-images.md),
 [ADR-0147](adr/0147-importing-machines-and-exporting-disks.md)). `OCIRegistries` speaks the OCI distribution spec
 over URLSession for template pushes and pulls, with Docker's token and Basic sign-in, and plain HTTP only to a
-registry on this Mac ([ADR-0186](adr/0186-templates-through-oci-registries.md)).
+registry on this Mac ([ADR-0186](adr/0186-templates-through-oci-registries.md)). `S3Client` speaks S3 over
+URLSession for roaming stores, signed with Signature Version 4, never past a redirect, and plain HTTP only to this Mac
+([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
 
 ### `OSMatesFUSE`
 

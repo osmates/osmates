@@ -365,8 +365,14 @@ pulls templates as jobs: it reaches a registry through the `ImageRegistry` and `
 `Roaming` serves the person's roaming stores and their Macs: it reaches a store through the `RoamingStoreConnector`
 and `RoamingStore` ports, which Images' `S3RoamingStores` implements, keeps each store's access key through
 `RoamingCredentialStore`, Platform's `KeychainRoamingCredentials`, and what it verified of each store through
-`RoamingRecordStore`, Storage's `FileRoamingRecordStore`, under the Mac's device ID
-([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
+`RoamingRecordStore`, Storage's `FileRoamingRecordStore`, under the Mac's device ID. It moves machines through the
+`RoamingBundles` port, which `LibraryRoamingBundles` implements over the supervisor, so that each change to a bundle
+takes the machine's turn, and the bundle's files through `RoamingBundleFiles`, Storage's `FileRoamingBundleFiles`:
+a checkpoint's snapshot read past its holes, a received one staged as a clone of the bundle's disks and committed as
+any snapshot. It reads its settings through `RoamingSettings`, Platform's `DefaultsLibrarySettings`, keeps the Mac
+awake through `IdleSleepPrevention`, Platform's `ActivityIdleSleepPrevention`, and serves the supervisor's
+`RoamingRuns`, which gates each start of a roaming machine and hears its state changes for the checkpoint at
+shutdown ([ADR-0260](adr/0260-one-machine-on-several-macs.md)).
 `OrganizationPolicy` reads the `ManagedPolicySource` port at each check: osmatesd's and the worker's source is
 Platform's `ManagedPreferences`, the forced values of the app's preference domain an MDM's profile sets, and the
 app's, the command line's and MCP's ask osmatesd. The supervisor applies the keys at every start and refuses a change

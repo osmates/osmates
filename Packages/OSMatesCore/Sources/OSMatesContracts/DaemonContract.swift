@@ -467,7 +467,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     }
 }
 
-public enum DaemonReply: Codable, Equatable, Sendable {
+// Indirect, as DaemonRequest is: unboxed, a Debug build's decoder took about 440 KB of a 512 KB thread stack.
+public indirect enum DaemonReply: Codable, Equatable, Sendable {
     case status(ServiceStatus)
     case virtualMachine(VirtualMachineStatus)
     case virtualMachines([VirtualMachineStatus])

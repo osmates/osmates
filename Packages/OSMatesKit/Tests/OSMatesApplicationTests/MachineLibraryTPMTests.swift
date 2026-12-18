@@ -296,6 +296,33 @@ import Testing
         #expect(library.recoveryKeyStatus.made == true)
     }
 
+    // With no key of its own, this Mac seals to the store's it took, and its own replaces it once made.
+    @Test func aMacWithNoKeyOfItsOwnSealsToItsStoresKey() async throws {
+        let sealed = try await windows("sealed")
+        _ = try await seal(of: sealed)
+        let (_, storeRecipient) = try recoveryKey()
+        try deviceKeys.setStoreRecoveryRecipient(StoreRecoveryRecipient(store: "home", recipient: storeRecipient))
+        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
+
+        let resealing = try await library.resealToStoreRecovery(storeRecipient)
+        let later = try await windows("later")
+        _ = try await seal(of: later)
+
+        #expect(resealing == RecoveryKeyResealing(resealed: 1, notResealed: []))
+        for machine in [sealed, later] {
+            #expect(try await protector(of: machine).recipients.contains(storeRecipient.kid))
+        }
+        #expect(library.recoveryKeyStatus.storeOffer == StoreRecoveryOffer(store: "home", roster: 3))
+        #expect(library.recoveryKeyStatus.made == false, "the store's key isn't this Mac's own")
+
+        let (_, own) = try recoveryKey()
+        _ = try await library.setRecoveryRecipient(own)
+
+        let recipients = try await protector(of: sealed).recipients
+        #expect(recipients.contains(own.kid) && !recipients.contains(storeRecipient.kid))
+        #expect(library.recoveryKeyStatus.storeOffer == nil)
+    }
+
     @Test func aRecoveryKeyTheKeychainRefusesChangesNothing() async throws {
         let machine = try await windows()
         _ = try await seal(of: machine)
@@ -330,6 +357,37 @@ import Testing
         #expect(await store.tpmCopies[replaced.id] == nil)
         #expect(copy.sealedTPM == false && copy.version == 3, "a key protector and no state")
         #expect(replaced.sealedTPM == nil && replaced.version == 2)
+    }
+
+    @Test func vmAuthorizeRefusesARoamingMachine() async throws {
+        var machine = try await windows()
+        let me = try deviceKeys.deviceKeys().deviceID.hexText
+        for mac in [nil, RoamingIDs.make()] {
+            machine.roaming = MachineRoaming(store: "home", roamingID: RoamingIDs.make(), mac: mac)
+            await #expect(throws: ServiceError.roaming(.parked(machine: "win"))) {
+                try await library.authorize(machine, with: .newTPM, recoveryKey: nil)
+            }
+        }
+        machine.roaming?.mac = me
+        await #expect(throws: ServiceError.self) {
+            try await library.authorize(machine, with: .newTPM, recoveryKey: nil)
+        }
+        #expect(await store.keyProtectors.isEmpty, "no key protector made")
+    }
+
+    @Test func aRoamingMachinesCloneDoesntRoam() async throws {
+        var source = try await windows()
+        source.roaming = MachineRoaming(store: "home", roamingID: RoamingIDs.make(), mac: RoamingIDs.make())
+        try await store.update(source)
+        _ = try await seal(of: source)
+
+        let copy = try await library.clone(
+            source, files: nil, snapshot: nil, as: "copy", isEphemeral: false, owner: nil, tpm: .copy)
+        let replaced = try await library.clone(
+            source, files: nil, snapshot: nil, as: "replaced", isEphemeral: false, owner: nil, tpm: .replace)
+
+        #expect(copy.roaming == nil && copy.version == 3, "a key protector and no state")
+        #expect(replaced.roaming == nil && replaced.version == 2)
     }
 
     // A copied state is never made anew, and an earlier release never reads it.

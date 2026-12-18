@@ -76,6 +76,7 @@ extension VirtualMachineSupervisor {
             source = try await agentTemplate()
             request.source = source.name
         }
+        try refuseParked(source)
         // Before any check that a retry with force answers (ADR-0260 point 17).
         if source.hasTPM, source.templateSince == nil, request.tpm == nil {
             throw ServiceError.tpmChoiceRequired(machine: source.name, clone: request.name)
@@ -219,7 +220,7 @@ extension VirtualMachineSupervisor {
             return waiting
         }
         try refuseWhileBusy(machine.id, name: machine.name, except: firmwareUpdate)
-        try Self.refuseTemplate(machine)
+        try refuseTemplate(machine)
         try library.checkLimits(of: machine)
         if isActive(machine.id) {
             if options.inRecovery { throw ServiceError.recoveryRefused(machine: machine.name, .running) }

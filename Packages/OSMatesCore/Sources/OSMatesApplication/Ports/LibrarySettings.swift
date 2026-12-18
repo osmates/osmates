@@ -10,4 +10,6 @@ public protocol LibrarySettings: Sendable {
     var recoveryKeyOffer: RecoveryKeyOffer? { get }
     var madeRecoveryKeyOffers: Set<RecoveryKeyOffer> { get }
     func setRecoveryKeyOffer(_ offer: RecoveryKeyOffer?, made: Set<RecoveryKeyOffer>)
+    var storeRecoveryOffer: StoreRecoveryOffer? { get }
+    func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?)
 }

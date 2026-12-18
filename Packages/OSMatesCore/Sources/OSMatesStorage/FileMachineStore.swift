@@ -920,7 +920,7 @@ public struct FileMachineStore: MachineStore {
         }
     }
 
-    private func makeStartupLibrary() throws {
+    func makeStartupLibrary() throws {
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
     }
 

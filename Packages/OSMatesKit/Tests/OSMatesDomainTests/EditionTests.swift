@@ -60,7 +60,7 @@ import Testing
         #expect(
             EditionFeature.allCases.filter { $0.edition == .pro } == [
                 .proxyCredentials, .recordingExport, .trajectories, .testMatrix, .templatePush, .watchdog,
-                .unattendedUpdate,
+                .unattendedUpdate, .machineRoaming,
             ])
         #expect(EditionFeature.allCases.filter { $0.edition == .team } == [.auditExport, .sharedImages, .teamMacs])
         #expect(!EditionBasis.allCases.map(\.rawValue).contains("trial"))
@@ -72,7 +72,7 @@ import Testing
         #expect(
             EditionFeature.allCases.map(\.code) == [
                 "proxy_credentials", "recording_export", "trajectories", "test_matrix", "template_push", "watchdog",
-                "unattended_update", "audit_export", "shared_images", "team_macs",
+                "unattended_update", "machine_roaming", "audit_export", "shared_images", "team_macs",
             ])
         for feature in EditionFeature.allCases {
             #expect(EditionFeature(code: feature.code) == feature, "\(feature)")
@@ -106,7 +106,7 @@ import Testing
         for feature in EditionFeature.allCases where !feature.keepsWhatIsSet {
             #expect(!lapsed.allows(feature, .keep), "\(feature)")
         }
-        #expect(EditionFeature.allCases.filter(\.keepsWhatIsSet) == [.proxyCredentials])
+        #expect(EditionFeature.allCases.filter(\.keepsWhatIsSet) == [.proxyCredentials, .machineRoaming])
     }
 
     @Test func theAccountsWordHoldsUntilItsDateThenTheMacRunsFree() {

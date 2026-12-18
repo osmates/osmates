@@ -282,7 +282,7 @@ extension MachineConfiguration {
     // What an image carries of a template: its system, hardware and the guest's settings. What is the person's or this
     // Mac's stays behind, as a clone leaves it: shares, grants, forwards, the workspace, the owner, login and keep-awake
     // settings, the disc, the recording, the camera, the security key, the network this Mac names, where it came
-    // from and its sealed TPM.
+    // from, its sealed TPM and where it roams.
     public func forImage() -> MachineConfiguration {
         var image = self
         image.network = network.map { .nat(macAddress: $0.macAddress) }
@@ -307,7 +307,44 @@ extension MachineConfiguration {
         image.generation = nil
         image.pulledFrom = nil
         image.sealedTPM = nil
+        image.roaming = nil
         return image
+    }
+
+    // A roaming machine's settings once a checkpoint arrives in its bundle: the ones that travel, as `forImage()` gave
+    // them on the Mac that sent it, and this Mac's own for its names and what `forImage()` leaves out (ADR-0260 point 8
+    // step 6).
+    public func receiving(_ travelled: MachineConfiguration) -> MachineConfiguration {
+        var received = travelled
+        received.name = name
+        received.hostName = hostName
+        received.network = network
+        received.camera = camera
+        received.securityKey = securityKey
+        received.shares = shares
+        received.credentials = credentials
+        received.forwards = forwards
+        received.workspace = workspace
+        received.owner = owner
+        received.ownedByRun = ownedByRun
+        received.isEphemeral = isEphemeral
+        received.startsAtLogin = startsAtLogin
+        received.keepsMacAwake = keepsMacAwake
+        received.watchdog = watchdog
+        received.disc = disc
+        received.recording = recording
+        received.creator = creator
+        received.preset = preset
+        received.guestNotice = guestNotice
+        received.origin = origin
+        received.generation = generation
+        received.pulledFrom = pulledFrom
+        received.sealedTPM = sealedTPM
+        received.roaming = roaming
+        received.usbDevices = usbDevices
+        received.seedHoldsPassword = seedHoldsPassword
+        received.lastBuild = lastBuild
+        return received
     }
 
     // A pulled image as a template of this library: a new identifier and MAC address, the microphone off, and the

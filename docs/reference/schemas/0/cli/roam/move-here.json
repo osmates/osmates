@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "CommandLineError.Action": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "destructive",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "CommandLineError.Body": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/CommandLineError.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Explanation": {
+      "$ref": "#/$defs/CommandLineError.Body"
+    },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/roam/move-here.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "checkpointAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "mac": {
+      "type": "string"
+    },
+    "macName": {
+      "type": "string"
+    },
+    "machine": {
+      "type": "string"
+    },
+    "place": {
+      "$ref": "#/$defs/RoamingMachineStatus.Place"
+    },
+    "prefetched": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "problem": {
+      "$ref": "#/$defs/Explanation"
+    },
+    "roamingID": {
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "store": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "place",
+    "roamingID",
+    "store"
+  ],
+  "type": "object"
+}

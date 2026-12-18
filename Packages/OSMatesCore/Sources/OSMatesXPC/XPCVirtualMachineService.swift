@@ -477,6 +477,14 @@ extension XPCVirtualMachineService: TPMKeyService {
     }
 }
 
+extension XPCVirtualMachineService: RoamingService {
+    public func roaming(_ request: RoamingRequest) async throws -> RoamingReply {
+        try await send(.roaming(request), "roaming") {
+            if case .roaming(let reply) = $0 { reply } else { nil }
+        }
+    }
+}
+
 extension XPCVirtualMachineService: CredentialService {
     public func credentials() async throws -> [CredentialSummary] {
         try await send(.credentials, "credentials") { if case .credentials(let list) = $0 { list } else { nil } }

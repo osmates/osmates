@@ -9,6 +9,7 @@ public final class FakeDeviceKeyStore: DeviceKeyStore {
     private struct State {
         var keys: DeviceKeys?
         var recovery: RecoveryRecipient?
+        var storeRecovery: StoreRecoveryRecipient?
         var failure: (any Error & Sendable)?
         var made = 0
     }
@@ -53,6 +54,20 @@ public final class FakeDeviceKeyStore: DeviceKeyStore {
         try state.withLock { state in
             if let failure = state.failure { throw failure }
             state.recovery = recipient
+        }
+    }
+
+    public func storeRecoveryRecipient() throws -> StoreRecoveryRecipient? {
+        try state.withLock { state in
+            if let failure = state.failure { throw failure }
+            return state.storeRecovery
+        }
+    }
+
+    public func setStoreRecoveryRecipient(_ recipient: StoreRecoveryRecipient) throws {
+        try state.withLock { state in
+            if let failure = state.failure { throw failure }
+            state.storeRecovery = recipient
         }
     }
 }

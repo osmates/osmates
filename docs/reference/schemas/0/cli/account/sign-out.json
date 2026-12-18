@@ -157,6 +157,7 @@
         "templatePush",
         "watchdog",
         "unattendedUpdate",
+        "machineRoaming",
         "auditExport",
         "sharedImages",
         "teamMacs"

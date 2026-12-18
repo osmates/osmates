@@ -398,6 +398,42 @@ public enum ServiceErrorSamples {
                         reference: "ghcr.io/acme/templates@sha256:" + digest,
                         reason: "no signature is by a key your organization names")),
             ]
+        case .roaming:
+            [
+                .roaming(.unknownStore("home")),
+                .roaming(.storeLacksConditionalWrites(store: "home", reason: "a second create of one key landed")),
+                .roaming(.storeIsPublic(store: "home")),
+                .roaming(.storeRefused(store: "home", status: 403, code: "AccessDenied", reason: "Access Denied")),
+                .roaming(.storeRefused(store: "home", status: 403, code: "RequestTimeTooSkewed", reason: "")),
+                .roaming(.storeRefused(store: "home", status: 400, code: "", reason: "")),
+                .roaming(
+                    .storeRefused(
+                        store: "home", status: nil, code: "",
+                        reason: "DigitalOcean Spaces doesn't check the conditions of a write")),
+                .roaming(.storeUnavailable(store: "home", reason: "the request timed out")),
+                .roaming(.storeDamaged(store: "home", reason: "store.json is missing")),
+                .roaming(.deviceNotApproved(store: "home")),
+                .roaming(.rosterRollback(store: "home", held: 4)),
+                .roaming(.rosterUnverified(store: "home", number: 5, reason: "no Mac of roster 4 signed it")),
+                .roaming(.rosterReplaced(store: "home", number: 4)),
+                .roaming(.rosterTooNew(store: "home", number: 5)),
+                .roaming(
+                    .objectUnverified(
+                        store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json",
+                        reason: "no Mac of the roster signed it")),
+                .roaming(.notARecipient(store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
+                .roaming(.recoveryKeyInvalid(store: "home")),
+                .roaming(
+                    .onAnotherMac(
+                        store: "home", machine: "win", mac: "0123456789abcdef0123456789abcdef", name: "Studio",
+                        since: Date(timeIntervalSince1970: 1_800_000_000), sequence: 12)),
+                .roaming(.movedAway(store: "home", machine: "win", to: "Studio")),
+                .roaming(.movedAway(store: "home", machine: "win", to: nil)),
+                .roaming(.parked(machine: "win")),
+                .roaming(.writeUnresolved(store: "home", machine: "win")),
+                .roaming(.rollbackRefused(store: "home", machine: "win", held: 12, found: 9)),
+                .roaming(.manifestTooNew(store: "home", machine: "win", oldestReader: "0.9.0")),
+            ]
         case .noDiscDrive:
             [
                 .noDiscDrive(machine: machine, drive: 2, required: false),

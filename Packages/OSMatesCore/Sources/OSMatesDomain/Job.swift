@@ -70,6 +70,9 @@ public enum JobRequest: Codable, Hashable, Sendable {
     // A template to an OCI registry, and an image from one as a new template (ADR-0186).
     case pushTemplate(ImagePushRequest)
     case pullTemplate(ImagePullRequest)
+    // A roaming machine's enable, checkpoint, park, move here or disable; the other roaming requests take no job
+    // (ADR-0260 point 22).
+    case roam(RoamingRequest)
 
     public var kind: JobKind {
         switch self {
@@ -96,6 +99,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .moveImageCache: .moveImageCache
         case .pushTemplate: .pushTemplate
         case .pullTemplate: .pullTemplate
+        case .roam: .roam
         }
     }
 
@@ -150,6 +154,14 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .pushTemplate(let request): "Push \(request.template) to \(request.reference.tagged)"
         case .pullTemplate(let request):
             "Pull \(request.reference)" + (request.name.map { " as \($0)" } ?? "")
+        case .roam(.enable(let machine, let store)): "Roam \(machine) through \(store)"
+        case .roam(.checkpoint(let machine)): "Checkpoint \(machine)"
+        case .roam(.park(let machine)): "Park \(machine)"
+        case .roam(.moveHere(let machine, _, _, nil)): "Move \(machine) here"
+        case .roam(.moveHere(let machine, _, _, _?)): "Force \(machine)'s move here"
+        case .roam(.prefetch(let machine)): "Prefetch \(machine)"
+        case .roam(.disable(let machine)): "Take \(machine) out of its store"
+        case .roam(let request): "Roaming \(request.machine ?? "")"
         }
     }
 
@@ -174,6 +186,15 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .moveImageCache: ""
         case .pushTemplate(let request): request.template
         case .pullTemplate(let request): request.name ?? request.reference.suggestedName ?? ""
+        case .roam(let request): request.machine ?? ""
+        }
+    }
+
+    // The roaming requests a job runs: the ones that send, fetch or delete a machine's objects.
+    public static func isRoamingJob(_ request: RoamingRequest) -> Bool {
+        switch request {
+        case .enable, .checkpoint, .park, .moveHere, .prefetch, .disable: true
+        default: false
         }
     }
 }
@@ -208,6 +229,7 @@ public enum JobKind: String, Codable, Hashable, Sendable, CaseIterable {
     case moveImageCache = "move-image-cache"
     case pushTemplate = "template-push"
     case pullTemplate = "template-pull"
+    case roam
 }
 
 public enum MachineReadiness: String, Codable, Hashable, Sendable, CaseIterable {
@@ -268,6 +290,7 @@ public enum JobResult: Codable, Hashable, Sendable {
     case imageCacheMoved(ImageCacheMoveResult)
     case pushed(ImagePushResult)
     case pulled(ImagePullResult)
+    case roamed(RoamingMachineStatus)
 
     // Each value under a label, never Swift's positional `_0` (ADR-0169).
     enum MachineCodingKeys: String, CodingKey { case _0 = "configuration" }
@@ -293,6 +316,7 @@ public enum JobResult: Codable, Hashable, Sendable {
     enum ImageCacheMovedCodingKeys: String, CodingKey { case _0 = "result" }
     enum PushedCodingKeys: String, CodingKey { case _0 = "result" }
     enum PulledCodingKeys: String, CodingKey { case _0 = "result" }
+    enum RoamedCodingKeys: String, CodingKey { case _0 = "status" }
 }
 
 // A revert, with the snapshot taken of the machine before it, or why there is none or why it holds the disks only
@@ -632,7 +656,7 @@ extension JobResult: EncodedCases {
     public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
         case machine, deleted, started, suspended, snapshot, reverted, process, run, transfer, clipboard, compaction
         case diskGrowth, workspace, workspaceDiff, exported, moved, macOSUpdate, firmwareUpdate, imageCacheMoved
-        case pushed, pulled
+        case pushed, pulled, roamed
     }
 
     public var encodedCase: EncodedCase {
@@ -658,6 +682,7 @@ extension JobResult: EncodedCases {
         case .imageCacheMoved: .imageCacheMoved
         case .pushed: .pushed
         case .pulled: .pulled
+        case .roamed: .roamed
         }
     }
 }

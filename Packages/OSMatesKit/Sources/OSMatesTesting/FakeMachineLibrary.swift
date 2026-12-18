@@ -201,6 +201,12 @@ public actor FakeMachineStore: MachineStore {
         replacedKeyProtectors[bundle.url] = nil
     }
 
+    public func removeKeyProtectors(in bundle: MachineBundle) async throws {
+        if let failure { throw failure }
+        keyProtectors[bundle.url] = nil
+        replacedKeyProtectors[bundle.url] = nil
+    }
+
     public func resealTPMState(in bundle: MachineBundle, from old: TPMSeal, to new: TPMSeal) async throws -> Int {
         if let failure { throw failure }
         resealings[bundle.url, default: []].append((old, new))

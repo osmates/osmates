@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "CommandLineError.Action": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "destructive",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "CommandLineError.Body": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/CommandLineError.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DeviceFingerprint": {
+      "type": "string"
+    },
+    "DeviceKeys.Kind": {
+      "enum": [
+        "secureEnclave",
+        "software"
+      ],
+      "type": "string"
+    },
+    "Explanation": {
+      "$ref": "#/$defs/CommandLineError.Body"
+    },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
+    "RoamingDevice": {
+      "properties": {
+        "approvedBy": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "keyKind": {
+          "$ref": "#/$defs/DeviceKeys.Kind"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "fingerprint",
+        "keyKind"
+      ],
+      "type": "object"
+    },
+    "RoamingDevices": {
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "macs": {
+          "items": {
+            "$ref": "#/$defs/RoamingDevice"
+          },
+          "type": "array"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "requests": {
+          "items": {
+            "$ref": "#/$defs/RoamingDevice"
+          },
+          "type": "array"
+        },
+        "roster": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        },
+        "thisMac": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "macs",
+        "requests",
+        "roster",
+        "store",
+        "thisMac"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/roam/devices/list.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/RoamingDevices"
+  },
+  "type": "array"
+}

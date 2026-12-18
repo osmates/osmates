@@ -23,6 +23,7 @@ public enum JOSE {
     public static let es256 = "ES256"
     public static let hpke7KE = "HPKE-7-KE"
     public static let a256GCM = "A256GCM"
+    public static let direct = "dir"
 
     public enum Problem: Error, Hashable, Sendable {
         // Not JSON of the form, the members or the sizes this code reads.
@@ -63,8 +64,18 @@ public enum JOSE {
         try encoder.encode(value)
     }
 
-    private static let encoder = JSONEncoder.sorted()
-    private static let decoder = JSONDecoder()
+    // NumericDate, as JWTs write a time (RFC 7519 section 2).
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder.sorted()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return encoder
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
+    }()
 
     // Walks JSON that already parsed: each object's member names, unescaped, at any depth.
     static func namesEachMemberOnce(_ json: Data) -> Bool {
@@ -162,8 +173,9 @@ public struct JWK: Codable, Hashable, Sendable {
     }
 }
 
-// The Header Parameters these objects use: RFC 7515's and RFC 7516's, and draft-ietf-jose-hpke-encrypt-22's `ek`. Others
-// are ignored, as RFC 7515 section 4 has it, but for `crit` and `zip`, which this code can't honour.
+// The Header Parameters these objects use: RFC 7515's and RFC 7516's, draft-ietf-jose-hpke-encrypt-22's `ek`, and the
+// format, roaming machine, key epoch and signing Mac that a store's key protector and manifest name (ADR-0260 point
+// 14). Others are ignored, as RFC 7515 section 4 has it, but for `crit` and `zip`, which this code can't honour.
 public struct JOSEHeader: Codable, Hashable, Sendable {
     public var alg: String?
     public var enc: String?
@@ -174,13 +186,25 @@ public struct JOSEHeader: Codable, Hashable, Sendable {
     public var ek: String?
     public var crit: [String]?
     public var zip: String?
+    public var format: Int?
+    public var roamingID: String?
+    public var epoch: UInt64?
+    // The device ID of the Mac whose JWS a manifest's JWE holds.
+    public var signer: String?
 
-    public init(alg: String? = nil, enc: String? = nil, kid: String? = nil, jwk: JWK? = nil, ek: String? = nil) {
+    public init(
+        alg: String? = nil, enc: String? = nil, kid: String? = nil, jwk: JWK? = nil, ek: String? = nil,
+        format: Int? = nil, roamingID: String? = nil, epoch: UInt64? = nil, signer: String? = nil
+    ) {
         self.alg = alg
         self.enc = enc
         self.kid = kid
         self.jwk = jwk
         self.ek = ek
+        self.format = format
+        self.roamingID = roamingID
+        self.epoch = epoch
+        self.signer = signer
     }
 
     // The JOSE Header of a recipient or a signature: its parts may not name a parameter twice (RFC 7516 section 7.2.1).
@@ -194,6 +218,10 @@ public struct JOSEHeader: Codable, Hashable, Sendable {
             try union.take(\.ek, "ek", from: part)
             try union.take(\.crit, "crit", from: part)
             try union.take(\.zip, "zip", from: part)
+            try union.take(\.format, "format", from: part)
+            try union.take(\.roamingID, "roamingID", from: part)
+            try union.take(\.epoch, "epoch", from: part)
+            try union.take(\.signer, "signer", from: part)
         }
         guard union.crit == nil else { throw .unsupported("crit") }
         guard union.zip == nil else { throw .unsupported("zip") }

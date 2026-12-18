@@ -13,8 +13,30 @@ struct RecoveryKeyCommand: AsyncParsableCommand {
             the recovery key open. A machine copied or restored to another Mac starts there once \
             `osmates vm authorize <machine> --recovery-key` is given the key.
             """,
-        subcommands: [Create.self]
+        subcommands: [Create.self, Use.self]
     )
+
+    struct Use: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Seal this Mac's machines that don't roam to a store's recovery key.",
+            discussion: """
+                For a Mac with no recovery key of its own. The store's newest roster names the key, and every key \
+                protector of this Mac's machines that don't roam is sealed again to it. A key that another Mac of \
+                the store chose waits for this command, which `osmates status` offers; one you gave this Mac, to \
+                make or join the store, it takes by itself.
+                """)
+
+        @Option(help: "The store whose recovery key to use.")
+        var store: String
+
+        func run() async throws {
+            let reply = try await makeService().roaming(.useRecoveryKey(store: store))
+            guard case .rosterChanged(let change) = reply else { throw RoamCommand.unexpected(reply) }
+            print(
+                "This Mac's machines that don't roam use the recovery key that \(change.store)'s roster "
+                    + "\(change.roster) names." + RoamCommand.resealed(change.resealing))
+        }
+    }
 
     struct Create: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
@@ -26,13 +48,30 @@ struct RecoveryKeyCommand: AsyncParsableCommand {
 
                 A new key replaces the one this Mac had, which then opens no key protector sealed again here. \
                 --replace says you mean that.
+
+                With --store, the key is the store's instead: a roster that this Mac and the new key sign names it, \
+                and every key protector of the store is sealed again to it. A store always has a key, so --store \
+                takes --replace.
                 """)
 
         @Flag(help: "Replace the recovery key this Mac has.")
         var replace = false
 
+        @Option(help: "Replace a store's recovery key instead of this Mac's.")
+        var store: String?
+
+        func validate() throws {
+            if store != nil, !replace {
+                throw ValidationError("A store has a recovery key already. A new one replaces it: add --replace.")
+            }
+        }
+
         func run() async throws {
             let service = makeService()
+            if let store {
+                try await replaceStoreKey(store, service: service)
+                return
+            }
             if !replace {
                 switch try await service.status().recoveryKey?.made {
                 case false?: break
@@ -72,6 +111,28 @@ struct RecoveryKeyCommand: AsyncParsableCommand {
                     "The key protector of \(resealing.notResealed.joined(separator: ", ")) keeps the recovery key it "
                         + "had: this Mac couldn't open or write it.")
             }
+        }
+
+        private func replaceStoreKey(_ store: String, service: XPCVirtualMachineService) async throws {
+            let secret = RecoveryKey.makeSecret()
+            print(
+                """
+                \(store)'s new recovery key:
+
+                    \(RecoveryKey.text(of: secret))
+
+                OSMates shows it this once. Keep it off your Macs, where you keep passwords.
+                """)
+            let reply: RoamingReply
+            do {
+                reply = try await service.roaming(.replaceRecoveryKey(store: store, recoveryKey: secret))
+            } catch {
+                printError("The store's roster may name this key. Keep it, and the old one, until you know.")
+                throw error
+            }
+            guard case .rosterChanged(let change) = reply else { throw RoamCommand.unexpected(reply) }
+            print(
+                "\(change.store)'s roster \(change.roster) names the new key." + RoamCommand.resealed(change.resealing))
         }
     }
 }

@@ -10,6 +10,7 @@ extension VirtualMachineSupervisor: TPMKeyService {
         defer { endTurn(turn) }
         let machine = try await library.machine(named: name)
         try refuseWhileBusy(machine.id, name: machine.name)
+        try refuseParked(machine)
         if isActive(machine.id) || waitingStatus(of: machine) != nil {
             throw ServiceError.machineRunning(machine.name)
         }

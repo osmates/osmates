@@ -2,8 +2,8 @@ import Foundation
 
 public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, ConfiguredMachine {
     // Version 2 gave a machine a host name apart from its name (ADR-0235). Version 3 is a machine whose TPM state is
-    // sealed, which an earlier release leaves out of its library; every other machine stays version 2 (ADR-0260 point
-    // 16).
+    // sealed or that roams, which an earlier release leaves out of its library; every other machine stays version 2
+    // (ADR-0260 point 16).
     public static let currentVersion = 3
     public static let unsealedVersion = 2
 
@@ -135,7 +135,12 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     // is there, which is never made anew: a start that finds it missing is refused. False until then, when a start
     // makes a new TPM. Either is version 3, which an earlier release skips rather than read a sealed state as damaged.
     public var sealedTPM: Bool? {
-        didSet { version = sealedTPM == nil ? Self.unsealedVersion : Self.currentVersion }
+        didSet { version = sealedTPM == nil && roaming == nil ? Self.unsealedVersion : Self.currentVersion }
+    }
+    // Its store, its roamingID and the machine's Mac while it roams: a Mac this doesn't name keeps it parked (ADR-0260
+    // points 10 and 16).
+    public var roaming: MachineRoaming? {
+        didSet { version = sealedTPM == nil && roaming == nil ? Self.unsealedVersion : Self.currentVersion }
     }
 
     // Every Windows machine's spec has a TPM.
@@ -675,6 +680,9 @@ public struct MachineBundle: Hashable, Sendable {
     public var tpmState: URL { tpmFolder ?? url.appending(path: "tpm", directoryHint: .isDirectory) }
     // The machine key of the TPM's state, sealed to this Mac and its recovery recipient (ADR-0260 point 16).
     public var keyProtector: URL { url.appending(path: "key-protector.json") }
+    // A roaming machine's index of its last checkpoint, and the mark of a run since (ADR-0260 points 13 and 18).
+    public var roamingIndex: URL { url.appending(path: "roaming/index.json") }
+    public var roamingRun: URL { url.appending(path: "roaming/ran") }
     // The one a new TPM replaced on a Mac that couldn't open it, which its recovery key may still open.
     public var replacedKeyProtector: URL { url.appending(path: "key-protector.replaced.json") }
     // A Windows machine's real-time clock, as its offset from the Mac's UTC clock (ADR-0065).

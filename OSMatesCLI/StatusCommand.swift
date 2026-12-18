@@ -8,8 +8,8 @@ struct StatusCommand: AsyncParsableCommand, JSONCommand {
     static let configuration = CommandConfiguration(
         commandName: "status",
         abstract: "Show whether osmatesd is running, the build it runs, the shared networks it owns, whether Time "
-            + "Machine backs up machines, where the image cache is, whether a newer OSMates is out, and what an update "
-            + "of OSMates waits for."
+            + "Machine backs up machines, where the image cache is, whether a newer OSMates is out, a store's recovery "
+            + "key that waits for you, and what an update of OSMates waits for."
     )
 
     @OptionGroup var output: OutputOptions<Report>
@@ -53,6 +53,12 @@ struct StatusCommand: AsyncParsableCommand, JSONCommand {
             }
             if let offer = status.update?.available {
                 print("Update: OSMates \(offer.shown) is available. Install it in OSMates.")
+            }
+            if let offer = status.recoveryKey?.storeOffer {
+                print(
+                    "Recovery key: \(offer.store)'s roster \(offer.roster) names one that another Mac chose. Seal "
+                        + "this Mac's machines that don't roam to it with "
+                        + "`osmates recovery-key use --store \(offer.store)`.")
             }
         } else {
             print(

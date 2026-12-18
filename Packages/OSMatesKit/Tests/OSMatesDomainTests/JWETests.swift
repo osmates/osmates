@@ -150,4 +150,33 @@ import Testing
             try JWE.encrypt(Data(), to: [("mac-a", key.publicKey), ("mac-a", key.publicKey)], header: JOSEHeader())
         }
     }
+
+    @Test func dirSealsWithTheKeyAloneInTheFlattenedForm() throws {
+        let key = SymmetricKey(size: .bits256)
+        for plaintext in [Data(), Data("manifest".utf8)] {
+            let jwe = try JWE.encrypt(
+                plaintext, directKey: key, header: JOSEHeader(roamingID: "8899aabbccddeeff0011223344556677", epoch: 1))
+            let parsed = try JWE(json: jwe.encoded())
+            #expect(
+                parsed.protectedHeader
+                    == JOSEHeader(alg: "dir", enc: "A256GCM", roamingID: "8899aabbccddeeff0011223344556677", epoch: 1))
+            #expect(parsed.kids.isEmpty)
+            #expect(try parsed.plaintext(directKey: key) == plaintext)
+            #expect(throws: JOSE.Problem.undecryptable) {
+                try parsed.plaintext(directKey: SymmetricKey(size: .bits256))
+            }
+            #expect(throws: JOSE.Problem.notARecipient) {
+                try parsed.plaintext(kid: "mac-a", key: P256.KeyAgreement.PrivateKey())
+            }
+            let members = try #require(JSONSerialization.jsonObject(with: jwe.encoded()) as? [String: String])
+            #expect(Set(members.keys) == ["protected", "iv", "ciphertext", "tag"])
+        }
+        #expect(throws: JOSE.Problem.malformed("A256GCM takes a 256-bit key")) {
+            try JWE.encrypt(Data(), directKey: SymmetricKey(size: .bits128), header: JOSEHeader())
+        }
+        let jwe = try JWE.encrypt(Data(), directKey: key, header: JOSEHeader())
+        #expect(throws: JOSE.Problem.malformed("dir has one recipient and no encrypted key")) {
+            try Self.changed(jwe) { $0.encryptedKey = "AAAA" }
+        }
+    }
 }

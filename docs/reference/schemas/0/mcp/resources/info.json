@@ -2143,6 +2143,24 @@
       ],
       "type": "object"
     },
+    "MachineRoaming": {
+      "properties": {
+        "mac": {
+          "type": "string"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
     "MachineSpace": {
       "properties": {
         "bundle": {
@@ -2492,6 +2510,60 @@
       ],
       "type": "string"
     },
+    "RoamingMachineStatus": {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "prefetched": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
+      ],
+      "type": "string"
+    },
     "RosettaAvailability": {
       "enum": [
         "installed",
@@ -2825,6 +2897,46 @@
           },
           "required": [
             "beforeFirmwareUpdate"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "checkpoint": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "checkpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "received": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "received"
           ],
           "type": "object"
         }
@@ -4316,6 +4428,12 @@
         },
         "requirements": {
           "$ref": "#/$defs/MachineRequirements"
+        },
+        "roaming": {
+          "$ref": "#/$defs/MachineRoaming"
+        },
+        "roamingStatus": {
+          "$ref": "#/$defs/RoamingMachineStatus"
         },
         "rosetta": {
           "type": "boolean"

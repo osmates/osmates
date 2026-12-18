@@ -31,6 +31,8 @@ public actor JobQueue {
     private let macOSUpdates: MacOSUpdates?
     // Templates through OCI registries (ADR-0186).
     private let images: MachineImages?
+    // Machines through the person's stores (ADR-0260).
+    private let roaming: Roaming?
     private var entries: [JobID: Entry] = [:]
 
     public init(
@@ -38,10 +40,11 @@ public actor JobQueue {
         retention: Duration = .seconds(60 * 60), startTimeout: Duration = .seconds(180),
         gate: UpdateGate = UpdateGate(),
         audit: (any AuditRecorder)? = nil, recording: (any SessionRecording)? = nil,
-        macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil
+        macOSUpdates: MacOSUpdates? = nil, images: MachineImages? = nil, roaming: Roaming? = nil
     ) {
         self.macOSUpdates = macOSUpdates
         self.images = images
+        self.roaming = roaming
         self.gate = gate
         self.audit = audit
         self.recording = recording
@@ -260,6 +263,12 @@ public actor JobQueue {
         case .pullTemplate(let request):
             guard let images else { throw ServiceError.invalidInput("This osmatesd pulls no templates.") }
             return .pulled(try await images.pull(request, progress: progress))
+        case .roam(let request):
+            guard let roaming else { throw Roaming.noMachines }
+            guard case .machine(let status) = try await roaming.roaming(request, progress: progress) else {
+                throw ServiceError.invalidInput("A roaming job answers with its machine.")
+            }
+            return .roamed(status)
         case .updateMacOS(let machine, let label, let install):
             guard let macOSUpdates else { throw ServiceError.invalidInput("This osmatesd does not update macOS.") }
             return .macOSUpdate(
@@ -585,6 +594,10 @@ extension JobQueue: JobService {
         // macOS Recovery runs no guest agent (ADR-0237).
         if case .startMachine(let name, .agent, let options) = request, options.inRecovery {
             throw ServiceError.recoveryRefused(machine: name, .waitsForAgent)
+        }
+        if case .roam(let roaming) = request, !JobRequest.isRoamingJob(roaming) {
+            throw ServiceError.invalidInput(
+                "Only an enable, a checkpoint, a park, a move here or a disable runs as a job.")
         }
         switch request {
         case .createMachine, .resumeCreation: break

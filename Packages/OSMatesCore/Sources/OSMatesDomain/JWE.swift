@@ -1,9 +1,10 @@
 import CryptoKit
 import Foundation
 
-// A JWE in the JSON Serialization with its content in A256GCM (RFC 7516 section 7.2, RFC 7518 section 5.3), whose
-// recipients each get the content key through HPKE-7-KE, draft-ietf-jose-hpke-encrypt-22's Key Encryption. It writes the
-// General form, which a key protector holds (ADR-0260 point 14), and reads the Flattened one too.
+// A JWE in the JSON Serialization with its content in A256GCM (RFC 7516 section 7.2, RFC 7518 section 5.3): the General
+// form, whose recipients each get the content key through HPKE-7-KE, draft-ietf-jose-hpke-encrypt-22's Key Encryption,
+// or the Flattened form with `dir` (RFC 7518 section 4.5). Key protectors and the roster's names are the first,
+// manifests the second (ADR-0260 points 7 and 14).
 public struct JWE: Hashable, Sendable {
     struct Recipient: Codable, Hashable, Sendable {
         var header: JOSEHeader?
@@ -68,16 +69,27 @@ public struct JWE: Hashable, Sendable {
                         alg: JOSE.hpke7KE, kid: recipient.kid, ek: Base64URL.encode(sender.encapsulatedKey)),
                     encryptedKey: Base64URL.encode(encryptedKey)))
         }
-        return try JWE(plaintext, key: key, header: header, recipients: sealed)
+        return try JWE(plaintext, key: key, header: header, recipients: sealed, flattened: false)
     }
 
-    private init(_ plaintext: Data, key: SymmetricKey, header: JOSEHeader, recipients: [Recipient]) throws {
+    public static func encrypt(_ plaintext: Data, directKey: SymmetricKey, header: JOSEHeader) throws -> JWE {
+        guard directKey.bitCount == keySize * 8 else { throw JOSE.Problem.malformed("A256GCM takes a 256-bit key") }
+        var header = header
+        header.alg = JOSE.direct
+        return try JWE(plaintext, key: directKey, header: header, recipients: [Recipient()], flattened: true)
+    }
+
+    private init(
+        _ plaintext: Data, key: SymmetricKey, header: JOSEHeader, recipients: [Recipient], flattened: Bool
+    ) throws {
         var header = header
         header.enc = JOSE.a256GCM
         let protected = Base64URL.encode(try JOSE.encode(header))
         let box = try AES.GCM.seal(plaintext, using: key, authenticating: Data(protected.utf8))
         serialized = Serialized(
-            protected: protected, recipients: recipients, iv: Base64URL.encode(Data(box.nonce)),
+            protected: protected, recipients: flattened ? nil : recipients,
+            header: flattened ? recipients.first?.header : nil,
+            encryptedKey: flattened ? recipients.first?.encryptedKey : nil, iv: Base64URL.encode(Data(box.nonce)),
             ciphertext: Base64URL.encode(box.ciphertext), tag: Base64URL.encode(box.tag))
         self.recipients = recipients
         protectedHeader = header
@@ -105,7 +117,7 @@ public struct JWE: Hashable, Sendable {
         var headers: [JOSEHeader] = []
         for recipient in recipients {
             let header = try JOSEHeader.union([protectedHeader, serialized.unprotected, recipient.header])
-            try Self.check(header, recipient)
+            try Self.check(header, recipient, of: recipients.count)
             headers.append(header)
         }
         let kids = headers.compactMap(\.kid)
@@ -120,24 +132,32 @@ public struct JWE: Hashable, Sendable {
         }
     }
 
-    private static func check(_ header: JOSEHeader, _ recipient: Recipient) throws(JOSE.Problem) {
-        guard header.alg == JOSE.hpke7KE else { throw .unsupported(header.alg ?? "no alg") }
-        guard header.kid != nil, try JOSE.bytes(header.ek ?? "", "ek").count == 65,
-            try JOSE.bytes(recipient.encryptedKey ?? "", "encrypted_key").count == keySize + 16
-        else { throw .malformed("an HPKE-7-KE recipient has a kid, a P-256 ek and an encrypted 256-bit key") }
+    private static func check(_ header: JOSEHeader, _ recipient: Recipient, of count: Int) throws(JOSE.Problem) {
+        switch header.alg {
+        case JOSE.hpke7KE:
+            guard header.kid != nil, try JOSE.bytes(header.ek ?? "", "ek").count == 65,
+                try JOSE.bytes(recipient.encryptedKey ?? "", "encrypted_key").count == keySize + 16
+            else { throw .malformed("an HPKE-7-KE recipient has a kid, a P-256 ek and an encrypted 256-bit key") }
+        case JOSE.direct:
+            guard count == 1, recipient.encryptedKey == nil else {
+                throw .malformed("dir has one recipient and no encrypted key")
+            }
+        default:
+            throw .unsupported(header.alg ?? "no alg")
+        }
     }
 
     public func encoded() throws -> Data {
         try JOSE.encode(serialized)
     }
 
-    // The recipients' `kid`s, in order.
+    // The recipients' `kid`s, in order; none for `dir`.
     public var kids: [String] {
         headers.compactMap(\.kid)
     }
 
     public func plaintext(kid: String, key: some JOSEAgreementKey) throws(JOSE.Problem) -> Data {
-        guard let index = headers.firstIndex(where: { $0.kid == kid }) else {
+        guard let index = headers.firstIndex(where: { $0.alg == JOSE.hpke7KE && $0.kid == kid }) else {
             throw .notARecipient
         }
         let contentKey: Data
@@ -151,6 +171,11 @@ public struct JWE: Hashable, Sendable {
         }
         guard contentKey.count == Self.keySize else { throw .undecryptable }
         return try content(key: SymmetricKey(data: contentKey))
+    }
+
+    public func plaintext(directKey: SymmetricKey) throws(JOSE.Problem) -> Data {
+        guard headers.count == 1, headers[0].alg == JOSE.direct else { throw .unsupported("a key for dir") }
+        return try content(key: directKey)
     }
 
     // RFC 7516 section 5.2 step 14: the protected header, then the JWE AAD after a period.

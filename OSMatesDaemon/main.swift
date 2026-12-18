@@ -208,6 +208,10 @@ let egressFolder = URL.applicationSupportDirectory.appending(path: "OSMates/Egre
 let imageCacheLocation = ImageCacheLocation(
     defaultFolder: ImageCache.defaultDirectory, settings: librarySettings, volumes: SystemVolumes(),
     files: FileImageCacheFiles(), log: { logger.notice("\($0, privacy: .public)") })
+// Secure Enclave keys in osmatesd's access group where its profile allows it, else software keys in the login keychain
+// (ADR-0260 point 15).
+let keychainAccessGroup = KeychainDeviceKeyStore.ownAccessGroup()
+let deviceKeys = KeychainDeviceKeyStore(host: SystemHostIdentity(), accessGroup: keychainAccessGroup)
 let library = MachineLibrary(
     store: store,
     images: ImageCache(
@@ -222,10 +226,7 @@ let library = MachineLibrary(
     importer: MachineImportReader(executable: executable, allow: { try await gate.allowLaunch() }),
     exporter: DiskExport(),
     hostXcode: SystemHostXcode(),
-    // Secure Enclave keys in osmatesd's access group where its profile allows it, else software keys in the login
-    // keychain (ADR-0260 point 15).
-    deviceKeys: KeychainDeviceKeyStore(
-        host: SystemHostIdentity(), accessGroup: KeychainDeviceKeyStore.ownAccessGroup()),
+    deviceKeys: deviceKeys,
     macAccountPolicy: SystemMacAccountPolicy(),
     host: host,
     defaultUser: GuestUserName.suggested(from: NSUserName()),
@@ -469,9 +470,22 @@ let macOSUpdates = MacOSUpdates(
 let machineImages = MachineImages(
     supervisor: supervisor, files: FileMachineImageFiles(store: store),
     registries: OCIRegistries(userAgent: "OSMates/\(version)"), repositories: librarySettings)
+// The person's stores and their Macs, each store's access key beside the device keys, and the library's machines that
+// roam through them, whose TPM state libtpms writes with the profile OSMatesTPM sets (ADR-0260 points 2 to 16).
+let roamingLogger = Logger(subsystem: "com.osmates.OSMates", category: "roaming")
+let roaming = Roaming(
+    deviceKeys: deviceKeys, host: SystemHostIdentity(), records: FileRoamingRecordStore(),
+    credentials: KeychainRoamingCredentials(host: SystemHostIdentity(), accessGroup: keychainAccessGroup),
+    connector: S3RoamingStores(userAgent: "OSMates/\(version)"), editions: editions, build: installed.own.signature,
+    version: version, audit: trail,
+    bundles: LibraryRoamingBundles(
+        supervisor: supervisor, files: FileRoamingBundleFiles(store: store), libtpmsProfile: "default-v1"),
+    chunkCache: FileRoamingChunkCache(), settings: librarySettings, awake: ActivityIdleSleepPrevention(),
+    libtpmsProfiles: ["default-v1"],
+    log: { roamingLogger.notice("\($0, privacy: .public)") })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,
-    macOSUpdates: macOSUpdates, images: machineImages)
+    macOSUpdates: macOSUpdates, images: machineImages, roaming: roaming)
 gate.nameHolders(running: supervisor, jobs: jobs)
 // The Mac's memory pressure and thermal state, which the notices and the schedule follow; a Debug osmatesd also takes a
 // suite's feigned ones (ADR-0170).
@@ -525,6 +539,10 @@ if installed.own != .replaced {
         await macOSUpdates.run()
     }
     Task {
+        await supervisor.notify(with: roaming)
+        await roaming.followRuns()
+    }
+    Task {
         await supervisor.watchShares(with: shareWatch)
         await shareWatch.run()
     }
@@ -539,6 +557,7 @@ if installed.own != .replaced {
 // setting and what an earlier osmatesd left to delete go first (ADR-0053, ADR-0124). Then the machines an update marked
 // come back (ADR-0093).
 let startup = Task {
+    await supervisor.followRoaming(with: roaming)
     guard installed.own != .replaced else { return }
     // Before the machines come back, so that a remote session's lease waits for the next helper.
     await supervisor.keepRemoteSessions { id, clientKey in await remote.keep(id, clientKey: clientKey) }
@@ -681,6 +700,7 @@ do {
             views: supervisor, cloud: remote, cloudHelper: remote),
         credentials: supervisor,
         tpmKeys: supervisor,
+        roaming: roaming,
         editions: editions,
         account: account,
         teamReports: teamReports,

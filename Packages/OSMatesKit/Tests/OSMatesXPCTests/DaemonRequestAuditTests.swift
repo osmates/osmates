@@ -96,7 +96,7 @@ import Testing
         .notices(after: nil, wait: .zero, delivering: true), .handleNotice(.room, sequence: 1),
         .setMachineBackups(included: true), .startAtLogin,
         .authorizeTPM(machine: "win", .recoveryKey, recoveryKey: recoveryKey), .createRecoveryKey(recoveryRecipient),
-        .dismissRecoveryKeyOffer,
+        .dismissRecoveryKeyOffer, .roaming(.addStore(storeAddition, secret: secret, recoveryKey: recoveryKey)),
         .remoteHello(RemoteHelperHello(fingerprint: nil)), .remoteHelperState(after: nil, wait: .zero),
         .endRemoteSession(RemoteSessionID()), .checkRemoteToken(RemoteTokenDigest(of: "osm_x")),
         .openRemoteAgentSession(
@@ -175,6 +175,12 @@ import Testing
 
     static let recoveryKey = Data(repeating: 0x5A, count: RecoveryKey.size)
     static let recoveryRecipient = RecoveryRecipient(RecoveryKey(recoveryKey)!)
+    static let storeAddition = RoamingStoreAddition(
+        name: "home",
+        location: try! RoamingStoreLocation(
+            endpoint: URL(string: "https://s3.eu-west-3.amazonaws.com")!, region: "eu-west-3", bucket: "osmates-home",
+            prefix: "studio"),
+        accessKeyID: "AKIAEXAMPLE")
 
     static let guests: [GuestRequest] = [
         .startProcess(process, id: "ab", again: false),
@@ -212,6 +218,7 @@ import Testing
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
+        case .roaming(let request): request.isChange ? .change : .none
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
         case .guest(let guest, _):
@@ -250,7 +257,7 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 179, "every request but guest, once")
+        #expect(names.count == Self.samples.count && Self.samples.count == 180, "every request but guest, once")
         #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
     }
 
@@ -388,6 +395,52 @@ import Testing
         #expect(create.machine == nil && create.detail == ["recipient": AuditValue(Self.recoveryRecipient.kid)])
         let dismiss = try #require(Self.samples.first { $0.caseName == "dismissRecoveryKeyOffer" })
         #expect(dismiss.allowedCallers == [.app, .person] && dismiss.auditCall(by: .app) == nil)
+    }
+
+    // A store's requests name it, its bucket and a Mac's device ID; never its secret or a recovery key, which also keep
+    // a failure's text out (ADR-0260 point 22). Only the app and the command line make them (point 24).
+    @Test func recordsRoamingWithoutItsSecrets() throws {
+        let device = String(repeating: "ab", count: 16)
+        let requests: [RoamingRequest] = [
+            .addStore(Self.storeAddition, secret: Self.secret, recoveryKey: nil), .testStore("home"),
+            .removeStore("home"), .devices(store: nil),
+            .approve(device: device, store: "home", fingerprint: "0123 4567 89AB CDEF"),
+            .removeDevice(device: device, store: nil), .join(store: "home", recoveryKey: Self.recoveryKey),
+            .join(store: "home", recoveryKey: nil), .replaceRecoveryKey(store: "home", recoveryKey: Self.recoveryKey),
+            .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
+            .moveHere(machine: "win", name: nil, volume: nil, force: .init(mac: device, sequence: 7)),
+            .status(machine: "win"), .disable(machine: "win"), .setCheckpointAtShutdown(false),
+            .useRecoveryKey(store: "home"), .prefetch(machine: "win"),
+        ]
+        for request in requests {
+            let sent = DaemonRequest.roaming(request)
+            #expect(
+                sent.allowedCallers == [.app, .person] && sent.keepsErrorText == !request.carriesSecret, "\(request)")
+            let call = sent.auditCall(by: .person)
+            #expect((call == nil) == !request.isChange && call?.machine == nil, "\(request)")
+            #expect(call.map { $0.op.hasPrefix("roam.") } != false, "\(request)")
+            #expect(!"\(String(describing: call))".contains(Self.secret), "\(request)")
+        }
+        let add = try #require(DaemonRequest.roaming(requests[0]).auditCall(by: .app))
+        #expect(add.op == "roam.addStore")
+        #expect(
+            add.detail == [
+                "store": "home", "endpoint": "s3.eu-west-3.amazonaws.com", "bucket": "osmates-home", "prefix": "studio",
+            ])
+        let created = DaemonRequest.roaming(
+            .addStore(Self.storeAddition, secret: Self.secret, recoveryKey: Self.recoveryKey))
+        #expect(created.auditCall(by: .app)?.detail["recipient"] == AuditValue(Self.recoveryRecipient.kid))
+        let approve = try #require(DaemonRequest.roaming(requests[4]).auditCall(by: .person))
+        #expect(approve.op == "roam.approve" && approve.detail == ["store": "home", "device": AuditValue(device)])
+        let replaced = try #require(DaemonRequest.roaming(requests[8]).auditCall(by: .person))
+        #expect(replaced.detail == ["store": "home", "recipient": AuditValue(Self.recoveryRecipient.kid)])
+        let enable = try #require(DaemonRequest.roaming(requests[9]).auditCall(by: .person))
+        #expect(enable.op == "roam.enable" && enable.detail == ["store": "home", "machine": "win"])
+        let forced = try #require(DaemonRequest.roaming(requests[12]).auditCall(by: .person))
+        #expect(
+            forced.detail == [
+                "machine": "win", "forcedFrom": AuditValue(device), "forcedSequence": AuditValue(UInt64(7)),
+            ])
     }
 
     // A credential's requests name it, its hosts and its machine, and never carry its value into the trail or a
@@ -556,6 +609,7 @@ import Testing
             // The account's authorization code, and an activation file.
             .finishBrowserSignIn(flow: Self.flow, callback: Self.callback), .importAccountFile(Self.activationFile),
             .authorizeTPM(machine: "win", .recoveryKey, recoveryKey: Self.recoveryKey),
+            .roaming(.addStore(Self.storeAddition, secret: Self.secret, recoveryKey: Self.recoveryKey)),
         ]
         let secretGuests: [GuestRequest] = [
             .startProcess(Self.process, id: "ab", again: false),
@@ -568,7 +622,7 @@ import Testing
         let keeping = Self.everything.filter(\.keepsErrorText).count
         #expect(secret.allSatisfy { !$0.keepsErrorText })
         #expect(secretGuests.allSatisfy { !DaemonRequest.guest($0, machine: Self.id).keepsErrorText })
-        #expect(keeping == Self.everything.count - 10 - secretGuests.count, "only these drop their text")
+        #expect(keeping == Self.everything.count - 11 - secretGuests.count, "only these drop their text")
         #expect(DaemonRequest.setPassword("pw-7f3a", machine: "dev").auditCall(by: .app)?.detail.isEmpty == true)
     }
 

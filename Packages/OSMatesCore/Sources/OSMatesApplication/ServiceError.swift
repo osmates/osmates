@@ -324,6 +324,8 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     case recoveryKeyRefused(machine: String)
     // A push of a template to an OCI registry, or a pull of one, that the registry or the image refused (ADR-0186).
     case imageTransfer(ImageTransferProblem)
+    // A roaming store, or this Mac's place among its Macs and the keys they share (ADR-0260 point 26).
+    case roaming(RoamingProblem)
     // A build without the official app's private package, which has no account (ADR-0164).
     case accountUnavailable
     case accountSignInFailed(AccountSignInProblem)
@@ -380,12 +382,14 @@ public enum SpacePurpose: String, Codable, Hashable, Sendable {
     case export
     // A copy of a machine's bundle on another volume, where its clones take their own room (ADR-0159).
     case move
+    // The chunks a prefetch keeps in osmatesd's caches for a roaming machine's move here (ADR-0260 point 8).
+    case prefetch
 
     // Of the space free now, which leaves out what macOS may purge.
     var isFree: Bool {
         switch self {
         case .start, .clone, .snapshot: true
-        case .creation, .compaction, .memory, .diskGrowth, .export, .move: false
+        case .creation, .compaction, .memory, .diskGrowth, .export, .move, .prefetch: false
         }
     }
 }
@@ -512,6 +516,7 @@ extension ServiceError: CustomStringConvertible {
         case .diskGrowth: "growing the machine's disk needs \(gigabytes(bytes))"
         case .export: "exporting its disk needs \(gigabytes(bytes))"
         case .move: "moving the machine there needs about \(gigabytes(bytes))"
+        case .prefetch: "prefetching the machine needs up to \(gigabytes(bytes))"
         }
     }
 
@@ -527,6 +532,7 @@ extension ServiceError: CustomStringConvertible {
         case .diskGrowth: "the machine's disk grew"
         case .export: "its disk was exported"
         case .move: "OSMates copied the machine there"
+        case .prefetch: "OSMates prefetched the machine"
         }
     }
 
@@ -681,6 +687,11 @@ extension ServiceError: CustomStringConvertible {
             Explanation(
                 problem: "\(machine) belongs to a program on this Mac, and stops when that program exits.",
                 suggestion: "Make a template from a machine no program owns.", kind: .wrongInput)
+        case .roams:
+            Explanation(
+                problem: "\(machine) moves between Macs, and a template stays on one.",
+                suggestion: "Clone it into a machine that stays on this Mac, and make the template from that.",
+                kind: .wrongInput)
         }
     }
 
@@ -1129,6 +1140,8 @@ extension ServiceError: CustomStringConvertible {
         case .notATemplate(let name):
             Explanation(problem: "\(name) is not a template.", kind: .wrongInput)
         case .imageTransfer(let problem):
+            problem.explanation
+        case .roaming(let problem):
             problem.explanation
         case .macOSUpdate(let machine, let problem):
             Self.explain(problem, of: machine)

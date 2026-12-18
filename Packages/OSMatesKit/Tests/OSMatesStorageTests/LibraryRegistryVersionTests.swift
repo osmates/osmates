@@ -77,6 +77,29 @@ import Testing
         #expect(sealed.version == 3 && unsealed.version == 2)
     }
 
+    // A Linux machine that roams has no TPM, and is version 3 all the same: an earlier release never starts a machine
+    // another Mac has.
+    @Test func anEarlierReleaseLeavesARoamingMachineOut() throws {
+        let unsealed = Self.machine("dev", sealed: false)
+        var roaming = MachineConfiguration(
+            name: "box", operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+            network: .nat(macAddress: .randomLocallyAdministered()), account: GuestAccount(user: "me"))
+        roaming.roaming = MachineRoaming(store: "home", roamingID: String(repeating: "ab", count: 16), mac: nil)
+        let data = try Self.registry([unsealed, roaming])
+
+        let earlier = try JSONDecoder().decode(Earlier.Registry.self, from: Earlier.migrated(data))
+
+        #expect(earlier.libraries.map(\.machines) == [[unsealed]])
+        #expect(roaming.version == 3)
+        var bundle = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(roaming)) as? [String: Any])
+        #expect(throws: MachineConfigurationError.newerVersion(3)) { try Earlier.migrate(&bundle) }
+        let read = try JSONDecoder().decode(
+            LibraryFolders.Registry.self, from: LibraryFolders.migrated(Self.registry([unsealed, roaming])))
+        #expect(read.libraries.map(\.machines) == [[unsealed, roaming]])
+        roaming.roaming = nil
+        #expect(roaming.version == 2)
+    }
+
     @Test func thisBuildReadsEveryMachineBack() throws {
         let machines = [Self.machine("dev", sealed: false), Self.machine("win", sealed: true)]
 

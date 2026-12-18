@@ -59,7 +59,7 @@ extension VirtualMachineSupervisor {
         includingMemory: Bool, excepting job: JobID?, firmware: FirmwareRecord?? = nil
     ) async throws -> SnapshotRecord {
         try refuseWhileBusy(machine.id, name: machine.name, except: job)
-        try Self.refuseTemplate(machine)
+        try refuseTemplate(machine)
         if !isActive(machine.id) {
             try await refuseHeldElsewhere(machine)
         }
@@ -82,7 +82,7 @@ extension VirtualMachineSupervisor {
     // display right before, else the machine's newest screen, which the store clones. A running machine's hardware is
     // its run's, which a change recorded meanwhile does not alter. Retention that follows an automatic snapshot leaves
     // it in place if it fails (ADR-0079).
-    private func snapshot(
+    func snapshot(
         of machine: MachineConfiguration, origin: SnapshotOrigin, named snapshotName: String?, includingMemory: Bool,
         firmware: FirmwareRecord?? = nil
     ) async throws -> SnapshotRecord {
@@ -213,7 +213,7 @@ extension VirtualMachineSupervisor {
     ) async throws -> RevertResult {
         cancelGuestRestart(machine.id)
         try refuseWhileBusy(machine.id, name: machine.name)
-        try Self.refuseTemplate(machine)
+        try refuseTemplate(machine)
         try refuseDuringWorkspaceWork(machine)
         try await refuseHeldElsewhere(machine)
         // A revert that boots is a launch, refused before it changes anything (ADR-0093 point 5, ADR-0132).
@@ -221,6 +221,9 @@ extension VirtualMachineSupervisor {
             try await library.checkHardware(of: machine)
             try await gate.allowLaunch()
         }
+        beginRoamingChange(machine.id)
+        defer { endRoamingChange(machine.id) }
+        try await noteRoamingRun(of: machine)
         let wasActive = isActive(machine.id)
         // A running machine keeps its place through the revert; a stopped one that boots takes one (ADR-0104, ADR-0164).
         if wasActive {

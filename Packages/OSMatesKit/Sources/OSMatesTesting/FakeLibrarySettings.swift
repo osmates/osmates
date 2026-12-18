@@ -45,6 +45,16 @@ public final class FakeLibrarySettings: LibrarySettings, ImageCacheSettings {
         offers.withLock { $0 = (offer, made) }
     }
 
+    private let storeOffer = Mutex<StoreRecoveryOffer?>(nil)
+
+    public var storeRecoveryOffer: StoreRecoveryOffer? {
+        storeOffer.withLock { $0 }
+    }
+
+    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+        storeOffer.withLock { $0 = offer }
+    }
+
     public var changes: [Bool] {
         state.withLock { $0.changes }
     }

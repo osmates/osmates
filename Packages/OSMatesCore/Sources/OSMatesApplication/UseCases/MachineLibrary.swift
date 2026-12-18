@@ -18,6 +18,8 @@ public actor MachineLibrary {
     let deviceKeyStore: any DeviceKeyStore
     // Whether this Mac has its own recovery key, once the keychain said so (ADR-0260 point 15).
     nonisolated let recoveryKeyMade = Mutex<Bool?>(nil)
+    // This Mac's device ID, once the keychain gave it, which a roaming machine's bundle names (ADR-0260 point 12).
+    nonisolated let deviceID = Mutex<String?>(nil)
     // What a Windows machine's region, keyboards and time zone start from (ADR-0115).
     let hostLocale: any HostLocaleSource
     // Reads another app's machine in a process of its own (ADR-0117), and writes a disk into a file of the person's
@@ -939,6 +941,8 @@ public actor MachineLibrary {
         let tpmCopy = try await tpmCopy(of: source, files: files, to: clone.id, choice: tpm, as: name)
         // Version 3 with its key protector, so that an earlier release never reads its state (ADR-0260 point 16).
         clone.sealedTPM = tpmCopy?.hasState
+        // A roaming machine's clone is a machine of this Mac that doesn't roam (ADR-0260 point 17).
+        clone.roaming = nil
         let names = try await self.names(name, hostName: hostName, system: source.operatingSystem, besides: clone.id)
         clone.name = names.name
         clone.hostName = names.hostName

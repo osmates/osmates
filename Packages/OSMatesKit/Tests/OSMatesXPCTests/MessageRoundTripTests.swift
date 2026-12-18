@@ -102,6 +102,65 @@ import Testing
             .createRecoveryKey(
                 RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
             .dismissRecoveryKeyOffer,
+        ] + Self.roamingRequests.map(DaemonRequest.roaming)
+    }
+
+    static let device = String(repeating: "ab", count: 16)
+    static let roamingRequests: [RoamingRequest] = [
+        .addStore(DaemonRequestAuditTests.storeAddition, secret: "s3cr3t", recoveryKey: nil), .testStore("home"),
+        .removeStore("home"), .devices(store: "home"),
+        .approve(device: device, store: nil, fingerprint: "0123456789abcdef"),
+        .removeDevice(device: device, store: "home"), .join(store: "home", recoveryKey: nil),
+        .replaceRecoveryKey(store: "home", recoveryKey: Data(repeating: 1, count: RecoveryKey.size)),
+        .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
+        .moveHere(machine: "win", name: "win-2", volume: "Data", force: .init(mac: device, sequence: 7)),
+        .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
+        .disable(machine: "win"), .setCheckpointAtShutdown(false), .useRecoveryKey(store: "home"),
+        .prefetch(machine: "win"),
+    ]
+
+    static let roamingID = String(repeating: "cd", count: 16)
+
+    static func roamingReplies() -> [DaemonReply] {
+        let location = DaemonRequestAuditTests.storeAddition.location
+        let fingerprint = DeviceFingerprint(hex: String(repeating: "0f", count: 32))!
+        let summary = RoamingStoreSummary(
+            name: "home", location: location, fingerprint: fingerprint, roster: 3, joined: true)
+        let mac = RoamingDevice(
+            device: device, name: "Studio", fingerprint: fingerprint, keyKind: .secureEnclave, approvedBy: device)
+        let change = RoamingRosterChange(
+            store: "home", roster: 4, resealing: RecoveryKeyResealing(resealed: 1, notResealed: ["win"]))
+        let replies: [RoamingReply] = [
+            .storeAdded(.created(summary)), .storeAdded(.existing(summary)),
+            .storeAdded(.needsRecoveryKey(RoamingStoreSummary(name: "home", location: location))), .store(summary),
+            .devices([
+                RoamingDevices(
+                    store: "home", fingerprint: fingerprint, roster: 3, thisMac: device, macs: [mac],
+                    requests: [RoamingDevice(device: device, name: nil, fingerprint: fingerprint, keyKind: .software)],
+                    problem: ServiceError.roaming(.rosterRollback(store: "home", held: 4)).explanation)
+            ]),
+            .rosterChanged(change), .join(.joined(change)),
+            .join(.requested(store: "home", thisMac: mac, storeFingerprint: fingerprint)), .done,
+            .machine(
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: "win", place: .thisMac, mac: device,
+                    macName: "Studio", sequence: 9, checkpointAt: Date(timeIntervalSince1970: 1_800_000_000))),
+            .machines([
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: nil, place: .parked, sequence: 4, prefetched: 1 << 20),
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: "win", place: .missing,
+                    problem: ServiceError.roaming(.storeDamaged(store: "home", reason: "the pointer is gone"))
+                        .explanation),
+            ]),
+        ]
+        return replies.map(DaemonReply.roaming) + [
+            .failure(.roaming(.rosterReplaced(store: "home", number: 4))),
+            .failure(
+                .roaming(
+                    .onAnotherMac(
+                        store: "home", machine: "win", mac: device, name: "Studio",
+                        since: Date(timeIntervalSince1970: 1_800_000_000), sequence: 9))),
         ]
     }
 
@@ -175,7 +234,9 @@ import Testing
                     host: HostCapacity(
                         processorCount: 8, memorySize: 16 << 30,
                         virtualization: EngineLimits(cpuCounts: 1...8, memorySizes: (1 << 30)...(16 << 30))),
-                    backsUpMachines: true)),
+                    backsUpMachines: true,
+                    recoveryKey: RecoveryKeyStatus(
+                        made: false, storeOffer: StoreRecoveryOffer(store: "home", roster: 5)))),
             .assignment(installation), .assignment(setUp), .failure(.installationEnded("win's creation ended")),
             .bringBack([BringBack(name: "debian", step: .started, detail: "Resumed from memory.")]),
             .virtualMachines([VirtualMachineStatus(id: id, name: "win", state: .stopping, shutdownWait: shutdownWait)]),
@@ -209,7 +270,7 @@ import Testing
             .recoveryKeyResealing(RecoveryKeyResealing(resealed: 2, notResealed: ["win"])),
             .seamless(SeamlessState(machine: "win", on: false, windows: 0, apps: 0, reason: "Nobody is signed in.")),
             .launcherIconsWanted(LauncherIconsWanted(wanted: [String(repeating: "b", count: 64)], launchers: ["a"])),
-        ] + trustStates.map(DaemonReply.credentialTrust)
+        ] + trustStates.map(DaemonReply.credentialTrust) + roamingReplies()
     }
 
     static func workerRequests() throws -> [WorkerRequest] {

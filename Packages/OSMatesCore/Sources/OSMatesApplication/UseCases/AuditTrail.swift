@@ -453,6 +453,28 @@ public actor AuditTrail: AuditRecorder {
                 case .failed: AuditOutcome(.failed, text: run.reason)
                 }
             submit(pending)
+        case .roamingSecurity(let event):
+            var detail: [String: AuditValue] = [
+                "store": AuditValue(event.store), "event": AuditValue(event.kind.rawValue),
+                "roster": AuditValue(event.roster), "reason": AuditValue(event.reason),
+            ]
+            if let roamingID = event.roamingID {
+                detail["roamingID"] = AuditValue(roamingID)
+            }
+            if let sequence = event.sequence {
+                detail["sequence"] = AuditValue(sequence)
+            }
+            submit(Pending(record: record(.event, by: .osmatesd, op: "roamingSecurityEvent", detail: detail)))
+        case .roamingPointer(let write):
+            submit(
+                Pending(
+                    record: record(
+                        .event, by: .osmatesd, op: "roamingPointer",
+                        detail: [
+                            "store": AuditValue(write.store), "roamingID": AuditValue(write.roamingID),
+                            "machine": AuditValue(write.machine), "write": AuditValue(write.kind.rawValue),
+                            "sequence": AuditValue(write.sequence), "manifest": AuditValue(write.manifest),
+                        ])))
         }
     }
 

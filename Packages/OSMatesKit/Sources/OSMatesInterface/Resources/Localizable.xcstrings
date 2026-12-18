@@ -646,6 +646,12 @@
     "8 Hours" : {
 
     },
+    "a checkpoint received" : {
+
+    },
+    "a checkpoint sent" : {
+
+    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
 
     },
@@ -653,6 +659,12 @@
 
     },
     "A MIME document" : {
+
+    },
+    "A roaming machine’s pointer written" : {
+
+    },
+    "A roaming store changed unexpectedly" : {
 
     },
     "A URL and a checksum are for a disk image's URL." : {
@@ -909,6 +921,9 @@
 
     },
     "Add a passkey" : {
+
+    },
+    "Add a roaming store" : {
 
     },
     "Add a rule that lets this destination through" : {
@@ -1291,6 +1306,9 @@
     "Applying…" : {
 
     },
+    "Approve a Mac for a roaming store" : {
+
+    },
     "Apps Only" : {
       "comment" : "A toolbar item's label: the guest's apps in Mac windows of their own, without its desktop"
     },
@@ -1516,6 +1534,18 @@
 
     },
     "Built into the guest agent for macOS" : {
+
+    },
+    "Change checkpoints when a roaming machine shuts down" : {
+
+    },
+    "Checkpoint %llu, received from the machine’s store" : {
+
+    },
+    "Checkpoint %llu, sent to the machine’s store" : {
+
+    },
+    "Checkpoint a roaming machine" : {
 
     },
     "CLI" : {
@@ -2818,6 +2848,9 @@
     "Forget a paired Mac" : {
 
     },
+    "Forget a roaming store" : {
+
+    },
     "Forget “%@”" : {
 
     },
@@ -3652,6 +3685,9 @@
     "Job" : {
 
     },
+    "Join a roaming store" : {
+
+    },
     "KVM" : {
 
     },
@@ -4174,6 +4210,12 @@
     "Move" : {
 
     },
+    "Move a machine through a roaming store" : {
+
+    },
+    "Move a roaming machine here" : {
+
+    },
     "Move Here" : {
 
     },
@@ -4209,6 +4251,9 @@
 
     },
     "Moving images" : {
+
+    },
+    "Moving machines between Macs" : {
 
     },
     "Moving to Another Volume" : {
@@ -5139,6 +5184,9 @@
     "Overview" : {
 
     },
+    "Park a roaming machine" : {
+
+    },
     "PATH" : {
 
     },
@@ -5267,6 +5315,9 @@
 
     },
     "Preferred by macOS" : {
+
+    },
+    "Prefetch a roaming machine" : {
 
     },
     "Prepare the Old Machine" : {
@@ -5614,6 +5665,9 @@
     "Remove Shared Folder" : {
 
     },
+    "Remove a Mac from a roaming store" : {
+
+    },
     "Remove a credential" : {
 
     },
@@ -5687,6 +5741,9 @@
 
     },
     "Replace Recovery Key…" : {
+
+    },
+    "Replace a roaming store’s recovery key" : {
 
     },
     "Replace the value" : {
@@ -6571,6 +6628,9 @@
     "Start From Disk…" : {
 
     },
+    "Start roaming a machine" : {
+
+    },
     "Start Without Network" : {
 
     },
@@ -6714,6 +6774,9 @@
 
     },
     "Stop pairing" : {
+
+    },
+    "Stop roaming a machine" : {
 
     },
     "Stop setting up “%@”?" : {
@@ -6868,6 +6931,9 @@
 
     },
     "Terms of Service" : {
+
+    },
+    "Test a roaming store" : {
 
     },
     "Test matrix" : {
@@ -8106,6 +8172,9 @@
 
     },
     "Use 1 to 32 letters, digits, dots, underscores and hyphens, not starting with a hyphen." : {
+
+    },
+    "Use a roaming store’s recovery key" : {
 
     },
     "Use Checksum File" : {

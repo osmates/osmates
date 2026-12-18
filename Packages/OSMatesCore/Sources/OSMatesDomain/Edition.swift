@@ -29,6 +29,8 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
     case watchdog
     // `OSMates --finish-update`, an update finished with nobody at the Mac.
     case unattendedUpdate
+    // One machine moved between Macs through the person's own S3-compatible store (ADR-0260).
+    case machineRoaming
     // `audit export` and the daily export to a folder, a Team feature (ADR-0196).
     case auditExport
     // The organization's images listed for new machines, a Team feature; their keys and signatures apply in every
@@ -42,7 +44,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
     // (ADR-0164 point 9).
     public var keepsWhatIsSet: Bool {
         switch self {
-        case .proxyCredentials: true
+        case .proxyCredentials, .machineRoaming: true
         case .recordingExport, .trajectories, .testMatrix, .templatePush, .watchdog, .unattendedUpdate, .auditExport,
             .sharedImages, .teamMacs:
             false
@@ -59,6 +61,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
         case .templatePush: "Pushing templates"
         case .watchdog: "Watchdog restarts"
         case .unattendedUpdate: "Updates finished without the app"
+        case .machineRoaming: "Moving machines between Macs"
         case .auditExport: "Audit export"
         case .sharedImages: "Organization images"
         case .teamMacs: "Your team's Macs on the web"
@@ -75,6 +78,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
         case .templatePush: "Pushing a template to a registry"
         case .watchdog: "Restarting a machine whose guest agent stopped answering"
         case .unattendedUpdate: "Finishing an update without the app"
+        case .machineRoaming: "Moving a machine between Macs"
         case .auditExport: "Exporting the audit trail"
         case .sharedImages: "Listing your organization's images"
         case .teamMacs: "Reporting this Mac to your team"
@@ -86,7 +90,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
         switch self {
         case .auditExport, .sharedImages, .teamMacs: .team
         case .proxyCredentials, .recordingExport, .trajectories, .testMatrix, .templatePush, .watchdog,
-            .unattendedUpdate:
+            .unattendedUpdate, .machineRoaming:
             .pro
         }
     }
@@ -101,6 +105,7 @@ public enum EditionFeature: String, Codable, Hashable, Sendable, CaseIterable, C
         case .templatePush: "template_push"
         case .watchdog: "watchdog"
         case .unattendedUpdate: "unattended_update"
+        case .machineRoaming: "machine_roaming"
         case .auditExport: "audit_export"
         case .sharedImages: "shared_images"
         case .teamMacs: "team_macs"

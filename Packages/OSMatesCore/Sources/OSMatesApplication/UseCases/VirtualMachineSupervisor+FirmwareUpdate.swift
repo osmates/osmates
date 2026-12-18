@@ -19,7 +19,7 @@ extension VirtualMachineSupervisor {
         let machine: MachineConfiguration
         do {
             machine = try await library.machine(named: name)
-            try Self.refuseTemplate(machine)
+            try refuseTemplate(machine)
             if let problem = FirmwareUpdate.refusal(of: machine) {
                 throw ServiceError.firmwareUpdate(machine: machine.name, problem)
             }

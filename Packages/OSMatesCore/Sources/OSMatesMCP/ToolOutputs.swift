@@ -71,7 +71,12 @@ public enum ToolOutputs {
         case "vm_snapshot":
             root = try parts.handle(.snapshot, alwaysAJob: false)
         case "vm_snapshots":
-            root = .object(["snapshots": .array(try parts.snapshotDetails())], required: ["snapshots"])
+            root = .object(
+                [
+                    "snapshots": .array(try parts.snapshotDetails()),
+                    "roaming": try parts.plain(RoamingMachineStatus.self),
+                ],
+                required: ["snapshots"])
         case "vm_revert":
             root = try parts.handle(.reverted)
         case "vm_exec":
@@ -411,6 +416,7 @@ public enum ToolOutputs {
                 case .imageCacheMoved: try plain(ImageCacheMoveResult.self)
                 case .pushed: try plain(ImagePushResult.self)
                 case .pulled: try plain(ImagePullResult.self)
+                case .roamed: try plain(RoamingMachineStatus.self)
                 }
             var object = try definition(of: result).adding("job", .string, required: alwaysAJob)
             object.title = kind.rawValue

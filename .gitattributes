@@ -3,3 +3,5 @@ ThirdParty/** -text
 # Fuzz inputs, compared and merged as bytes (ADR-0103).
 Packages/OSMatesKit/Fuzz/** binary
 osmates-agent/fuzz/corpus/** binary
+# aws-c-auth's Signature Version 4 cases, kept byte for byte: their files have no final line break.
+Packages/OSMatesKit/Tests/OSMatesImagesTests/Fixtures/aws-signing-test-suite/v4/** -text

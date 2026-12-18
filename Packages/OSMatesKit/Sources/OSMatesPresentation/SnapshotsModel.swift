@@ -302,6 +302,8 @@ public final class SnapshotsModel {
         case .codeSession: 11
         case .beforeMacOSUpdate: 12
         case .beforeFirmwareUpdate: 13
+        case .checkpoint: 14
+        case .received: 15
         }
     }
 

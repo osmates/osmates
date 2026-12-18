@@ -164,10 +164,10 @@ import Testing
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
             }
-            // ADR-0161: a machine that runs or is suspended becomes a template once shut down; a temporary machine or
-            // one a program owns never does.
+            // ADR-0161: a machine that runs or is suspended becomes a template once shut down; a temporary machine, one
+            // a program owns and one that roams never do.
             if case .templateRefused(_, let reason) = error {
-                let never = reason == .temporary || reason == .owned
+                let never = reason == .temporary || reason == .owned || reason == .roams
                 #expect(error.explanation.kind == (never ? .wrongInput : .failed), "\(reason)")
                 continue
             }
@@ -234,6 +234,24 @@ import Testing
                     case .changedWhileRead: .temporary
                     case .identityInUse, .hardwareModelUnsupported: .failed
                     default: .wrongInput
+                    }
+                #expect(error.explanation.kind == kind, "\(problem)")
+                continue
+            }
+            // ADR-0260 point 26: a store that is away answers later; a store, a name, a key or a machine's place that is
+            // wrong stays wrong; a roster, a pointer or an object that isn't what this Mac verified failed.
+            if case .roaming(let problem) = error {
+                let kind: ProblemKind =
+                    switch problem {
+                    case .storeUnavailable, .writeUnresolved: .temporary
+                    case .unknownStore, .storeLacksConditionalWrites, .storeIsPublic, .deviceNotApproved,
+                        .recoveryKeyInvalid, .onAnotherMac, .movedAway, .parked:
+                        .wrongInput
+                    case .storeRefused(_, let status, let code, _):
+                        status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
+                    case .storeDamaged, .rosterRollback, .rosterUnverified, .rosterReplaced, .rosterTooNew,
+                        .objectUnverified, .notARecipient, .rollbackRefused, .manifestTooNew:
+                        .failed
                     }
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue

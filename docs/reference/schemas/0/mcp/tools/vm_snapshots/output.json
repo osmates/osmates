@@ -78,6 +78,9 @@
       ],
       "type": "object"
     },
+    "Explanation": {
+      "$ref": "#/$defs/MCPRecovery.ErrorObject"
+    },
     "FirmwareRecord": {
       "properties": {
         "sha256": {
@@ -108,6 +111,106 @@
       "required": [
         "plays",
         "records"
+      ],
+      "type": "object"
+    },
+    "JSONValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "MCPRecovery.Call": {
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.ErrorObject.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject.Action": {
+      "properties": {
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.Call"
+          },
+          "type": "array"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "calls",
+        "destructive",
+        "needs",
+        "purpose"
       ],
       "type": "object"
     },
@@ -165,6 +268,14 @@
       ],
       "type": "object"
     },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
     "ProcessorModel": {
       "properties": {
         "clockSpeed": {
@@ -189,6 +300,60 @@
         "name"
       ],
       "type": "object"
+    },
+    "RoamingMachineStatus": {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "prefetched": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
+      ],
+      "type": "string"
     },
     "SavedNetworkPath": {
       "enum": [
@@ -308,6 +473,9 @@
   "$id": "https://osmates.com/schemas/0/mcp/tools/vm_snapshots/output.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "roaming": {
+      "$ref": "#/$defs/RoamingMachineStatus"
+    },
     "snapshots": {
       "items": {
         "properties": {
@@ -630,6 +798,46 @@
                     },
                     "required": [
                       "beforeFirmwareUpdate"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "checkpoint": {
+                        "properties": {
+                          "sequence": {
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "sequence"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "checkpoint"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "received": {
+                        "properties": {
+                          "sequence": {
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "sequence"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "received"
                     ],
                     "type": "object"
                   }

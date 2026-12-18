@@ -683,6 +683,11 @@ extension ServiceError: CustomStringConvertible {
             Explanation(
                 problem: "\(machine) belongs to a program on this Mac, and stops when that program exits.",
                 suggestion: "Make a template from a machine no program owns.", kind: .wrongInput)
+        case .roams:
+            Explanation(
+                problem: "\(machine) moves between Macs, and a template stays on one.",
+                suggestion: "Clone it into a machine that stays on this Mac, and make the template from that.",
+                kind: .wrongInput)
         }
     }
 

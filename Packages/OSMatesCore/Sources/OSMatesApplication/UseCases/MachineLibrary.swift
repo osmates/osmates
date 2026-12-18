@@ -939,6 +939,8 @@ public actor MachineLibrary {
         let tpmCopy = try await tpmCopy(of: source, files: files, to: clone.id, choice: tpm, as: name)
         // Version 3 with its key protector, so that an earlier release never reads its state (ADR-0260 point 16).
         clone.sealedTPM = tpmCopy?.hasState
+        // A roaming machine's clone is a machine of this Mac that doesn't roam (ADR-0260 point 17).
+        clone.roaming = nil
         let names = try await self.names(name, hostName: hostName, system: source.operatingSystem, besides: clone.id)
         clone.name = names.name
         clone.hostName = names.hostName

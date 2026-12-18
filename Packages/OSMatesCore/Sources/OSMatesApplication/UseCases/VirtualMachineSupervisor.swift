@@ -3298,6 +3298,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if machine.owner != nil {
             throw ServiceError.templateRefused(machine.name, reason: .owned)
         }
+        if machine.roaming != nil {
+            throw ServiceError.templateRefused(machine.name, reason: .roams)
+        }
         templating.insert(machine.id)
         defer { templating.remove(machine.id) }
         try await refuseHeldElsewhere(machine)

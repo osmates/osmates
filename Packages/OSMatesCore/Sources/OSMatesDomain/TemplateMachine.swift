@@ -61,6 +61,8 @@ public enum TemplateRefusal: String, Codable, Hashable, Sendable, CaseIterable {
     case temporary
     // Stopped once the program that owns it exits.
     case owned
+    // It moves between Macs; its clone doesn't (ADR-0260 point 17).
+    case roams
 }
 
 extension LibraryListing {

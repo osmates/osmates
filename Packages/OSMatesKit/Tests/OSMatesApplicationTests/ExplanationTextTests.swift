@@ -164,10 +164,10 @@ import Testing
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
             }
-            // ADR-0161: a machine that runs or is suspended becomes a template once shut down; a temporary machine or
-            // one a program owns never does.
+            // ADR-0161: a machine that runs or is suspended becomes a template once shut down; a temporary machine, one
+            // a program owns and one that roams never do.
             if case .templateRefused(_, let reason) = error {
-                let never = reason == .temporary || reason == .owned
+                let never = reason == .temporary || reason == .owned || reason == .roams
                 #expect(error.explanation.kind == (never ? .wrongInput : .failed), "\(reason)")
                 continue
             }

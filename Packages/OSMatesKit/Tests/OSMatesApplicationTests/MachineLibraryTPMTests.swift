@@ -332,6 +332,37 @@ import Testing
         #expect(replaced.sealedTPM == nil && replaced.version == 2)
     }
 
+    @Test func vmAuthorizeRefusesARoamingMachine() async throws {
+        var machine = try await windows()
+        let me = try deviceKeys.deviceKeys().deviceID.hexText
+        for mac in [nil, RoamingIDs.make()] {
+            machine.roaming = MachineRoaming(store: "home", roamingID: RoamingIDs.make(), mac: mac)
+            await #expect(throws: ServiceError.roaming(.parked(machine: "win"))) {
+                try await library.authorize(machine, with: .newTPM, recoveryKey: nil)
+            }
+        }
+        machine.roaming?.mac = me
+        await #expect(throws: ServiceError.self) {
+            try await library.authorize(machine, with: .newTPM, recoveryKey: nil)
+        }
+        #expect(await store.keyProtectors.isEmpty, "no key protector made")
+    }
+
+    @Test func aRoamingMachinesCloneDoesntRoam() async throws {
+        var source = try await windows()
+        source.roaming = MachineRoaming(store: "home", roamingID: RoamingIDs.make(), mac: RoamingIDs.make())
+        try await store.update(source)
+        _ = try await seal(of: source)
+
+        let copy = try await library.clone(
+            source, files: nil, snapshot: nil, as: "copy", isEphemeral: false, owner: nil, tpm: .copy)
+        let replaced = try await library.clone(
+            source, files: nil, snapshot: nil, as: "replaced", isEphemeral: false, owner: nil, tpm: .replace)
+
+        #expect(copy.roaming == nil && copy.version == 3, "a key protector and no state")
+        #expect(replaced.roaming == nil && replaced.version == 2)
+    }
+
     // A copied state is never made anew, and an earlier release never reads it.
     @Test func aCopiedStateIsSealedFromTheStart() async throws {
         let source = try await windows()

@@ -96,6 +96,12 @@ extension VirtualMachineSupervisorTests {
         await #expect(throws: ServiceError.templateRefused("owned", reason: .owned)) {
             try await supervisor.template(of: "owned")
         }
+        var roams = try await createMachine("roams", in: supervisor)
+        roams.roaming = MachineRoaming(store: "home", roamingID: RoamingIDs.make(), mac: nil)
+        try await store.update(roams)
+        await #expect(throws: ServiceError.templateRefused("roams", reason: .roams)) {
+            try await supervisor.template(of: "roams")
+        }
 
         let templates = try await supervisor.library().templates
         #expect(templates.isEmpty)

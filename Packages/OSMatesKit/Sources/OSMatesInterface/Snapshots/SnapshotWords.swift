@@ -43,6 +43,8 @@ public enum SnapshotWords {
         case .codeSession: String(localized: "before a coding session", bundle: .module)
         case .beforeMacOSUpdate: String(localized: "before a macOS update", bundle: .module)
         case .beforeFirmwareUpdate: String(localized: "before a firmware update", bundle: .module)
+        case .checkpoint: String(localized: "a checkpoint sent", bundle: .module)
+        case .received: String(localized: "a checkpoint received", bundle: .module)
         }
     }
 
@@ -107,6 +109,10 @@ public enum SnapshotWords {
             return macOSUpdateDetail(mark)
         case .beforeFirmwareUpdate(_, let to):
             return String(localized: "Saved before OSMates updated the firmware to EDK2 \(to)", bundle: .module)
+        case .checkpoint(let sequence):
+            return String(localized: "Checkpoint \(sequence), sent to the machine’s store", bundle: .module)
+        case .received(let sequence):
+            return String(localized: "Checkpoint \(sequence), received from the machine’s store", bundle: .module)
         }
     }
 

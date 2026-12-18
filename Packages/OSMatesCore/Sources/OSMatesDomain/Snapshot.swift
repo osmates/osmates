@@ -181,10 +181,14 @@ public enum SnapshotOrigin: Codable, Hashable, Sendable {
     // Before the person's firmware update of a Windows machine, from the recorded build when firmware.fd is it
     // (ADR-0172).
     case beforeFirmwareUpdate(from: String?, to: String)
+    // A roaming machine's checkpoint this Mac sent, and one it received, with the pointer's sequence (ADR-0260 points
+    // 8 and 9).
+    case checkpoint(sequence: UInt64)
+    case received(sequence: UInt64)
 
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case manual, agentSession, agent, beforeRevert, schedule, beforeUpdate, beforeDrivers, guest, beforeGuestRevert
-        case codeSession, beforeMacOSUpdate, beforeFirmwareUpdate
+        case codeSession, beforeMacOSUpdate, beforeFirmwareUpdate, checkpoint, received
     }
 
     public var kind: Kind {
@@ -201,6 +205,8 @@ public enum SnapshotOrigin: Codable, Hashable, Sendable {
         case .codeSession: .codeSession
         case .beforeMacOSUpdate: .beforeMacOSUpdate
         case .beforeFirmwareUpdate: .beforeFirmwareUpdate
+        case .checkpoint: .checkpoint
+        case .received: .received
         }
     }
 
@@ -234,6 +240,8 @@ public enum SnapshotOrigin: Codable, Hashable, Sendable {
             case .codeSession(let agent, let date): SnapshotRecord.codeSessionName(for: agent, at: date)
             case .beforeMacOSUpdate(let mark): mark.snapshotName
             case .beforeFirmwareUpdate(_, let to): "Before firmware \(to)"
+            case .checkpoint(let sequence): "Checkpoint \(sequence)"
+            case .received(let sequence): "Checkpoint \(sequence) received"
             }
         return name.map { String($0.prefix(SnapshotRecord.maximumNameLength)) }
     }
@@ -446,6 +454,8 @@ extension SnapshotOrigin {
         case .beforeMacOSUpdate: self = .beforeMacOSUpdate(try coded.value("update"))
         case .beforeFirmwareUpdate:
             self = .beforeFirmwareUpdate(from: try coded.optional("from"), to: try coded.value("to"))
+        case .checkpoint: self = .checkpoint(sequence: try coded.value("sequence"))
+        case .received: self = .received(sequence: try coded.value("sequence"))
         }
     }
 
@@ -490,6 +500,9 @@ extension SnapshotOrigin {
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encodeIfPresent(from, "from")
             try values.encode(to, "to")
+        case .checkpoint(let sequence), .received(let sequence):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(sequence, "sequence")
         }
     }
 }

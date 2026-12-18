@@ -646,6 +646,12 @@
     "8 Hours" : {
 
     },
+    "a checkpoint received" : {
+
+    },
+    "a checkpoint sent" : {
+
+    },
     "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
 
     },
@@ -1525,6 +1531,12 @@
 
     },
     "Built into the guest agent for macOS" : {
+
+    },
+    "Checkpoint %llu, received from the machine’s store" : {
+
+    },
+    "Checkpoint %llu, sent to the machine’s store" : {
 
     },
     "CLI" : {

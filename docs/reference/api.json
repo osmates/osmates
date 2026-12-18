@@ -436,6 +436,12 @@
         "output": "schemas/0/cli/roam/park.json"
       },
       {
+        "command": "roam prefetch",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/prefetch.json"
+      },
+      {
         "command": "roam status",
         "exitStatuses": [],
         "form": "value",

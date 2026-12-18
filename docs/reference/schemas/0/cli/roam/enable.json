@@ -88,6 +88,10 @@
     "place": {
       "$ref": "#/$defs/RoamingMachineStatus.Place"
     },
+    "prefetched": {
+      "minimum": 0,
+      "type": "integer"
+    },
     "problem": {
       "$ref": "#/$defs/Explanation"
     },

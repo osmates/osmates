@@ -247,6 +247,9 @@
         },
         "offer": {
           "$ref": "#/$defs/RecoveryKeyOffer"
+        },
+        "storeOffer": {
+          "$ref": "#/$defs/StoreRecoveryOffer"
         }
       },
       "type": "object"
@@ -340,6 +343,22 @@
         "runningNetworks",
         "startedAt",
         "version"
+      ],
+      "type": "object"
+    },
+    "StoreRecoveryOffer": {
+      "properties": {
+        "roster": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "roster",
+        "store"
       ],
       "type": "object"
     },

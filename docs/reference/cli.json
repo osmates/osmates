@@ -26,7 +26,7 @@
     "shouldDisplay": true,
     "subcommands": [
       {
-        "abstract": "Show whether osmatesd is running, the build it runs, the shared networks it owns, whether Time Machine backs up machines, where the image cache is, whether a newer OSMates is out, and what an update of OSMates waits for.",
+        "abstract": "Show whether osmatesd is running, the build it runs, the shared networks it owns, whether Time Machine backs up machines, where the image cache is, whether a newer OSMates is out, a store's recovery key that waits for you, and what an update of OSMates waits for.",
         "arguments": [
           {
             "abstract": "Print machine-readable JSON.",
@@ -14112,6 +14112,37 @@
               "osmates",
               "recovery-key"
             ]
+          },
+          {
+            "abstract": "Seal this Mac's machines that don't roam to a store's recovery key.",
+            "arguments": [
+              {
+                "abstract": "The store whose recovery key to use.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "store"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "store"
+                },
+                "shouldDisplay": true,
+                "valueName": "store"
+              }
+            ],
+            "commandName": "use",
+            "discussion": "For a Mac with no recovery key of its own. The store's newest roster names the key, and every key protector of this Mac's machines that don't roam is sealed again to it. A key that another Mac of the store chose waits for this command, which `osmates status` offers; one you gave this Mac, to make or join the store, it takes by itself.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "recovery-key"
+            ]
           }
         ],
         "superCommands": [
@@ -14680,6 +14711,46 @@
             ],
             "commandName": "park",
             "discussion": "The machine's TPM state and key protector leave this Mac; its disks stay, which a move back here takes as its seed. Until then this Mac refuses to start, change or snapshot it.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Fetch ahead what this Mac's copy of a machine lacks, also while another Mac has it.",
+            "arguments": [
+              {
+                "abstract": "The machine's roamingID, or its name here or in the store.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "prefetch",
+            "discussion": "Only the store is read: the machine stays where it is. The chunks stay sealed in osmatesd's caches until a move here takes them, and a newer checkpoint's prefetch replaces them. `osmates roam move-here` prefetches too, before it takes the machine.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

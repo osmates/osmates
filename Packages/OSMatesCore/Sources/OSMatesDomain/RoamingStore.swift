@@ -206,6 +206,35 @@ public enum RoamingObjectKey {
         keyProtectors(roamingID) + "\(epoch).json"
     }
 
+    public static func machine(_ roamingID: String) -> String {
+        machines + roamingID + "/"
+    }
+
+    public static func manifests(_ roamingID: String) -> String {
+        machine(roamingID) + "manifests/"
+    }
+
+    public static func manifest(_ roamingID: String, _ digest: String) -> String {
+        manifests(roamingID) + digest
+    }
+
+    public static func file(_ roamingID: String, _ digest: String) -> String {
+        machine(roamingID) + "files/" + digest
+    }
+
+    public static func chunk(_ roamingID: String, _ id: ChunkID) -> String {
+        machine(roamingID) + "chunks/" + id.description
+    }
+
+    // The machine of `machines/<roamingID>/pointer.json`, nil for any other key.
+    public static func pointerOwner(_ key: String) -> String? {
+        let parts = key.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0] == "machines", parts[2] == "pointer.json", RoamingIDs.isID(parts[1]) else {
+            return nil
+        }
+        return String(parts[1])
+    }
+
     // The machine and the epoch of `machines/<roamingID>/keys/<epoch>.json`, nil for any other key.
     public static func keyProtectorPlace(_ key: String) -> (roamingID: String, epoch: UInt64)? {
         let parts = key.split(separator: "/", omittingEmptySubsequences: false)

@@ -261,7 +261,10 @@ date: 2026-12-17
      - 404: the pointer is gone, which only `roam disable` on the machine's Mac or someone with the store's credential
        does. On the machine's Mac it is `storeDamaged`: the machine goes on starting there, and `roam enable`, once the
        person confirms, creates the pointer again one above the highest sequence this Mac kept. Another Mac shows the
-       machine as missing from the store, and its bundle stays parked.
+       machine as missing from the store, and its bundle stays parked. The one other Mac that creates it is the one
+       whose own `roam enable` stopped before its pointer, which its record of the machine says: its bundle waits
+       parked until `roam enable` runs again or `roam disable` ends it. A copy that a restore brought, whose record
+       knows nothing of the machine, stays parked.
      - Anything else, the client's last 409 or 5xx, a timeout, no answer and an error before the request left included
        (point 3): the write stays unresolved. So does a refusal, a 403 among them, since an attempt before it whose
        answer was lost may have committed.
@@ -281,6 +284,9 @@ date: 2026-12-17
      - The machine's Mac answers a rolled-back pointer by writing its own again, one above the highest sequence it has
        seen, with `forcedFrom` naming the pointer it replaces. Its next checkpoint heads every object its manifest
        names and creates the missing ones again, since whoever put the pointer back may also have deleted them.
+     - Only a Mac whose newest kept pointer is its own write and names it answers. A copy whose newest kept pointer is
+       another Mac's is a fork (point 11), which answers nothing, even when the pointer put back is one it wrote: it
+       refuses with `movedAway`.
 7. **The roster and the Macs.**
    - **A roster** is a JWS, `ES256`, in the General JSON Serialization, so that a roster that names a new recovery
      recipient carries a second signature by it. Its payload:
@@ -365,11 +371,13 @@ date: 2026-12-17
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks.
    2. **The pointer:** parked to this Mac, with `sequence + 1` (point 6), once the rollback check of `manifests/`
-      passed. A pointer that names another Mac stops the move with `onAnotherMac(mac:since:)` and offers a forced move
+      passed and step 3 took the manifest it names, so that a checkpoint this Mac can't take never moves the pointer.
+      A pointer that names another Mac stops the move with `onAnotherMac(mac:since:)` and offers a forced move
       (point 11).
-   3. **The manifest** the pointer names: accepted (point 14), its signed payload naming this `roamingID`, the epoch
-      and a sequence no lower than the Mac kept, and no OSMates or libtpms profile newer than this build's
-      (`manifestTooNew`).
+   3. **The manifest** the pointer names, before step 2 and again before step 5: accepted (point 14), its signed
+      payload naming this `roamingID`, the epoch and a sequence no lower than the Mac kept, its settings this
+      machine's, and an `oldestReader` and libtpms profile this build reads (`manifestTooNew`). `oldestReader` is the
+      first release of the manifest's format, which changes only with the format, never the build that sent it.
    4. **The bundle.**
       - A machine the library has keeps its bundle.
       - For one the library lacks, a new bundle with the manifest's identifier, MAC address, name, host name and
@@ -377,14 +385,16 @@ date: 2026-12-17
         ([ADR-0159](0159-machine-libraries-on-any-volume.md)), under the name given when another machine has its
         name. An identifier a template, a creation or a machine being deleted holds is `machineIdentifierInUse`. A
         Keychain item left under the identifier is removed first, as ADR-0117 point 9 does.
-      - Either way the bundle stays parked until step 8, and a Windows machine's has `sealedTPM` from here on, so a
-        crash before its state arrives never gives it a new TPM (point 16).
+      - Either way the bundle stays parked until step 8. A fork's bundle, which still names this Mac (point 11), is
+        parked before step 2, so that nothing starts or checkpoints its old disks while the move is unfinished.
+      - A Windows machine's has `sealedTPM` from here on, so a crash before its state arrives never gives it a new TPM
+        (point 16).
    5. **The rest is received** into a staged snapshot, `snapshots/.<uuid>.creating`
       ([ADR-0013](0013-live-snapshots.md), [ADR-0124](0124-machine-listing-storage-accounting-and-backups.md)): each
       disk cloned from the seed with `clonefile`, each changed chunk checked and written in place, each chunk of zeros
-      punched out, and the snapshot committed as any other, of origin `received`. A disk that changed since the
-      checkpoint this Mac last sent or received, as a fork's did (point 11), or whose index another Mac made, as a
-      copy's from a backup or Migration Assistant, is hashed first, as a sender's baseline is (point 18). A chunk or
+      punched out, and the snapshot committed as any other, of origin `received`. A disk that ran since the checkpoint
+      this Mac last sent or received, as a fork's did (point 11), or whose index another Mac made, as a copy's from a
+      backup or Migration Assistant, is hashed first, as a sender's baseline is (point 18). A chunk or
       file the manifest names that the store lacks refuses the move with `storeDamaged`, which parks the pointer again;
       the Mac that made the checkpoint still has it, and once the machine is back there its next checkpoint heads every
       object its manifest names and creates the missing ones again, as after a rollback (point 6).
@@ -394,14 +404,17 @@ date: 2026-12-17
       forwards, workspace, owner, start at login, keep-awake, watchdog, disc, recording, camera and security key, which
       `forImage()` leaves out or turns to NAT. A new bundle's own settings start as `forImage()` leaves them.
    7. **A new VM Generation ID,** always, for a machine on the engine.
-   8. **The local key protector,** with this Mac among its recipients (point 15), the TPM's state sealed with its
-      `tpmKey` (point 16), and last `roaming` naming this Mac.
+   8. **The local key protector,** sealed to this Mac, the roster's Macs and the store's recovery recipient
+      (point 15), the TPM's state of every older epoch sealed again with the newest epoch's `tpmKey` (point 16), and
+      last `roaming` naming this Mac.
 
-   A move that stops after step 2 goes on as a job resumes. One that is cancelled or refused parks the pointer again,
-   with `sequence + 1`.
+   A move that stops after step 2 because the store is out of reach goes on as a job resumes. One that is cancelled
+   or refused, a volume here that fills among them, parks the pointer again, with `sequence + 1`; after step 6 the
+   bundle's TPM state and key protector go too, as at a park (point 10).
 9. **Checkpoint,** a send while the Mac keeps the machine.
-   - At each shutdown of the guest, while the setting "Checkpoint when the machine shuts down" is on, as it is by
-     default. A forced turn-off, a crash and a suspend take none. Also with `roam checkpoint`, which of a running
+   - At each shutdown of the guest on the machine's Mac, while the setting "Checkpoint when the machine shuts down" is
+     on, as it is by default: a stop with no reason after the machine ran. A forced turn-off, a crash, a suspend and
+     a discarded suspension take none. Also with `roam checkpoint`, which of a running
      machine takes its disks as a clone of a running machine does (ADR-0033 point 2).
    - **Steps:**
      1. A snapshot of origin `checkpoint` (ADR-0079).
@@ -416,20 +429,24 @@ date: 2026-12-17
         each object that step 3 or 4 found existing and the last manifest doesn't name, from a list kept with the
         job. One that is missing is created again from the checkpoint's snapshot. The
         history job of the Mac that lost the machine can delete such an object until 90 seconds after its last read of
-        the pointer (point 25), which came before that write.
+        the pointer (point 25), which came before that write. osmatesd keeps the write's time in its record of the
+        machine, so one that restarts within the two minutes counts the rest on the Mac's clock, and a clock that went
+        back counts the whole two minutes again.
    - A `movedAway` at step 5 means a forced move took the machine (point 11).
    - The Mac stays awake until it ends. A checkpoint that stopped goes on later from what the store has, as a push
      does in ADR-0186. A checkpoint ends the machine's history job before step 3 (point 25).
 10. **Park,** of a machine that is shut down, not suspended.
     - A last checkpoint, which starts no history job (point 25), then the pointer names no Mac.
     - On this Mac:
-      - the TPM's state and the local key protector are deleted (TCG 4.2.7.1), and `roaming` names no Mac;
+      - the TPM's state and the local key protector are deleted (TCG 4.2.7.1), then `roaming` names no Mac, so that a
+        park that stops between goes on from the store's pointer;
       - the disks and the index stay as the seed;
       - the bundle is parked: osmatesd refuses with `parked` what ADR-0161 point 3 refuses a template, and its clone,
         export, rename, firmware update and `vm authorize`. Its listing, `vm info`, `vm move-to`, its snapshots'
         listing and deletion, and its deletion work;
       - its snapshots stay and are refused the same way. They serve again once the machine comes back to this Mac,
-        as TCG allows ("unless the vTPM instance is migrated back").
+        as TCG allows ("unless the vTPM instance is migrated back"), with the keys of the epochs their TPM states
+        were sealed in, which the store keeps until `roam disable` (point 25).
     - The refusal is osmatesd's rule, not cryptography: this Mac stays a recipient of the machine's key protector in
       the store.
     - **A copy is parked too.** A roaming machine's bundle is parked on every Mac but its Mac (point 12), whatever
@@ -442,8 +459,9 @@ date: 2026-12-17
       manifest the pointer named. When that pointer is `objectUnverified`, it takes instead the newest manifest this
       Mac accepts, by sequence, and the alert says that someone may have changed the pointer.
     - **The other Mac** finds out the next time it reads the pointer: at a start while online, before a checkpoint,
-      and every 15 minutes while the machine runs. It stops checkpointing, says so if the machine runs, and its copy
-      becomes a fork that doesn't start under the roaming identity. Until then two copies run with one identity.
+      and every 15 minutes while the machine runs and no request of its own is under way. It stops checkpointing, says
+      so if the machine runs, and its copy becomes a fork that doesn't start under the roaming identity. Until then two
+      copies run with one identity.
     - **A fork** can be discarded, made a machine of its own by a clone (point 17), or moved back with a forced move
       that loses what the other Mac did since its own.
     - The audit trail records each forced move as a security event.
@@ -451,7 +469,14 @@ date: 2026-12-17
     - The machine's Mac is the one whose device ID its bundle's `roaming` names, and whose newest kept pointer for the
       machine names it (point 6). It starts the machine with or without a network, unless a write of a park, a move
       here or a forced move is unresolved. A Mac that doesn't have it never starts it.
-    - The machine's Mac reads the pointer at a start when it can, and before each checkpoint.
+    - The machine's Mac reads the pointer at a start when it can and no roaming request of its own is under way, and
+      before each checkpoint. A read that fails leaves the start to the kept pointer. A pointer that names another Mac
+      refuses the start with `movedAway`, and a parked one with `parked`.
+    - A park, a move here and `roam disable` hold the machine while they run, so it doesn't start meanwhile.
+    - A roster after this Mac's that doesn't verify, or a newest one gone, stops nothing here (point 7).
+    - A start counts as running from before this gate until its run shows, and a revert and a disk growth from before
+      they write `roaming/ran` until they end (point 18). A park or a move here reads the machine's state once it holds
+      it, and refuses one that runs or starts.
     - Only a forced move takes the machine from its Mac.
 13. **What travels, and in what form.**
     - **Disks** (`disk.img`, `disk-2.img` and on): fixed chunks, 4 MiB until measurement 2 decides between 1 MiB and
@@ -553,7 +578,8 @@ date: 2026-12-17
         key is kept that the person never saw, whatever fails after. osmatesd keeps it in the keychain first, a failure
         leaving the Mac as it was, then puts it in each local key protector this Mac opens, a creation's included, and
         names the machines whose key protector it can't open or write, which keep the recipient they had. After the
-        keychain nothing fails the call. An error after the key is shown, such as a lost reply, leaves the key on
+        keychain nothing fails the call. A roaming machine keeps its store's recovery recipient. An error after the key
+        is shown, such as a lost reply, leaves the key on
         screen: the app's Try Again sends it again, and the command line says to keep it until another replaces it.
       - **Whether a Mac has one** osmatesd reads from the keychain once and then keeps, set when a key is made. While
         the keychain doesn't answer, status says unknown, which the command line takes as made, so a key is never
@@ -677,6 +703,12 @@ date: 2026-12-17
     - A machine of `osmates code` and one of the creator come from a template and get a new TPM.
     - **A roaming machine** is cloned by its Mac alone, into a machine of this Mac that doesn't roam.
 18. **Finding what changed.**
+    - **The index,** `roaming/index.json`: the device, epoch, sequence, manifest, chunk size and chunk IDs of the last
+      checkpoint this Mac sent or received. Each start, revert and disk growth of the machine writes `roaming/ran`
+      first. It goes once the index of a checkpoint taken while the machine was stopped, or of a received one, is
+      written, unless one of those came between. A checkpoint tells a stopped machine in the step that takes its
+      snapshot and counts the runs noted, and a start, revert or growth under way counts as running (point 12). A
+      bundle without it is still the checkpoint its index describes.
     - **The receiver** compares the new manifest's chunk IDs with the index of the last checkpoint this Mac sent or
       received, and reads no disk, as desync does with a seed's index.
     - **The sender's baseline** reads and hashes every disk of the checkpoint's snapshot, skipping holes with
@@ -828,8 +860,9 @@ date: 2026-12-17
       recovery key, in every edition: Create Recovery Key…, or Replace Recovery Key… once the Mac has one.
     - **The Snapshots view** shows the origins `checkpoint` and `received`.
 24. **Agents.**
-    - `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, read-only: the store, the Mac that
-      has it and the sequence. `control`'s holder stays the agents' lease.
+    - `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, read-only, and `roamingStatus`: the
+      store, where the machine is, the Mac that has it with its name and the sequence, as this Mac last read the
+      pointer, never a read of the store of their own. `control`'s holder stays the agents' lease.
     - `vm_clone` takes `tpm` (point 17).
     - Every roaming request, the recovery key, its offer and `vm authorize` are the person's: their `DaemonRequest`'s
       `allowedCallers` leave out an agent's session, which gets `personOnly`, and no paired Mac's session sends them.
@@ -841,10 +874,10 @@ date: 2026-12-17
       until its last `DELETE` has an answer or timed out, so no deletion lands after the park's pointer or beside the
       checkpoint's `create`s. A park's checkpoint starts none.
       1. It follows each manifest's digest of the one before from the pointer, without listing, to the 7 it keeps.
-      2. It lists `manifests/`, `files/`, `chunks/` and `keys/`.
-      3. It deletes, in batches of at most 100, each manifest, file and chunk that no kept manifest names, and each key
-         protector of an epoch older than the current one that no kept manifest uses. A key protector of the current
-         epoch or a newer one is never deleted.
+      2. It lists `manifests/`, `files/` and `chunks/`.
+      3. It deletes, in batches of at most 100, each manifest, file and chunk that no kept manifest names. Key
+         protectors stay until `roam disable`: a parked copy's snapshots hold TPM states sealed in the epochs they were
+         taken in (point 10).
       4. Before each batch it reads the pointer, and goes on only when the pointer is this Mac's last write and names
          this Mac.
       5. A batch sends its `DELETE`s, a second attempt included, within 60 seconds of `mach_continuous_time` after that

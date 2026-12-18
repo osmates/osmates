@@ -27,3 +27,7 @@ indent_size = 2
 
 [*.xcconfig]
 indent_size = 4
+
+[Packages/OSMatesKit/Tests/OSMatesImagesTests/Fixtures/aws-signing-test-suite/v4/**]
+insert_final_newline = false
+trim_trailing_whitespace = false

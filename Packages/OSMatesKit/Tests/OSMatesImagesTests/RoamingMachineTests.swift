@@ -509,6 +509,28 @@ import Testing
 
     // MARK: - Epochs
 
+    // The roster that removes a Mac records its pointer, which a forced move then takes from it (ADR-0260 point 7).
+    @Test func aForcedMoveTakesTheMachineFromARemovedMac() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        _ = Self.linux("box", on: b, chunks: [1])
+        let roamingID = try await b.enable("box").roamingID
+        await b.roaming.historiesEnded()
+        let written = try #require(fake.object(at: Self.pointerKey(roamingID)))
+        let bMac = try b.me
+
+        let change = try await a.remove(b)
+
+        let removal = try Roster(json: #require(fake.object(at: RoamingTests.key("rosters/\(change.roster).json"))))
+        let machine = try #require(removal.removed?.machines.first { $0.roamingID == roamingID })
+        #expect(machine.pointer == .init(sequence: 1, sha256: try SignedRoamingPointer(json: written).sha256))
+        #expect(try machine.manifest == Self.pointer(fake, roamingID).manifest)
+        #expect(machine.keyProtectors.count == 1)
+        let moved = try await a.moveHere(roamingID, force: RoamingPointer.Force(mac: bMac, sequence: 1))
+        #expect(moved.place == .thisMac && moved.sequence == 2)
+    }
+
     @Test func aCheckpointAfterARemovalStartsANewEpoch() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")

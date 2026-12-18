@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import OSMatesDomain
 
@@ -168,28 +169,51 @@ public actor Roaming: RoamingService {
 
     // MARK: - Macs
 
+    // Every store, or the one named. A store that can't be read is listed as this Mac last verified it, with why.
     private func devices(store name: String?) async throws -> [RoamingDevices] {
-        let names = try name.map { [$0] } ?? stores().filter { $0.store != nil }.map(\.name)
-        var listed: [RoamingDevices] = []
-        for name in names {
+        if let name {
             var session = try await open(name)
             let problem = try await refresh(&session, forChange: false)
-            listed.append(try await devices(of: session, problem: problem))
+            return [try await devices(of: session, problem: problem.map { ServiceError.roaming($0).explanation })]
+        }
+        var listed: [RoamingDevices] = []
+        for state in try stores() where state.store != nil {
+            do {
+                var session = try await open(state.name)
+                let problem = try await refresh(&session, forChange: false)
+                listed.append(
+                    try await devices(of: session, problem: problem.map { ServiceError.roaming($0).explanation }))
+            } catch let error as ServiceError {
+                listed.append(try held(state, problem: error.explanation))
+            }
         }
         return listed
     }
 
-    private func devices(of session: Session, problem: RoamingProblem?) async throws -> RoamingDevices {
+    // The store's Macs as the newest roster this Mac verified names them.
+    private func held(_ state: RoamingStoreState, problem: Explanation) throws -> RoamingDevices {
+        let keys = try keys()
+        let chain = try Session.chain(of: state)
+        return RoamingDevices(
+            store: state.name, fingerprint: chain.fingerprint, roster: chain.newest.number,
+            thisMac: keys.deviceID.hexText, macs: try Self.macs(of: chain.newest, keys: keys, store: state.name),
+            requests: [], problem: problem)
+    }
+
+    private static func macs(of roster: Roster, keys: DeviceKeys, store: String) throws -> [RoamingDevice] {
+        let names = (try? roster.names(kid: keys.recipient.kid, key: keys.agreementKey)) ?? [:]
+        return try roster.macs.map { mac in
+            RoamingDevice(
+                device: mac.device, name: names[mac.device],
+                fingerprint: try Session.fingerprint(of: mac, store: store),
+                keyKind: mac.keyKind, approvedBy: mac.approvedBy)
+        }
+    }
+
+    private func devices(of session: Session, problem: Explanation?) async throws -> RoamingDevices {
         let chain = try session.chain()
         let newest = chain.newest
-        let names = (try? newest.names(kid: session.keys.recipient.kid, key: session.keys.agreementKey)) ?? [:]
-        var macs: [RoamingDevice] = []
-        for mac in newest.macs {
-            macs.append(
-                RoamingDevice(
-                    device: mac.device, name: names[mac.device], fingerprint: try session.fingerprint(of: mac),
-                    keyKind: mac.keyKind, approvedBy: mac.approvedBy))
-        }
+        let macs = try Self.macs(of: newest, keys: session.keys, store: session.state.name)
         var requests: [RoamingDevice] = []
         for request in try await self.requests(in: session) where newest.mac(request.mac.device) == nil {
             requests.append(
@@ -200,8 +224,7 @@ public actor Roaming: RoamingService {
         }
         return RoamingDevices(
             store: session.state.name, fingerprint: chain.fingerprint, roster: newest.number,
-            thisMac: session.keys.deviceID.hexText, macs: macs, requests: requests,
-            problem: problem.map { ServiceError.roaming($0).explanation })
+            thisMac: session.keys.deviceID.hexText, macs: macs, requests: requests, problem: problem)
     }
 
     // Each request of the store that verifies, for this store.
@@ -450,14 +473,17 @@ public actor Roaming: RoamingService {
 
     // The rosters after the newest this Mac holds, each taken once it verifies. Nil when the store is as this Mac
     // holds it, or a change put it right; otherwise what a listing shows and a change refuses.
-    private func refresh(_ session: inout Session, forChange: Bool) async throws -> RoamingProblem? {
+    func refresh(_ session: inout Session, forChange: Bool) async throws -> RoamingProblem? {
         var chain = try session.chain()
+        let before = session.state
         let problem = try await follow(&chain, state: &session.state, store: session.store, forChange: forChange)
         if session.state.rosters.count != chain.rosters.count {
             session.state.rosters = chain.rosters.map(\.bytes)
             if chain.newest.mac(session.keys.deviceID.hexText) != nil {
                 session.state.requested = false
             }
+        }
+        if session.state != before {
             try save(session.state)
         }
         return problem
@@ -480,17 +506,22 @@ public actor Roaming: RoamingService {
                     return .rosterTooNew(store: name, number: next)
                 }
                 let reason = Self.reason(error)
-                note(.init(store: name, kind: .rosterUnverified, roster: next, reason: reason))
+                note(
+                    .init(store: name, kind: .rosterUnverified, roster: next, reason: reason),
+                    once: "unverified \(next) \(Self.sha256(found.data))", in: &state)
                 guard forChange else { return .rosterUnverified(store: name, number: next, reason: reason) }
                 try await store.delete(key)
-                note(.init(store: name, kind: .rosterDeleted, roster: next, reason: reason))
+                note(.init(store: name, kind: .rosterDeleted, roster: next, reason: reason), in: &state)
                 break
             }
         }
         let held = chain.newest
         let key = RoamingObjectKey.roster(held.number)
         let found = try await read(key, in: store, name: name)
-        if Self.isSame(found, as: held, after: chain.roster(held.number - 1)) { return nil }
+        if Self.isSame(found, as: held, after: chain.roster(held.number - 1)) {
+            state.noted = []
+            return nil
+        }
         if let found {
             let replacing = try? Roster(json: found.data)
             let verifies =
@@ -500,17 +531,23 @@ public actor Roaming: RoamingService {
                     (try? replacing?.verifyFirst()) != nil
                 }
             if verifies {
-                note(.init(store: name, kind: .rosterReplaced, roster: held.number, reason: "another roster verifies"))
+                note(
+                    .init(store: name, kind: .rosterReplaced, roster: held.number, reason: "another roster verifies"),
+                    once: "replaced \(held.number) \(Self.sha256(found.data))", in: &state)
                 return .rosterReplaced(store: name, number: held.number)
             }
-            note(.init(store: name, kind: .rosterUnverified, roster: held.number, reason: "it isn't the one verified"))
+            note(
+                .init(store: name, kind: .rosterUnverified, roster: held.number, reason: "it isn't the one verified"),
+                once: "unverified \(held.number) \(Self.sha256(found.data))", in: &state)
             guard forChange else {
                 return .rosterUnverified(
                     store: name, number: held.number, reason: "it isn't the roster this Mac verified")
             }
             try await store.delete(key)
         } else {
-            note(.init(store: name, kind: .rosterRollback, roster: held.number, reason: "the newest roster is missing"))
+            note(
+                .init(store: name, kind: .rosterRollback, roster: held.number, reason: "the newest roster is missing"),
+                once: "rollback \(held.number)", in: &state)
             guard forChange else { return .rosterRollback(store: name, held: held.number) }
         }
         try await restore(chain, store: store, state: &state)
@@ -542,10 +579,15 @@ public actor Roaming: RoamingService {
         note(
             .init(
                 store: state.name, kind: .rostersRestored, roster: chain.newest.number,
-                reason: "\(restored) put back"))
+                reason: "\(restored) put back"), in: &state)
     }
 
-    private func note(_ event: RoamingSecurityEvent) {
+    // An event that lasts, such as a roster that doesn't verify, is recorded once until the store is as this Mac
+    // verified it again; what this Mac did about it is recorded each time.
+    func note(_ event: RoamingSecurityEvent, once key: String? = nil, in state: inout RoamingStoreState) {
+        if let key {
+            guard state.noted.insert(key).inserted else { return }
+        }
         audit?.note(.roamingSecurity(event))
     }
 
@@ -606,6 +648,10 @@ public actor Roaming: RoamingService {
         let keys: DeviceKeys
 
         func chain() throws -> RosterChain {
+            try Self.chain(of: state)
+        }
+
+        static func chain(of state: RoamingStoreState) throws -> RosterChain {
             do {
                 return try RosterChain(bytes: state.rosters)
             } catch {
@@ -626,11 +672,15 @@ public actor Roaming: RoamingService {
         }
 
         func fingerprint(of mac: RoamingMac) throws -> DeviceFingerprint {
+            try Self.fingerprint(of: mac, store: state.name)
+        }
+
+        static func fingerprint(of mac: RoamingMac, store: String) throws -> DeviceFingerprint {
             do {
                 return try mac.fingerprint()
             } catch {
                 throw ServiceError.roaming(
-                    .objectUnverified(store: state.name, key: RoamingObjectKey.request(mac.device), reason: "its keys"))
+                    .objectUnverified(store: store, key: RoamingObjectKey.request(mac.device), reason: "its keys"))
             }
         }
     }
@@ -768,6 +818,10 @@ public actor Roaming: RoamingService {
         } catch {
             throw ServiceError.roaming(.objectUnverified(store: store, key: key, reason: Self.reason(error)))
         }
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).hexText
     }
 
     static func reason(_ error: any Error) -> String {

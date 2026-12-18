@@ -441,6 +441,43 @@ import Testing
         #expect(first.securityEvents.contains(.rosterDeleted))
     }
 
+    @Test func aRollbackIsRecordedOnceHoweverOftenTheMacsAreListed() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        _ = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        try await Self.joined(second, fake, approvedBy: first)
+        let rosterTwo = try #require(fake.object(at: Self.key("rosters/2.json")))
+        fake.delete(at: Self.key("rosters/2.json"))
+        for _ in 1...3 {
+            _ = try await second.devices()
+        }
+        #expect(second.securityEvents == [.rosterRollback])
+        fake.put(rosterTwo, at: Self.key("rosters/2.json"))
+        #expect(try await second.devices().problem == nil)
+        fake.delete(at: Self.key("rosters/2.json"))
+        _ = try await second.devices()
+        #expect(second.securityEvents == [.rosterRollback, .rosterRollback], "a rollback after the store came back")
+    }
+
+    @Test func aStoreThatCantBeReadIsListedAsThisMacVerifiedIt() async throws {
+        let home = FakeS3()
+        let work = FakeS3(bucket: "work")
+        let mac = Mac("Studio")
+        _ = try await Self.made(home, by: mac)
+        guard case .needsRecoveryKey = try await mac.add(work, name: "work") else { throw Unexpected(.done) }
+        guard case .created = try await mac.add(work, recoveryKey: RecoveryKey.makeSecret(), name: "work") else {
+            throw Unexpected(.done)
+        }
+        work.failNext(Array(repeating: .status(503), count: 4))
+        let reply = try await mac.roaming.roaming(.devices(store: nil))
+        guard case .devices(let listed) = reply else { throw Unexpected(reply) }
+        #expect(listed.map(\.store) == ["home", "work"])
+        #expect(listed[0].problem == nil && listed[0].macs.count == 1)
+        #expect(listed[1].macs.map(\.name) == ["Studio"] && listed[1].roster == 1)
+        #expect(listed[1].problem?.kind == .temporary)
+    }
+
     // Roster 2 of a later format, signed by `key`: roster 1's successor with `format` 2 and `changes` on top.
     static func newerRoster(_ fake: FakeS3, by key: any JOSESigningKey, _ changes: [String: Any] = [:]) throws -> Data {
         let newest = try chain(fake).newest

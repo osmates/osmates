@@ -189,10 +189,12 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
     public var probedBuild: String?
     // A conditional write answered a status the client doesn't expect.
     public var needsProbe: Bool
+    // The security events recorded while the store isn't as this Mac verified it, each once.
+    public var noted: Set<String>
 
     public init(
         name: String, location: RoamingStoreLocation, store: String? = nil, rosters: [Data] = [],
-        requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false
+        requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false, noted: Set<String> = []
     ) {
         self.name = name
         self.location = location
@@ -201,6 +203,23 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         self.requested = requested
         self.probedBuild = probedBuild
         self.needsProbe = needsProbe
+        self.noted = noted
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, location, store, rosters, requested, probedBuild, needsProbe, noted
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        location = try container.decode(RoamingStoreLocation.self, forKey: .location)
+        store = try container.decodeIfPresent(String.self, forKey: .store)
+        rosters = try container.decode([Data].self, forKey: .rosters)
+        requested = try container.decode(Bool.self, forKey: .requested)
+        probedBuild = try container.decodeIfPresent(String.self, forKey: .probedBuild)
+        needsProbe = try container.decode(Bool.self, forKey: .needsProbe)
+        noted = try container.decodeIfPresent(Set<String>.self, forKey: .noted) ?? []
     }
 }
 

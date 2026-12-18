@@ -137,7 +137,7 @@ date: 2026-12-17
      ([ADR-0132](0132-macos-hardware-compatibility-and-icloud-identity.md)), and FreeBSD on the engine
      ([ADR-0207](0207-windows-server-and-freebsd-on-the-engine.md)) is not part of this decision.
 2. **The store.**
-   - **`RoamingStore`**, an application port of six operations:
+   - **`RoamingStore`**, an application port of seven operations:
      - `get(key)` returns the bytes and the ETag, or `missing`;
      - `head(key)` returns the ETag, or `missing`;
      - `create(key, bytes)` writes only where nothing is (`If-None-Match: *`), and returns `created` or `exists`;
@@ -145,11 +145,12 @@ date: 2026-12-17
        that doesn't exist or that a delete removed meanwhile;
      - `delete(key)`;
      - `list(prefix)`, for history (point 25), `roam status`, a move by name, the rollback check (point 6) and the
-       requests to join.
-   - **Backends.** `S3RoamingStore` is the only one. `FakeRoamingStore` in `OSMatesTesting` injects a lost answer, a
-     404 to `If-Match`, 409, 412, 429, 501, a write that timed out and committed, at once or later, a `DELETE` that
-     lands after its timeout, and an older object put back in place of a newer one. One set of contract cases runs on
-     every backend.
+       requests to join;
+     - `isPublic(key)`, the write probe's unsigned `GET` (point 4).
+   - **Backends.** `S3RoamingStore` is the only one, so its tests run it against S3's wire: `FakeS3` in
+     `OSMatesTesting` serves it in the test process and injects a lost answer, a 404 to `If-Match`, 409, 412, 429, 501,
+     a write that timed out and committed, at once or later, a `DELETE` that lands after its timeout, an object put
+     back, changed or deleted between two requests, and a store that ignores or refuses the conditional headers.
    - **Not a store:** a pointer on `api.osmates.com`, an OCI registry, iCloud Drive, CloudKit, and any store without
      conditional writes.
    - **Layout,** under the prefix the person picks, which takes letters, digits, `-`, `_`, `.` and `/`:
@@ -186,8 +187,9 @@ date: 2026-12-17
      osmatesd for five requests.
 4. **Providers.** The probe decides. The endpoint's host only labels the tier.
    - **Documented, taken once the probe passes:** Amazon S3 general purpose buckets in one Region, Cloudflare R2, Tigris
-     single-region and multi-region buckets, Scaleway, OVHcloud, IDrive e2 and MinIO AIStor. Each documents conditional
-     writes on PutObject.
+     single-region and multi-region buckets, Scaleway, OVHcloud and IDrive e2, each named by its endpoint's host. Each
+     documents conditional writes on PutObject. MinIO AIStor documents them too, but runs at a host of the person's
+     own, which names no provider, so it is labeled as probe only.
    - **Probe only:** any other endpoint that passes, such as Wasabi or a Hetzner bucket without versioning. The app and
      `roam store test` say the provider doesn't document conditional writes, so a passed probe is evidence and not a
      promise.
@@ -234,8 +236,13 @@ date: 2026-12-17
      No Mac's name.
    - **What each Mac keeps.** osmatesd keeps, for each machine of its stores, outside any bundle and under its device
      ID: the newest pointer it read, or wrote and saw answered with a 200 or found carrying its `writeID`, as its
-     sequence and the SHA-256 of its bytes; the sequence of the newest manifest that an accepted pointer named or a
-     move took; and the `writeID` of each write it sent that is unresolved.
+     sequence and its digest; the sequence of the newest manifest that an accepted pointer named or a move took; and
+     the `writeID` of each write it sent that is unresolved.
+   - **A signed object's digest** is the SHA-256 of what its signatures cover: the protected header and the payload as
+     signed, `protected.payload`, or a roster's payload alone, since its signatures have each their own header. A
+     store, or someone with its credential, can serialize a JWS again, with other whitespace, member order or an
+     unprotected header, and an ECDSA signature has a second valid form; none of that changes the digest, so a pointer,
+     a roster or a key protector serialized again is the object each Mac verified.
    - **A pointer is accepted** when its signer is a Mac of the newest roster this Mac verified and, when the pointer
      names a Mac, that Mac; or when a Mac that a roster removed signed it and that roster's `removed` records its
      sequence and manifest (point 7). Another is `objectUnverified`, and only a forced move replaces it (point 11).
@@ -256,13 +263,14 @@ date: 2026-12-17
        person confirms, creates the pointer again one above the highest sequence this Mac kept. Another Mac shows the
        machine as missing from the store, and its bundle stays parked.
      - Anything else, the client's last 409 or 5xx, a timeout, no answer and an error before the request left included
-       (point 3): the write stays unresolved.
+       (point 3): the write stays unresolved. So does a refusal, a 403 among them, since an attempt before it whose
+       answer was lost may have committed.
    - **`sequence` is the fencing token,** and the store checks it through the ETag at every write. Manifests, files
      and chunks are only created, so a Mac that lost the machine can leave orphans and never change what the pointer
      names.
    - **No TTL.** Nothing expires with time (point 12).
    - **Rollback.** Someone with the store's credential can put back an older pointer they saw.
-     - A pointer below the newest one this Mac kept, or at its sequence with other bytes, is `rollbackRefused`: a
+     - A pointer below the newest one this Mac kept, or at its sequence with another digest, is `rollbackRefused`: a
        security event in the audit trail and an alert, never `movedAway`. So is a manifest that a pointer names below
        the newest manifest sequence kept; the older manifests that history and a chain read are not checked this way.
      - Before a move here, forced or not, the Mac lists `manifests/`, and one it accepts whose sequence is above the
@@ -276,54 +284,83 @@ date: 2026-12-17
 7. **The roster and the Macs.**
    - **A roster** is a JWS, `ES256`, in the General JSON Serialization, so that a roster that names a new recovery
      recipient carries a second signature by it. Its payload:
-     - the store ID, its number `n`, and the SHA-256 of roster `n - 1`'s bytes;
+     - the store ID, its number `n`, and roster `n - 1`'s digest (point 6);
      - the recovery recipient;
      - for each Mac its device ID, its key kind (`secureEnclave` or `software`), its HPKE and signing public keys, and
        the Mac that approved it;
      - `names`, a JWE in point 14's form whose recipients are the roster's Macs and its recovery recipient, which holds
        each Mac's name: the store holds no name in the clear, and nobody with the store's credential can relabel a Mac;
      - in a roster that removes a Mac, `removed`: that Mac's device ID and, for each machine of the store, the
-       pointer's sequence and SHA-256, the manifest's digest and the SHA-256 of each key protector the removed Mac
+       pointer's sequence and digest, the manifest's digest and the digest of each key protector the removed Mac
        signed.
    - **Each signed by the one before.** Roster 1 is signed by the store's recovery key (point 15). Roster `n` is
      signed by a Mac of roster `n - 1` or by its recovery key, and one that names a new recovery recipient by that new
      recovery key too. Each is created once, at `rosters/<n>.json`: of two changes at once, the second finds `exists`,
      reads the new roster and starts again from it.
-   - **Pinned at join, followed forward.** Each Mac keeps the SHA-256 of roster 1, the store's fingerprint, and the
+   - **The envelopes.**
+     - Every signature's `kid` is its key's RFC 7638 thumbprint. A device ID travels in a payload, never in a header.
+     - A roster's protected headers are `alg` and `kid`. Its payload is `format`, `store`, `number`, `previous` (none
+       in roster 1), `recovery` (`agreementKey` and `signingKey`, as JWKs), `macs` (each `device`, `keyKind`,
+       `agreementKey`, `signingKey` and `approvedBy`, none for a Mac that the recovery key let in), `names` and
+       `removed`. The plaintext of `names` is `store`, `number` and `names`, from device ID to name, so it opens only
+       as its own roster's.
+     - A request to join is a JWS in the Flattened JSON Serialization whose protected header carries its signing key as
+       `jwk` beside its `kid`: it proves the request holds that key, and the fingerprints prove whose it is. Its
+       payload is `format`, `store`, `device`, `keyKind`, `agreementKey`, `signingKey`, `roster` and `name`, a JWE whose
+       plaintext is `store`, `device` and `name`.
+     - `store.json` is `format` and `store`. Every object is at most 1 MiB, and a JSON object with a name twice is
+       refused.
+   - **Pinned at join, followed forward.** Each Mac keeps roster 1, whose digest is the store's fingerprint, and the
      newest roster it verified. It reads `rosters/<n + 1>.json` and on until one is missing, and takes each only when it
      names the digest of the roster before and a Mac or the recovery key of that roster signed it. A lower number than
-     it holds is `rosterRollback`.
+     it holds is `rosterRollback` and a security event: the next change on a Mac of the roster creates the rosters it
+     holds again, then makes its own.
    - **A roster that doesn't verify** is `rosterUnverified` and a security event. Only someone with the store's
      credential puts one there, and it would stand in the way of every change after it, so a Mac of the roster before
-     deletes it and goes on with its own change. A roster that verifies at a number this Mac already holds, with other
-     bytes, means a roster was deleted and replaced: that is an alert and a security event, and nothing after it is
-     deleted.
+     deletes it and goes on with its own change. A roster whose `format` is above what this build reads, and which a
+     Mac or the recovery key of the roster before signed, is `rosterTooNew`: a newer build on a Mac of the roster wrote
+     it, so it stays and changes wait for an update. Its format is read before the rest of its payload, and one that no
+     such key signed is `rosterUnverified`. A roster that verifies at a number this Mac already holds, with another
+     digest, means a roster was deleted and replaced: that is `rosterReplaced`, an alert and a security event. Nothing
+     after it is deleted, and this Mac changes nothing in the store until the person removes the store from it and
+     joins again.
+   - **Machines go on** under the chain this Mac verified while a roster after it doesn't verify or the newest one is
+     gone: a checkpoint, a park or a move is signed for, and checked against, the rosters this Mac holds. A newer
+     build's roster or a replaced one stops them, since this Mac can't tell which Macs it names.
    - **Joining.** A new Mac reads the rosters, creates `requests/<deviceID>.json` with its public keys and its name
      sealed with HPKE to the newest roster's Macs, and shows two fingerprints, each as 16 hexadecimal digits as
      [ADR-0151](0151-mac-pairing-and-remote-machine-control.md) shows a device's: its own, the SHA-256 of its public
-     keys, and the store's. Then either:
+     keys and its device ID, and the store's. Then either:
      - on a Mac of the roster, `roam devices approve <id>` shows the request's name, its fingerprint and the store's;
        the person confirms on each Mac that the other shows the same, and the approving Mac signs the next roster
-       with the new Mac in it; or
-     - on the new Mac, `roam join <store> --recovery-key` finds the roster the recovery key signed, which fixes every
-       roster before it through their digests, checks the chain from it, and signs the next roster with the recovery
-       key. This suits two Macs that are never on at once.
+       with the new Mac in it. The approve carries the fingerprint the person confirmed, and osmatesd reads the request
+       again and approves it only while it shows that fingerprint: a request replaced since the person read it, other
+       keys under the same device ID, is refused. An approve run again after its roster landed seals the key
+       protectors again; or
+     - on the new Mac, `roam join <store> --recovery-key` checks the chain from roster 1 and takes it only when its
+       newest roster names the key's recipient: the roster that first named it carries the key's signature, which
+       fixes every roster before it through their digests. It then signs the next roster with the recovery key. This
+       suits two Macs that are never on at once.
 
-     The new Mac pins roster 1 once the person confirmed the store's fingerprint or the recovery key checked the
-     chain. A forged store learns at most the name sealed in a request made from its forged roster.
+     The new Mac pins roster 1 when it adds the store, and shows its fingerprint then. The person compares it with the
+     fingerprint a Mac of the roster shows before approving; with the recovery key, the chain from that roster 1 must
+     name the key's recipient. A forged store learns at most the name sealed in a request made from its forged
+     roster, and a store added by mistake is removed and added again.
    - **Key protectors follow.** The approving Mac, or the new Mac with the recovery key, seals each key protector of
      every machine again for the new roster, the new Mac among its recipients, and signs it, with `If-Match`
      (point 14). The new Mac can then move here any checkpoint the store keeps, without waiting for the machine's Mac.
    - **Removing a Mac,** from another Mac of the roster or from itself, once the person deleted its access key at the
      provider (point 5):
-     - The removing Mac reads each machine's pointer and the manifest it names, verifies both under the current
-       roster, and creates the roster without the Mac, whose `removed` records them with the key protectors that Mac
-       signed. One create holds all of it, so no crash leaves half a removal.
+     - The removing Mac reads and verifies each machine's pointer under the current roster, and creates the roster
+       without the Mac, whose `removed` records it, the manifest digest it names and the key protectors that Mac
+       signed. One create holds all of it, so no crash leaves half a removal. The manifest isn't read: it is named by
+       the digest of its sealed bytes, which the verified pointer vouches for.
      - From that roster on, an object the removed Mac signed is accepted only as `removed` records it: that pointer,
        by its SHA-256, that manifest and the ones before it that it names, and those key
        protectors. A checkpoint it made before its removal still moves, and nothing it writes after counts.
-     - A Mac parks its machines before it removes itself. The next checkpoint of every machine starts a new key epoch
-       (point 15).
+     - A Mac parks its machines before it removes itself: osmatesd refuses the removal while a machine's pointer names
+       this Mac or a write of it is unresolved, since once out of the roster it can't park them. The next checkpoint
+       of every machine starts a new key epoch (point 15).
 8. **Moving a machine here.** `roam move-here`, on a Mac of the roster, of a parked machine.
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks.
@@ -451,8 +488,9 @@ date: 2026-12-17
       provider nothing it could check a guess against. The signed manifest names each by that digest, so an older one
       can't stand in for it.
     - **A key protector,** `keys/<epoch>.json`, is a JWS, `ES256`, in the Flattened JSON Serialization, by a Mac of
-      the roster or its recovery key. Its payload holds the `roamingID`, the epoch, the roster it is sealed for, the
-      roster its epoch began under, the recipients' `kid`s, and `jwe`:
+      the roster or its recovery key, whose protected header carries the signing key as `jwk` beside its `kid`. Its
+      payload holds `format`, the `roamingID`, the epoch, the roster it is sealed for, the roster its epoch began
+      under, `signer`, the signing Mac's device ID or none for the recovery key, the recipients' `kid`s, and `jwe`:
       - a JWE in the General JSON Serialization (RFC 7516), its plaintext the machine key and its epoch, `enc`
         `A256GCM`, and for each recipient `alg` `HPKE-7-KE`, the recipient's key ID as `kid`, and `ek`, the HPKE
         encapsulated key, which draft-ietf-jose-hpke-encrypt-22 section 6 requires of each recipient;
@@ -462,9 +500,10 @@ date: 2026-12-17
 
       A Mac opens or adopts a key protector only when it is sealed for a roster of this Mac's verified chain, its
       recipients are that roster's Macs and recovery recipient, and its signer is a Mac or the recovery key of the
-      newest roster, or a removed Mac whose roster's `removed` records the key protector's SHA-256. Another is
-      `objectUnverified`, and a Mac that can make a valid one replaces it, with `If-Match`, reading it again after any
-      answer but a 200.
+      newest roster, or a removed Mac whose roster's `removed` records the key protector's digest (point 6). Another
+      is `objectUnverified`, and a Mac that can make a valid one replaces it, with `If-Match`, reading it again after
+      any answer but a 200. One sealed for a roster newer than this Mac holds stays, until this Mac has read that
+      roster.
     - **A manifest** is a JWE in the Flattened JSON Serialization, since `dir` has one recipient: `alg` `dir`, `enc`
       `A256GCM`, with `manifestKey`. Its protected header holds the format, the `roamingID`, the epoch and the signing
       Mac's device ID. Its plaintext is a JWS, `ES256`, by the checkpointing Mac's signing key, over the manifest's
@@ -668,8 +707,10 @@ date: 2026-12-17
       through `editions.require` on each Mac:
       - `roam enable`, a move here, a forced move, adding a store, joining and approving a Mac are `add`: each brings
         roaming to another machine or Mac.
-      - A checkpoint is `keep`, and `machineRoaming` keeps what is set (`keepsWhatIsSet`), as `proxyCredentials` does:
-        a Mac whose Pro lapsed still checkpoints the machines it has, so none is stranded on it.
+      - A checkpoint and a store's new recovery key are `keep`, and `machineRoaming` keeps what is set
+        (`keepsWhatIsSet`), as `proxyCredentials` does: a Mac whose Pro lapsed still checkpoints the machines it has,
+        so none is stranded on it.
+      - Testing a store and listing its Macs need no edition.
       - A park, `roam disable`, removing a Mac and removing a store are `remove`, so a lapsed Mac can always hand a
         machine back or leave.
     - `docs/reference/edition-features.json` lists the code, and the service's Pro price list names it before a
@@ -753,8 +794,9 @@ date: 2026-12-17
     cancel, resume and `--json` where it takes time.
     - **Stores:**
       - `osmates roam store add <name> --endpoint <url> --region <region> --bucket <bucket> [--prefix <prefix>]
-        [--path-style] --access-key-id <id>`, which makes the store when the prefix holds none, with its recovery key
-        (point 15);
+        [--path-style] --access-key-id <id> [--recovery-key]`, which makes the store when the prefix holds none, with
+        a new recovery key it shows first or the one `--recovery-key` reads (point 15), and joins a store that is
+        there with it;
       - `roam store test <name>` and `roam store remove <name>`.
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
@@ -764,11 +806,13 @@ date: 2026-12-17
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;
       - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam;
       - `roam checkpoint-at-shutdown on|off`.
-    - **Macs:** `roam devices [--json]`, with the store's fingerprint, `roam devices approve <id>`,
-      `roam devices remove <id>`, which first asks that the Mac's access key be deleted at the provider, and
-      `roam join <store> [--recovery-key]`.
+    - **Macs:** `roam devices [--store <store>] [--json]`, with the store's fingerprint,
+      `roam devices approve <id> [--store <store>] [--fingerprint <digits>]`, which asks unless given the fingerprint
+      the person read on the asking Mac, `roam devices remove <id> [--store <store>] [--yes]`,
+      which first asks that the Mac's access key be deleted at the provider, and `roam join <store> [--recovery-key]`.
+      `--store` names the store when the Mac has more than one.
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
-      Mac has a recovery key of its own or osmatesd can't tell,
+      Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
       `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
@@ -811,15 +855,15 @@ date: 2026-12-17
       seconds of that read, which point 9's step 6 waits out.
     - No provider lifecycle rule deletes: the provider can't tell which objects a manifest names.
 26. **Errors** ([ADR-0104](0104-shared-errors-and-recovery-actions.md)): `ServiceError.roaming(RoamingProblem)`.
-    - **The store:** `storeLacksConditionalWrites`, `storeIsPublic`, `storeRefused(code)`, `storeUnavailable` and
-      `storeDamaged`.
+    - **The store:** `unknownStore`, a name this Mac has no store by, `storeLacksConditionalWrites`, `storeIsPublic`,
+      `storeRefused(code)`, `storeUnavailable` and `storeDamaged`.
       - A refusal and an endpoint or bucket the client won't use are `storeRefused`, with the provider's error code.
         For `RequestTimeTooSkewed` it says that this Mac's clock is off.
       - A failed connection, and a 429 or 5xx at the last attempt, are `storeUnavailable`.
     - **The machine's Mac:** `onAnotherMac(mac:since:)`, `movedAway`, `parked`, `writeUnresolved`, `rollbackRefused`
       and `manifestTooNew`.
-    - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterUnverified`, `objectUnverified`,
-      `notARecipient` and `recoveryKeyInvalid`.
+    - **Macs and keys:** `deviceNotApproved`, `rosterRollback`, `rosterUnverified`, `rosterReplaced`, `rosterTooNew`,
+      `objectUnverified`, `notARecipient` and `recoveryKeyInvalid`.
     - **Kept:** `ServiceError.machineIdentifierInUse` for an identifier the library holds (point 8).
     - In every edition, outside `roaming`: `tpmKeyUnavailable`, `tpmStateMissing`, `tpmChoiceRequired` for a clone
       of a machine with a TPM that names neither choice, and `recoveryKeyRefused` for a recovery key that opens neither

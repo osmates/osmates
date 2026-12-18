@@ -370,6 +370,19 @@ date: 2026-12-17
 8. **Moving a machine here.** `roam move-here`, on a Mac of the roster, of a parked machine.
    1. **Prefetch,** read-only and at any time, also while another Mac has the machine: the chunks of the newest
       manifest that the Mac's index lacks.
+      - The manifest is the one the pointer names. A chunk counts as held when the bundle's index names it at the same
+        place. An index another Mac made, or of another epoch or chunk size, names no chunk of it, so nothing is
+        prefetched for that bundle and step 5 hashes its disks. For a machine the library lacks, every chunk but a
+        chunk of zeros is fetched.
+      - The chunks stay sealed as the store keeps them, in osmatesd's caches, which Time Machine leaves out and the
+        system may empty: `~/Library/Caches/OSMates/Roaming/<roamingID>/<chunkID>`. Each machine keeps one
+        checkpoint's: a prefetch of a newer one deletes the rest. Step 5 opens each as it opens the store's, and reads a
+        chunk that doesn't open from the store.
+      - `roam prefetch <machine>` runs it as a job, and `roam move-here` runs it before step 2, so the pointer names
+        this Mac only for what is left. In a move, a store that refuses the manifest or lacks a chunk stops the move
+        before the pointer moves; a cache volume short of room leaves step 5 to read every chunk from the store, where
+        `roam prefetch` refuses with `insufficientSpace`. A move that ends, `roam disable` and `roam store remove`
+        delete the machine's chunks. `roam status` shows how much a machine has prefetched.
    2. **The pointer:** parked to this Mac, with `sequence + 1` (point 6), once the rollback check of `manifests/`
       passed and step 3 took the manifest it names, so that a checkpoint this Mac can't take never moves the pointer.
       A pointer that names another Mac stops the move with `onAnotherMac(mac:since:)` and offers a forced move
@@ -574,6 +587,16 @@ date: 2026-12-17
       - **A Mac with no key of its own** may use its store's for its machines that don't roam. When a newer roster
         names another recovery recipient, the Mac asks the person before it puts that one in its local key
         protectors: another Mac of the roster chose it.
+        - The store's recipient this Mac uses is a third item beside the others, account the ID and ` store recovery`,
+          with the store's name. It covers the Mac's machines that don't roam, a creation's included, as the Mac's own
+          would, and the Mac's own replaces it once made.
+        - The Mac takes a key the person gave it at once: one that makes a store, a `roam join --recovery-key`, or a
+          `recovery-key create --store` on this Mac. One store's at a time: while it uses one, another store's key is
+          never offered.
+        - A key another Mac chose, a first one after an approved join or a newer roster's, waits as an offer in
+          osmatesd's defaults, one at a time, with the store and the roster that names it. osmatesd's status carries
+          it, `osmates status` shows it, and `recovery-key use --store <store>` takes the newest roster's key and seals
+          the machines that don't roam to it. Making the Mac's own key, or removing the store, ends the offer.
       - **Making one.** The command line and the app make the key and show it before osmatesd keeps its recipient, so no
         key is kept that the person never saw, whatever fails after. osmatesd keeps it in the keychain first, a failure
         leaving the Mac as it was, then puts it in each local key protector this Mac opens, a creation's included, and
@@ -833,7 +856,7 @@ date: 2026-12-17
     - **Machines:**
       - `roam enable <machine> <store>`: the first checkpoint, with this Mac as the machine's Mac, or the pointer made
         again after `storeDamaged` (point 6);
-      - `roam checkpoint <machine>`, `roam park <machine>`, and
+      - `roam checkpoint <machine>`, `roam park <machine>`, `roam prefetch <roamingID|name>` (point 8 step 1), and
         `roam move-here <roamingID|name> [<name>] [--volume <volume>] [--force]`;
       - `roam status [<machine>] [--json]`: this Mac's roaming machines, and the machines of its stores it can open;
       - `roam disable <machine>`: the machine leaves the store and stays here as a machine that doesn't roam;
@@ -845,7 +868,8 @@ date: 2026-12-17
       `--store` names the store when the Mac has more than one.
     - **Every edition:** `osmates recovery-key create [--replace] [--store <store>]`, which needs `--replace` when the
       Mac has a recovery key of its own or osmatesd can't tell, and always with `--store`, since a store has one,
-      `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
+      `osmates recovery-key use --store <store>`, which seals a Mac's machines that don't roam to its store's key
+      (point 15), `osmates vm authorize <machine> --recovery-key|--new-tpm`, which refuses a roaming machine, and
       `osmates vm clone <machine> <name> --tpm copy|replace`.
     - A recovery key is read from standard input, or the terminal without echo, never from an argument.
     - The trail records the store's name, the `roamingID`, the sequence and the manifest's digest, never a secret.

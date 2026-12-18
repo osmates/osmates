@@ -19,7 +19,7 @@ extension VirtualMachineSupervisor {
             }
             throw ServiceError.noSuchMachine(name)
         }
-        try Self.refuseTemplate(found)
+        try refuseTemplate(found)
         let id = found.id.description
         let policy = try await egressPolicy(of: id)
         if network == .keepAllowlist, policy.mode == .open {

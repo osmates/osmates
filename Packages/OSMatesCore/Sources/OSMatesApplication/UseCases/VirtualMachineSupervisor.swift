@@ -442,6 +442,12 @@ public actor VirtualMachineSupervisor {
     var guestRestarts: [VirtualMachineID: UUID] = [:]
     // osmatesd's answers to programs in the guest, which `answerGuests(with:)` sets.
     var guestRequests: GuestHostRequests?
+    // Whether a roaming machine starts on this Mac, the mark of its run and its pointer (ADR-0260 points 11, 12, 18 and
+    // 24).
+    var roamingRuns: (any RoamingRuns)?
+    // The starts, reverts and disk growths under way since before their run was noted, which a checkpoint and a park
+    // count as running (ADR-0260 points 12 and 18).
+    var roamingChanges: [VirtualMachineID: Int] = [:]
     // The machines' egress logs and their folder, purged once a day (ADR-0086 decision 16).
     private var egressLogs: (log: any EgressLog, folder: URL)?
     private var egressPurge: Task<Void, Never>?
@@ -517,6 +523,10 @@ public actor VirtualMachineSupervisor {
 
     public func notify(with sink: any MachineEventSink) {
         sinks.append(sink)
+    }
+
+    public func followRoaming(with runs: any RoamingRuns) {
+        roamingRuns = runs
     }
 
     public func answerGuests(with requests: GuestHostRequests) {
@@ -1046,6 +1056,14 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.alreadyRunning(spec.name)
         }
         try refuseWhileBusy(spec.id, name: spec.name, except: firmwareUpdate)
+        // Every start, a resume and a revert that boots among them (ADR-0260 point 12).
+        beginRoamingChange(spec.id)
+        defer { endRoamingChange(spec.id) }
+        if let machine = await library.machine(id: spec.id), machine.roaming != nil {
+            try refuseParked(machine)
+            try await roamingRuns?.allowStart(machine)
+            try await noteRoamingRun(of: machine)
+        }
         // A machine never runs in two workers: one still starting in the framework ends with its worker (ADR-0078).
         if let ending = records[spec.id]?.endingWorker, launcher.isRunning(ending) {
             guard await waitForExit(of: ending, until: now + timing.endingWorkerWait) else {
@@ -1531,6 +1549,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard let status = listed else { throw ServiceError.noSuchMachine(name) }
         var info = MachineInfo(status: status, configuration: configuration)
         if let configuration {
+            info.configuration?.roamingStatus = await roamingRuns?.kept(configuration)
             info.engine = configuration.engineFacts(on: library.host.macOS)
             info.oneDisplay = MachineInfo.oneDisplay(of: configuration, on: library.host.macOS)
         } else if let spec = record?.spec {
@@ -2337,7 +2356,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if let job = growing[configuration.id] {
                 throw ServiceError.diskBeingGrown(configuration.name, job: job)
             }
-            try Self.refuseTemplate(configuration)
+            try refuseTemplate(configuration)
             if let refusal = await suspendedRefusal(of: configuration) {
                 throw refusal
             }
@@ -2963,7 +2982,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let (configuration, record) = try await lookUp(name)
         guard configuration != nil || record != nil else { throw ServiceError.noSuchMachine(name) }
         if let configuration {
-            try Self.refuseTemplate(configuration)
+            try refuseTemplate(configuration)
         }
         let machine = configuration?.name ?? record?.status.name ?? name
         if let needs = USBAvailability.on(library.host.macOS) { throw ServiceError.usbNotNow(machine: machine, needs) }
@@ -2996,7 +3015,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         let (configuration, record) = try await lookUp(name)
         guard configuration != nil || record != nil else { throw ServiceError.noSuchMachine(name) }
         if let configuration {
-            try Self.refuseTemplate(configuration)
+            try refuseTemplate(configuration)
         }
         let machine = configuration?.name ?? record?.status.name ?? name
         if let record, !record.status.state.isFinal {
@@ -3068,7 +3087,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     {
         let machine = try await library.machine(named: name)
         try refuseWhileBusy(machine.id, name: machine.name)
-        try Self.refuseTemplate(machine)
+        try refuseTemplate(machine)
         if isActive(machine.id) {
             throw ServiceError.compactingRunningMachine(machine.name)
         }
@@ -3121,9 +3140,17 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
     }
 
-    static func refuseTemplate(_ machine: MachineConfiguration) throws {
+    // A roaming machine's bundle parked here is refused what a template is (ADR-0260 point 10).
+    nonisolated func refuseTemplate(_ machine: MachineConfiguration) throws {
         if machine.isTemplate {
             throw ServiceError.machineIsTemplate(machine.name)
+        }
+        try refuseParked(machine)
+    }
+
+    nonisolated func refuseParked(_ machine: MachineConfiguration) throws {
+        if library.isParkedHere(machine) {
+            throw ServiceError.roaming(.parked(machine: machine.name))
         }
     }
 
@@ -3137,13 +3164,15 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             throw ServiceError.creationExists(creation.name, interrupted: !isWorkedOn(creation.id))
         }
         let found = try await library.machine(named: name)
+        beginRoamingChange(found.id)
+        defer { endRoamingChange(found.id) }
         let turn = Turn(machine: found.id, kind: .settings)
         await waitForTurn(turn)
         let machine: MachineConfiguration
         do {
             machine = try await library.machine(named: name)
             try refuseWhileBusy(machine.id, name: machine.name)
-            try Self.refuseTemplate(machine)
+            try refuseTemplate(machine)
             if isActive(machine.id) {
                 throw ServiceError.diskGrowsWhileStopped(machine.name)
             }
@@ -3152,6 +3181,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if let refusal = await suspendedRefusal(of: machine) {
                 throw refusal
             }
+            try await noteRoamingRun(of: machine)
         } catch {
             endTurn(turn)
             throw error
@@ -3398,6 +3428,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         do {
             machine = try await library.machine(named: request.machine)
             try refuseWhileBusy(machine.id, name: machine.name)
+            try refuseParked(machine)
             if isActive(machine.id) {
                 throw ServiceError.exportRefused(.running(machine: machine.name))
             }

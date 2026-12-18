@@ -160,14 +160,17 @@ extension VirtualMachineSupervisor {
         var machines: [ListedMachine] = []
         for configuration in configurations {
             let volume = await library.volume(of: configuration)
-            machines.append(
-                ListedMachine(
-                    status: await status(of: configuration), configuration: configuration,
-                    compaction: compacting[configuration.id], ssh: ssh[configuration.id],
-                    space: includingSpace ? await library.space(of: configuration) : nil,
-                    volume: volume?.isStartup == false ? volume?.name : nil,
-                    volumeID: volume?.isStartup == false ? volume?.id : nil,
-                    bundle: library.bundle(of: configuration).url.path, move: moving[configuration.id]))
+            var listed = ListedMachine(
+                status: await status(of: configuration), configuration: configuration,
+                compaction: compacting[configuration.id], ssh: ssh[configuration.id],
+                space: includingSpace ? await library.space(of: configuration) : nil,
+                volume: volume?.isStartup == false ? volume?.name : nil,
+                volumeID: volume?.isStartup == false ? volume?.id : nil,
+                bundle: library.bundle(of: configuration).url.path, move: moving[configuration.id])
+            if configuration.roaming != nil {
+                listed.configuration?.roamingStatus = await roamingRuns?.kept(configuration)
+            }
+            machines.append(listed)
         }
         for machine in offline where !creating.contains(machine.configuration.id) {
             machines.append(

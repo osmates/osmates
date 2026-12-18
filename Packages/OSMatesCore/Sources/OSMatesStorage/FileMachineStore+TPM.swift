@@ -33,6 +33,11 @@ extension FileMachineStore {
         try Self.remove(bundle.replacedKeyProtector)
     }
 
+    public func removeKeyProtectors(in bundle: MachineBundle) async throws {
+        try Self.remove(bundle.keyProtector)
+        try Self.remove(bundle.replacedKeyProtector)
+    }
+
     public func permanentTPMState(in bundle: MachineBundle) async throws -> Data? {
         try Self.readSmall(TPMStatePlaces.permanent(in: bundle.tpmState), limit: TPMStateFile.maximumSize)
     }

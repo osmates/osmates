@@ -10,12 +10,11 @@ public protocol RoamingBundles: Sendable {
     func setRoaming(_ roaming: MachineRoaming?, of machine: VirtualMachineID) async throws
     // The machine key of each epoch its local key protector holds; one is made where a machine without a TPM has none.
     func machineKeys(of machine: VirtualMachineID) async throws -> MachineKeys
-    // The local key protector sealed again with `keys`, to this Mac, the recovery recipient and `recipients`, the
-    // roster's Macs while it roams; the TPM's state, the machine's and its snapshots', sealed again with the newest
-    // epoch's tpmKey when `from` sealed it.
-    func sealKeys(
-        _ keys: MachineKeys, of machine: VirtualMachineID, to recipients: [KeyProtector.Recipient], from: MachineKey?
-    ) async throws
+    // The local key protector sealed again with `keys`, to this Mac and `recipients`, the store's Macs and recovery
+    // recipient while it roams, or to this Mac's own recovery recipient when `recipients` is empty; the TPM's state, the
+    // machine's and its snapshots', that an older epoch of `keys` sealed, sealed again with the newest epoch's tpmKey.
+    func sealKeys(_ keys: MachineKeys, of machine: VirtualMachineID, to recipients: [KeyProtector.Recipient])
+        async throws
     // A snapshot of origin `checkpoint`, taken as a clone of a running machine takes its disks, and opened.
     func checkpoint(_ machine: VirtualMachineID, sequence: UInt64) async throws -> any RoamingCheckpointFiles
     // A staged snapshot of the machine, a new bundle when `machine` is nil, whose disks are cloned from the seed.
@@ -24,6 +23,8 @@ public protocol RoamingBundles: Sendable {
     func park(_ machine: VirtualMachineID, roaming: MachineRoaming) async throws
     func index(of machine: VirtualMachineID) async throws -> RoamingIndex?
     func setIndex(_ index: RoamingIndex?, of machine: VirtualMachineID) async throws
+    // Before each run, after which its disks are no seed until they are hashed again.
+    func noteRun(_ machine: VirtualMachineID) async throws
 }
 
 // A machine of the library, as roaming needs it.

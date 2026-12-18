@@ -13,6 +13,11 @@ public struct MachineRoaming: Codable, Hashable, Sendable {
         self.roamingID = roamingID
         self.mac = mac
     }
+
+    // Parked on a Mac it doesn't name, or on one whose device ID can't be read.
+    public func isParked(on device: String?) -> Bool {
+        mac == nil || mac != device
+    }
 }
 
 // Each disk's chunk IDs as the last checkpoint this Mac sent or received has them, kept in the bundle beside the disks
@@ -101,10 +106,14 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
     public var enabling: Bool
     // After a rollback was answered, the next checkpoint heads every object its manifest names (ADR-0260 point 6).
     public var verifiesObjects: Bool
+    // When this Mac's last write that carried `forcedFrom` settled, which a relaunch within two minutes still re-checks
+    // after (ADR-0260 point 9 step 6).
+    public var forcedWrite: Date?
 
     public init(
         roamingID: String, pointer: Pointer? = nil, highest: UInt64 = 0, manifestSequence: UInt64 = 0,
-        unresolved: [Unresolved] = [], moving: String? = nil, enabling: Bool = false, verifiesObjects: Bool = false
+        unresolved: [Unresolved] = [], moving: String? = nil, enabling: Bool = false, verifiesObjects: Bool = false,
+        forcedWrite: Date? = nil
     ) {
         self.roamingID = roamingID
         self.pointer = pointer
@@ -114,6 +123,7 @@ public struct RoamingMachineState: Codable, Hashable, Sendable {
         self.moving = moving
         self.enabling = enabling
         self.verifiesObjects = verifiesObjects
+        self.forcedWrite = forcedWrite
     }
 }
 
@@ -158,5 +168,19 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.sequence = sequence
         self.checkpointAt = checkpointAt
         self.problem = problem
+    }
+
+    public var line: String {
+        let name = machine ?? roamingID
+        let other = macName ?? mac ?? "another Mac"
+        let checkpoint = sequence.map { ", checkpoint \($0)" } ?? ""
+        return switch place {
+        case .thisMac: "\(name): on this Mac\(checkpoint), in \(store)."
+        case .anotherMac: "\(name): on \(other)\(checkpoint), in \(store)."
+        case .parked: "\(name): parked\(checkpoint), in \(store)."
+        case .fork: "\(name): a fork here, as \(other) took the machine\(checkpoint), in \(store)."
+        case .moving: "\(name): moving here\(checkpoint), from \(store)."
+        case .missing: "\(name): no pointer in \(store)."
+        }
     }
 }

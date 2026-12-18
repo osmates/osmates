@@ -98,7 +98,7 @@ extension Roaming {
             throw ServiceError.roaming(
                 .storeDamaged(store: store, reason: "\(machine.name)'s key in the store isn't this Mac's"))
         }
-        try await library.sealKeys(local, of: bundle.id, to: try recipients(chain.newest), from: nil)
+        try await library.sealKeys(local, of: bundle.id, to: try recipients(chain.newest))
         let sequence = context.record.highest + 1
         holdAwake(machine.name)
         defer { releaseAwake() }
@@ -243,7 +243,7 @@ extension Roaming {
         }
         guard changed else {
             if local.epochs[current.epoch] != current.key {
-                try await seal(local, adding: (current.epoch, current.key), from: nil, bundle: bundle, chain: chain)
+                try await seal(local, adding: (current.epoch, current.key), bundle: bundle, chain: chain)
             }
             return (current.epoch, currentKey)
         }
@@ -254,22 +254,24 @@ extension Roaming {
             signedBy: context.signer)
         let key = try await putKeyProtector(protector, key: made, in: &context)
         guard let nextKey = MachineKey(key) else { throw ServiceError.tpmKeyUnavailable(machine: context.name) }
-        try await seal(local, adding: (next, key), from: currentKey, bundle: bundle, chain: chain)
+        try await seal(local, adding: (next, key), bundle: bundle, chain: chain)
         return (next, nextKey)
     }
 
     private func seal(
-        _ local: MachineKeys, adding epoch: (UInt64, Data), from old: MachineKey?, bundle: RoamingBundle,
-        chain: RosterChain
+        _ local: MachineKeys, adding epoch: (UInt64, Data), bundle: RoamingBundle, chain: RosterChain
     ) async throws {
         var epochs = local.epochs
         epochs[epoch.0] = epoch.1
         guard let keys = MachineKeys(epochs) else { throw ServiceError.tpmKeyUnavailable(machine: bundle.name) }
-        try await library.sealKeys(keys, of: bundle.id, to: try recipients(chain.newest), from: old)
+        try await library.sealKeys(keys, of: bundle.id, to: try recipients(chain.newest))
     }
 
+    // The roster's Macs and its recovery recipient, which covers the store's machines (ADR-0260 point 15).
     func recipients(_ roster: Roster) throws -> [KeyProtector.Recipient] {
-        try roster.macs.map { KeyProtector.Recipient(try $0.agreementKey.agreementKey()) }
+        try roster.macs.map { KeyProtector.Recipient(try $0.agreementKey.agreementKey()) } + [
+            try roster.recovery.recipient()
+        ]
     }
 
     struct Sent {
@@ -383,8 +385,7 @@ extension Roaming {
     // is headed two minutes after that write, since the Mac that lost the machine may delete it until then, and
     // created again from the snapshot when it is gone.
     private func recheck(_ sent: Sent, key: MachineKey, in context: inout MachineContext) async throws {
-        guard let forced = forcedWrites[context.roamingID], sent.began < forced + Self.forcedWindow,
-            !sent.existing.isEmpty
+        guard let forced = forcedWrite(context), sent.began < forced + Self.forcedWindow, !sent.existing.isEmpty
         else { return }
         try await clock.sleep(until: forced + Self.forcedWindow)
         for (objectKey, source) in sent.existing.sorted(by: { $0.key < $1.key }) {
@@ -400,6 +401,16 @@ extension Roaming {
     }
 
     static let forcedWindow = Duration.seconds(120)
+
+    // On this osmatesd's clock; one an earlier osmatesd wrote is counted back from the Mac's clock, a clock that went
+    // back counting the whole window.
+    private func forcedWrite(_ context: MachineContext) -> Duration? {
+        if let forced = forcedWrites[context.roamingID] { return forced }
+        guard let written = context.record.forcedWrite else { return nil }
+        let since = max(clock.date.timeIntervalSince(written), 0)
+        guard since < Self.forcedWindow / .seconds(1) else { return nil }
+        return clock.now - .seconds(since)
+    }
 
     private func finish(_ sent: Sent, sequence: UInt64, bundle: RoamingBundle, in context: inout MachineContext)
         async throws
@@ -422,10 +433,13 @@ extension Roaming {
     private func park(_ name: String, progress: @escaping FileTransfers.Progress) async throws -> RoamingMachineStatus {
         try await editions.require(.machineRoaming, .remove)
         let library = try library
-        let bundle = try await library.machine(named: name)
-        guard let roaming = bundle.configuration.roaming else {
+        guard let roaming = try await library.machine(named: name).configuration.roaming else {
             throw ServiceError.invalidInput("\(name) doesn't roam.")
         }
+        holding.insert(roaming.roamingID)
+        defer { holding.remove(roaming.roamingID) }
+        // Read once held: a start that passed its gate before runs from then on (ADR-0260 point 12).
+        let bundle = try await library.machine(named: name)
         guard !bundle.isRunning, !bundle.isSuspended else {
             throw ServiceError.invalidInput("Shut down \(bundle.name) before parking it.")
         }
@@ -466,7 +480,14 @@ extension Roaming {
         progress: @escaping FileTransfers.Progress
     ) async throws -> RoamingMachineStatus {
         try await editions.require(.machineRoaming, .add)
-        var (context, bundle) = try await find(machine)
+        var (context, found) = try await find(machine)
+        holding.insert(context.roamingID)
+        defer { holding.remove(context.roamingID) }
+        // Read once held, as a park does.
+        var bundle: RoamingBundle?
+        if found != nil {
+            bundle = try await library.machine(roamingID: context.roamingID)
+        }
         if let bundle, bundle.isRunning || bundle.isSuspended {
             throw ServiceError.invalidInput("Shut down \(bundle.name) before moving the machine here.")
         }
@@ -749,7 +770,7 @@ extension Roaming {
             var epochs = try await storeKeys(context).reduce(into: [UInt64: Data]()) { $0[$1.epoch] = $1.key }
             epochs[manifest.epoch] = keyData
             guard let keys = MachineKeys(epochs) else { throw ServiceError.tpmKeyUnavailable(machine: context.name) }
-            try await library.sealKeys(keys, of: machine, to: try recipients(context.session.chain().newest), from: nil)
+            try await library.sealKeys(keys, of: machine, to: try recipients(context.session.chain().newest))
             try await library.setIndex(
                 RoamingIndex(
                     device: context.me, epoch: manifest.epoch, sequence: manifest.sequence, manifest: target.digest,
@@ -813,15 +834,25 @@ extension Roaming {
         -> MachineConfiguration
     {
         let data = try await openFile(file, key: key, in: context)
+        let configuration: MachineConfiguration
         do {
-            return try JSONDecoder().decode(
-                MachineConfiguration.self, from: MachineConfigurationMigration.migrated(data))
+            configuration = try MachineConfiguration.decode(data)
         } catch {
             throw ServiceError.roaming(
                 .objectUnverified(
                     store: context.store, key: RoamingObjectKey.file(context.roamingID, file.digest),
                     reason: "its settings don't read"))
         }
+        // As a pulled template's are (ADR-0186).
+        do {
+            try configuration.validate()
+        } catch {
+            throw ServiceError.roaming(
+                .objectUnverified(
+                    store: context.store, key: RoamingObjectKey.file(context.roamingID, file.digest),
+                    reason: "its settings aren't valid"))
+        }
+        return configuration
     }
 
     func openFile(_ file: RoamingManifest.File, key: MachineKey, in context: MachineContext) async throws -> Data {
@@ -967,7 +998,7 @@ extension Roaming {
             checkpointAt: kept?.checkpointAt, problem: problem)
     }
 
-    private static func place(_ mac: String?, bundle: RoamingBundle?, record: RoamingMachineState, me keys: DeviceKeys)
+    static func place(_ mac: String?, bundle: RoamingBundle?, record: RoamingMachineState, me keys: DeviceKeys)
         -> RoamingMachineStatus.Place
     {
         let me = keys.deviceID.hexText
@@ -989,6 +1020,8 @@ extension Roaming {
         guard let roaming = bundle.configuration.roaming else {
             throw ServiceError.invalidInput("\(name) doesn't roam.")
         }
+        holding.insert(roaming.roamingID)
+        defer { holding.remove(roaming.roamingID) }
         var context = try await context(roaming.store, roamingID: roaming.roamingID, name: bundle.name)
         guard roaming.mac == context.me || context.record.enabling else {
             throw ServiceError.roaming(.parked(machine: bundle.name))
@@ -1011,7 +1044,7 @@ extension Roaming {
         for object in try await list(RoamingObjectKey.machine(context.roamingID), in: context.session) {
             try await context.session.store.delete(object.key)
         }
-        try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [], from: nil)
+        try await library.sealKeys(try await library.machineKeys(of: bundle.id), of: bundle.id, to: [])
         try await library.setIndex(nil, of: bundle.id)
         try await library.setRoaming(nil, of: bundle.id)
         try forget(context.roamingID, in: context.store)

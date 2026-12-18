@@ -18,6 +18,8 @@ public actor MachineLibrary {
     let deviceKeyStore: any DeviceKeyStore
     // Whether this Mac has its own recovery key, once the keychain said so (ADR-0260 point 15).
     nonisolated let recoveryKeyMade = Mutex<Bool?>(nil)
+    // This Mac's device ID, once the keychain gave it, which a roaming machine's bundle names (ADR-0260 point 12).
+    nonisolated let deviceID = Mutex<String?>(nil)
     // What a Windows machine's region, keyboards and time zone start from (ADR-0115).
     let hostLocale: any HostLocaleSource
     // Reads another app's machine in a process of its own (ADR-0117), and writes a disk into a file of the person's

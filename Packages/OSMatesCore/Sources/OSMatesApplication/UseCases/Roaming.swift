@@ -32,6 +32,19 @@ public actor Roaming: RoamingService {
     // When this Mac's write of a pointer with `forcedFrom` landed, by roamingID (ADR-0260 point 9 step 6).
     var forcedWrites: [String: Duration] = [:]
     var awakeHolds = 0
+    // The machines' requests queued or running, and the roamingIDs a park, a move or a disable holds, which no start
+    // takes meanwhile.
+    var machineWork = 0
+    var holding: Set<String> = []
+    // Each machine's queued or running requests, as the person named it.
+    var machineRequests: [String: Int] = [:]
+    let log: @Sendable (String) -> Void
+    // The machines' state events, which a checkpoint at shutdown and the reads of a running machine's pointer follow
+    // (ADR-0260 points 9 and 11).
+    let stateEvents: AsyncStream<VirtualMachineEvent>
+    let stateIncoming: AsyncStream<VirtualMachineEvent>.Continuation
+    var runStates: [VirtualMachineID: VirtualMachineState] = [:]
+    var runReads: [VirtualMachineID: Task<Void, Never>] = [:]
 
     // `build` names this OSMates build, whose probe runs again once it changes, and `version` is its version, which a
     // manifest's oldest reader is compared with.
@@ -41,7 +54,7 @@ public actor Roaming: RoamingService {
         build: String, version: String = "0", audit: (any AuditRecorder)? = nil, bundles: (any RoamingBundles)? = nil,
         settings: (any RoamingSettings)? = nil, clock: RoamingClock = RoamingClock(ContinuousClock()),
         awake: (any IdleSleepPrevention)? = nil, libtpmsProfiles: Set<String> = [],
-        chunkSize: Int = RoamingManifest.chunkSize
+        chunkSize: Int = RoamingManifest.chunkSize, log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.deviceKeys = deviceKeys
         self.host = host
@@ -58,6 +71,9 @@ public actor Roaming: RoamingService {
         self.awake = awake
         self.libtpmsProfiles = libtpmsProfiles
         self.chunkSize = chunkSize
+        self.log = log
+        (stateEvents, stateIncoming) = AsyncStream.makeStream(
+            of: VirtualMachineEvent.self, bufferingPolicy: .bufferingNewest(2000))
     }
 
     public func roaming(_ request: RoamingRequest) async throws -> RoamingReply {
@@ -68,20 +84,50 @@ public actor Roaming: RoamingService {
     public func roaming(_ request: RoamingRequest, progress: @escaping FileTransfers.Progress) async throws
         -> RoamingReply
     {
-        let isMachines = request.machine != nil || request.isAboutMachines
-        let previous = isMachines ? machineTail : tail
-        let task = Task { () async throws -> RoamingReply in
+        guard request.machine != nil || request.isAboutMachines else {
+            let previous = tail
+            let task = Task { () async throws -> RoamingReply in
+                await previous?.value
+                return try await self.serve(request)
+            }
+            tail = Task { _ = await task.result }
+            return try await task.value
+        }
+        let machine = request.machine
+        if let machine {
+            machineRequests[machine, default: 0] += 1
+        }
+        defer {
+            if let machine {
+                machineRequests[machine] = machineRequests[machine].flatMap { $0 > 1 ? $0 - 1 : nil }
+            }
+        }
+        return try await onMachineTail { try await self.serveMachines(request, progress: progress) }
+    }
+
+    // After the machines' requests before it, which count until they end.
+    func onMachineTail<Value: Sendable>(_ body: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        let previous = machineTail
+        machineWork += 1
+        let task = Task { () async throws -> Value in
             await previous?.value
-            return isMachines
-                ? try await self.serveMachines(request, progress: progress) : try await self.serve(request)
+            try Task.checkCancellation()
+            return try await body()
         }
-        let next = Task { _ = await task.result }
-        if isMachines {
-            machineTail = next
-        } else {
-            tail = next
+        machineTail = Task {
+            _ = await task.result
+            self.endMachineWork()
         }
-        return try await task.value
+        // A job's cancel reaches the request.
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private func endMachineWork() {
+        machineWork -= 1
     }
 
     func serve(_ request: RoamingRequest) async throws -> RoamingReply {

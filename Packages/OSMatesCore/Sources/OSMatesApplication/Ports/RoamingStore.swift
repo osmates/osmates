@@ -88,14 +88,19 @@ public protocol RoamingSettings: Sendable {
 public struct RoamingClock: Sendable {
     private let elapsed: @Sendable () -> Duration
     private let sleeper: @Sendable (Duration) async throws -> Void
+    private let wall: @Sendable () -> Date
 
-    public init<C: Clock<Duration>>(_ clock: C) {
+    public init<C: Clock<Duration>>(_ clock: C, date: @escaping @Sendable () -> Date = { .now }) {
         let start = clock.now
         elapsed = { start.duration(to: clock.now) }
         sleeper = { try await clock.sleep(until: start.advanced(by: $0), tolerance: nil) }
+        wall = date
     }
 
     public var now: Duration { elapsed() }
+
+    // The Mac's clock, for what outlives osmatesd.
+    public var date: Date { wall() }
 
     public func sleep(until deadline: Duration) async throws {
         try await sleeper(deadline)

@@ -173,8 +173,12 @@ extension Roaming {
         context.record.pointer = Self.kept(pointer, signed, etag: etag, written: true)
         context.record.highest = max(context.record.highest, pointer.sequence)
         context.record.unresolved = []
+        let forced = pointer.mac == context.me && (kind == .forcedMove || pointer.forcedFrom != nil)
+        if forced {
+            context.record.forcedWrite = clock.date
+        }
         try keep(context)
-        if pointer.mac == context.me, kind == .forcedMove || pointer.forcedFrom != nil {
+        if forced {
             forcedWrites[context.roamingID] = clock.now
         }
         audit?.note(

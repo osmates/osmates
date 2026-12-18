@@ -120,9 +120,9 @@ public final class FakeRoamingBundles: RoamingBundles {
         }
     }
 
-    public func sealKeys(
-        _ keys: MachineKeys, of machine: VirtualMachineID, to recipients: [KeyProtector.Recipient], from: MachineKey?
-    ) async throws {
+    public func sealKeys(_ keys: MachineKeys, of machine: VirtualMachineID, to recipients: [KeyProtector.Recipient])
+        async throws
+    {
         try changing(machine) { machine in
             machine.keys = keys
             machine.recipients = recipients.map(\.kid)
@@ -140,7 +140,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var settings = taken.configuration.forImage()
         settings.roaming = nil
         var files = taken.files
-        files[RoamingFileName.configuration] = try JSONEncoder().encode(settings)
+        files[RoamingFileName.configuration] = try settings.encoded()
         let configuration = taken.configuration
         return Checkpoint(
             owner: self,
@@ -182,6 +182,10 @@ public final class FakeRoamingBundles: RoamingBundles {
             machine.index = index
             machine.ranSinceIndex = false
         }
+    }
+
+    public func noteRun(_ machine: VirtualMachineID) async throws {
+        try changing(machine) { $0.ranSinceIndex = true }
     }
 
     func changing<T>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {

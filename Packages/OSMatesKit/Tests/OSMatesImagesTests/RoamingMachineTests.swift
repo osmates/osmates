@@ -19,9 +19,8 @@ import Testing
     @discardableResult
     static func linux(_ name: String, on mac: Mac, chunks: [UInt8?]) -> VirtualMachineID {
         let configuration = MachineConfiguration(
-            name: name, operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30,
-            diskSize: UInt64(chunks.count * chunk), network: .nat(macAddress: .randomLocallyAdministered()),
-            account: GuestAccount(user: "me"))
+            name: name, operatingSystem: .linux, cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+            network: .nat(macAddress: .randomLocallyAdministered()), account: GuestAccount(user: "me"))
         mac.library.add(
             FakeRoamingBundles.Machine(
                 configuration: configuration, disks: ["disk.img": disk(chunks)],
@@ -109,8 +108,9 @@ import Testing
         #expect(arrived.files[RoamingFileName.nvram] == Data("nvram".utf8))
         #expect(arrived.snapshots == [.received(sequence: 2)] && arrived.generationIDs == 1)
         #expect(arrived.configuration.roaming?.mac == bMac && arrived.index?.manifest == left.index?.manifest)
-        let kids = try RoamingTests.chain(fake).newest.macs.map(\.kid)
-        #expect(Set(arrived.recipients) == Set(kids))
+        let roster = try RoamingTests.chain(fake).newest
+        let kids = roster.macs.map(\.kid) + [try roster.recovery.recipient().kid]
+        #expect(Set(arrived.recipients) == Set(kids), "the store's Macs and its recovery recipient")
         #expect(try await a.status().map(\.place) == [.anotherMac])
         #expect(try await b.status().map(\.place) == [.thisMac])
     }
@@ -303,6 +303,36 @@ import Testing
 
         #expect(saved.sequence == 3 && a.record(roamingID)?.unresolved == [])
         #expect(try Self.pointer(fake, roamingID).sequence == 3)
+    }
+
+    // A refusal after an attempt whose answer was lost leaves the write unresolved, since the store may have taken it:
+    // a start the store can't be asked about waits (ADR-0260 points 6 and 12).
+    @Test func aParkRefusedAfterALostAnswerStaysUnresolved() async throws {
+        let a = Mac("Studio")
+        let fake = try await Self.store(a)
+        let id = Self.linux("box", on: a, chunks: [1])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        let key = Self.pointerKey(roamingID)
+        // The park's last checkpoint lands; its own write is the second.
+        fake.before("PUT", at: key) {
+            fake.before("PUT", at: key) {
+                fake.failNext([.lostAnswer(committed: true), .status(403)], method: "PUT", at: key)
+            }
+        }
+
+        let refused = await Self.problem { try await a.park("box") }
+
+        guard case .storeRefused(_, 403, _, _) = refused else {
+            Issue.record("\(String(describing: refused))")
+            return
+        }
+
+        #expect(a.record(roamingID)?.unresolved.first?.kind == .park)
+        fake.failNext(Array(repeating: .status(503), count: 4), method: "GET", at: key)
+        let configuration = try #require(a.library.machine(id)?.configuration)
+        let start = await Self.problem { try await a.roaming.allowStart(configuration) }
+        #expect(start == .writeUnresolved(store: "home", machine: "box"))
     }
 
     @Test func aDeletedPointerIsStoreDamagedAndEnableMakesItAgainAboveTheHighest() async throws {
@@ -545,8 +575,8 @@ import Testing
         #expect(fake.object(at: RoamingTests.key(RoamingObjectKey.keyProtector(roamingID, epoch: 2))) != nil)
         #expect(a.library.machine(id)?.keys?.epochs.keys.sorted() == [1, 2])
         #expect(a.library.machine(id)?.index?.epoch == 2)
-        let kid = try a.device.recipient.kid
-        #expect(a.library.machine(id)?.recipients == [kid])
+        let recovery = try RoamingTests.chain(fake).newest.recovery.recipient().kid
+        #expect(a.library.machine(id)?.recipients == [try a.device.recipient.kid, recovery])
     }
 
     // Something at the next epoch's key protector that doesn't verify is replaced, with If-Match (ADR-0260 point 14).

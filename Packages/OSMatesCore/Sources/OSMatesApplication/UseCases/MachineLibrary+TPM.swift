@@ -105,14 +105,16 @@ extension MachineLibrary {
     }
 
     // `recovery-key create`: this Mac's own recovery recipient, which every local key protector this Mac opens is
-    // sealed to again, in place of the one it had, a creation's in its staging bundle included (ADR-0260 point 15).
-    // Once the keychain keeps it, nothing throws: the caller shows the key, which some machines are sealed to, and names
-    // the machines that keep the one they had.
+    // sealed to again, in place of the one it had, a creation's in its staging bundle included (ADR-0260 point 15). A
+    // roaming machine's is its store's. Once the keychain keeps it, nothing throws: the caller shows the key, which some
+    // machines are sealed to, and names the machines that keep the one they had.
     public func setRecoveryRecipient(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
         guard (try? recipient.agreementKey.agreementKey()) != nil, (try? recipient.signingKey.signingKey()) != nil
         else { throw ServiceError.invalidInput("That recovery key's public halves are not P-256 keys.") }
         let covered =
-            try await machines().filter(\.hasTPM).map { ($0.id, $0.name, store.bundle(for: $0.id)) }
+            try await machines().filter { $0.hasTPM && $0.roaming == nil }.map {
+                ($0.id, $0.name, store.bundle(for: $0.id))
+            }
             + creations().map { ($0.id, $0.name, store.stagingBundle(for: $0.id)) }
         try mapStorageErrors { try deviceKeyStore.setRecoveryRecipient(recipient) }
         recoveryKeyMade.withLock { $0 = true }
@@ -226,29 +228,31 @@ extension MachineLibrary {
 
     // MARK: - Key protectors
 
-    private func recoveryRecipient() throws -> RecoveryRecipient? {
+    func recoveryRecipient() throws -> RecoveryRecipient? {
         try mapStorageErrors { try deviceKeyStore.recoveryRecipient() }
     }
 
-    private func deviceKeys() throws -> DeviceKeys {
+    func deviceKeys() throws -> DeviceKeys {
         try mapStorageErrors { try deviceKeyStore.deviceKeys() }
     }
 
-    // Signed by this Mac, sealed to it and to the recovery recipient.
-    private func sealKeyProtector(_ keys: MachineKeys, of id: VirtualMachineID, recovery: RecoveryRecipient?) throws
-        -> Data
-    {
+    // Signed by this Mac, sealed to it, to the recovery recipient and to `others`, a roaming machine's Macs.
+    func sealKeyProtector(
+        _ keys: MachineKeys, of id: VirtualMachineID, recovery: RecoveryRecipient?,
+        others: [KeyProtector.Recipient] = []
+    ) throws -> Data {
         let device = try deviceKeys()
         return try mapStorageErrors {
-            try KeyProtector.seal(
-                keys, machine: id, to: [device.recipient] + (recovery.map { [try $0.recipient()] } ?? []),
-                signedBy: device.signingKey
-            ).encoded()
+            var recipients = [device.recipient] + (try recovery.map { [try $0.recipient()] } ?? [])
+            for other in others where !recipients.contains(where: { $0.kid == other.kid }) {
+                recipients.append(other)
+            }
+            return try KeyProtector.seal(keys, machine: id, to: recipients, signedBy: device.signingKey).encoded()
         }
     }
 
     // One this Mac or its recovery recipient signed for this machine, with this Mac among its recipients.
-    private func openedKeys(_ json: Data, of id: VirtualMachineID) throws -> MachineKeys? {
+    func openedKeys(_ json: Data, of id: VirtualMachineID) throws -> MachineKeys? {
         let device = try deviceKeys()
         let signers = [device.signerKID, try recoveryRecipient()?.signerKID].compactMap(\.self)
         guard let protector = try? KeyProtector(json: json), protector.machine == id,

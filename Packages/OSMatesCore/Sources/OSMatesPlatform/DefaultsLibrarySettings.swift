@@ -60,3 +60,23 @@ extension DefaultsLibrarySettings: ImageCacheSettings {
         defaults?.set(data, forKey: Self.imageCacheKey)
     }
 }
+
+// On until the person turns it off; the store keeps 7 checkpoints of each machine unless the defaults name another
+// count (ADR-0260 points 9 and 25).
+extension DefaultsLibrarySettings: RoamingSettings {
+    public static let checkpointsAtShutdownKey = "CheckpointsAtShutdown"
+    public static let keptCheckpointsKey = "KeptCheckpoints"
+
+    public var checkpointsAtShutdown: Bool {
+        defaults?.object(forKey: Self.checkpointsAtShutdownKey) as? Bool ?? true
+    }
+
+    public func setCheckpointsAtShutdown(_ on: Bool) {
+        defaults?.set(on, forKey: Self.checkpointsAtShutdownKey)
+    }
+
+    public var keptCheckpoints: Int {
+        let kept = defaults?.integer(forKey: Self.keptCheckpointsKey) ?? 0
+        return kept > 0 ? kept : 7
+    }
+}

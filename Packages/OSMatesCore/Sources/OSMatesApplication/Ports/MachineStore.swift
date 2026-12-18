@@ -55,6 +55,8 @@ public protocol MachineStore: Sendable {
     func replacedKeyProtector(in bundle: MachineBundle) async throws -> Data?
     func keepReplacedKeyProtector(_ json: Data, in bundle: MachineBundle) async throws
     func removeReplacedKeyProtector(in bundle: MachineBundle) async throws
+    // Both, as a park deletes them (ADR-0260 point 10).
+    func removeKeyProtectors(in bundle: MachineBundle) async throws
     // Each sealed file and volatile state `old` opens, sealed with `new` in its place; how many it sealed again.
     func resealTPMState(in bundle: MachineBundle, from old: TPMSeal, to new: TPMSeal) async throws -> Int
     // libtpms's permanent state as its tpm folder holds it; nil when it has none.

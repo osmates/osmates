@@ -400,10 +400,46 @@
         "output": "schemas/0/cli/remote/tokens.json"
       },
       {
+        "command": "roam checkpoint",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/checkpoint.json"
+      },
+      {
         "command": "roam devices list",
         "exitStatuses": [],
         "form": "value",
         "output": "schemas/0/cli/roam/devices/list.json"
+      },
+      {
+        "command": "roam disable",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/disable.json"
+      },
+      {
+        "command": "roam enable",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/enable.json"
+      },
+      {
+        "command": "roam move-here",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/move-here.json"
+      },
+      {
+        "command": "roam park",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/park.json"
+      },
+      {
+        "command": "roam status",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/status.json"
       },
       {
         "command": "run",

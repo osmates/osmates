@@ -41,6 +41,52 @@
       ],
       "type": "string"
     },
+    "CommandLineError.Action": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "destructive",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "CommandLineError.Body": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/CommandLineError.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
     "CredentialExpiry": {
       "oneOf": [
         {
@@ -235,6 +281,9 @@
     },
     "EgressRule": {
       "type": "string"
+    },
+    "Explanation": {
+      "$ref": "#/$defs/CommandLineError.Body"
     },
     "FirmwareRecord": {
       "properties": {
@@ -890,6 +939,14 @@
       ],
       "type": "object"
     },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
     "ProcessorModel": {
       "properties": {
         "clockSpeed": {
@@ -947,6 +1004,56 @@
         "on",
         "video",
         "trajectory"
+      ],
+      "type": "string"
+    },
+    "RoamingMachineStatus": {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
       ],
       "type": "string"
     },
@@ -1525,6 +1632,9 @@
     },
     "roaming": {
       "$ref": "#/$defs/MachineRoaming"
+    },
+    "roamingStatus": {
+      "$ref": "#/$defs/RoamingMachineStatus"
     },
     "rosetta": {
       "type": "boolean"

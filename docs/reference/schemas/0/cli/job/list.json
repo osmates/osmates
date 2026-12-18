@@ -1453,7 +1453,8 @@
         "update-firmware",
         "move-image-cache",
         "template-push",
-        "template-pull"
+        "template-pull",
+        "roam"
       ],
       "type": "string"
     },
@@ -1878,6 +1879,25 @@
           },
           "required": [
             "pulled"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "roamed": {
+              "properties": {
+                "status": {
+                  "$ref": "#/$defs/RoamingMachineStatus"
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "roamed"
           ],
           "type": "object"
         }
@@ -2507,6 +2527,9 @@
         "roaming": {
           "$ref": "#/$defs/MachineRoaming"
         },
+        "roamingStatus": {
+          "$ref": "#/$defs/RoamingMachineStatus"
+        },
         "rosetta": {
           "type": "boolean"
         },
@@ -3039,6 +3062,56 @@
         "status"
       ],
       "type": "object"
+    },
+    "RoamingMachineStatus": {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
+      ],
+      "type": "string"
     },
     "RunResult": {
       "properties": {

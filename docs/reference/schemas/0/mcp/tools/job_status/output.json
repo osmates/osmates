@@ -1384,6 +1384,9 @@
         "roaming": {
           "$ref": "#/$defs/MachineRoaming"
         },
+        "roamingStatus": {
+          "$ref": "#/$defs/RoamingMachineStatus"
+        },
         "rosetta": {
           "type": "boolean"
         },
@@ -1859,6 +1862,56 @@
         "on",
         "video",
         "trajectory"
+      ],
+      "type": "string"
+    },
+    "RoamingMachineStatus": {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
+    "RoamingMachineStatus.Place": {
+      "enum": [
+        "thisMac",
+        "anotherMac",
+        "parked",
+        "fork",
+        "moving",
+        "missing"
       ],
       "type": "string"
     },
@@ -3099,6 +3152,9 @@
         },
         "roaming": {
           "$ref": "#/$defs/MachineRoaming"
+        },
+        "roamingStatus": {
+          "$ref": "#/$defs/RoamingMachineStatus"
         },
         "rosetta": {
           "type": "boolean"
@@ -5112,6 +5168,50 @@
         "template"
       ],
       "title": "pulled",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "checkpointAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "mac": {
+          "type": "string"
+        },
+        "macName": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/RoamingMachineStatus.Place"
+        },
+        "problem": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "place",
+        "roamingID",
+        "store"
+      ],
+      "title": "roamed",
       "type": "object"
     }
   ],

@@ -14556,6 +14556,353 @@
               "osmates",
               "roam"
             ]
+          },
+          {
+            "abstract": "Send a machine's first checkpoint to a store, with this Mac as the machine's Mac.",
+            "arguments": [
+              {
+                "abstract": "The machine.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "The store, as `osmates roam store add` named it.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "store"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "enable",
+            "discussion": "After it, the machine starts only on the Mac that has it, which a park and a move here change. A machine whose pointer the store lost has it made again here, one above the newest sequence this Mac kept. A stopped enable goes on from what the store has when you run it again.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Send what changed in a roaming machine since its last checkpoint.",
+            "arguments": [
+              {
+                "abstract": "The machine.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "checkpoint",
+            "discussion": "A running machine's disks are taken as a clone of it takes them. A stopped checkpoint goes on from what the store has when you run it again.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Send a last checkpoint of a shut-down machine and leave it to any Mac of its store.",
+            "arguments": [
+              {
+                "abstract": "The machine.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "park",
+            "discussion": "The machine's TPM state and key protector leave this Mac; its disks stay, which a move back here takes as its seed. Until then this Mac refuses to start, change or snapshot it.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Move a parked machine to this Mac, or take it from a Mac that is away with --force.",
+            "arguments": [
+              {
+                "abstract": "The machine's roamingID, or its name here or in the store.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "The name of a machine this Mac's library doesn't have yet.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "name"
+              },
+              {
+                "abstract": "The volume of a machine this Mac's library doesn't have yet.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "volume"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "volume"
+                },
+                "shouldDisplay": true,
+                "valueName": "volume"
+              },
+              {
+                "abstract": "Take the machine from its Mac.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "force"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "force"
+                },
+                "shouldDisplay": true,
+                "valueName": "force"
+              },
+              {
+                "abstract": "Do not ask first.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "yes"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "yes"
+                },
+                "shouldDisplay": true,
+                "valueName": "yes"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "move-here",
+            "discussion": "Only what this Mac's copy lacks comes from the store. A stopped move goes on when you run it again. --force takes the machine from its Mac as of its last checkpoint: what that Mac did since is lost to this copy, and a copy running there goes on until that Mac reads the pointer. Without --yes, it asks first.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "List this Mac's roaming machines and the machines of its stores.",
+            "arguments": [
+              {
+                "abstract": "Only this machine, by name or roamingID.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "status",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Take a machine out of its store; it stays on this Mac as a machine that doesn't roam.",
+            "arguments": [
+              {
+                "abstract": "The machine.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "disable",
+            "discussion": "Run it on the machine's Mac. The machine's pointer and objects leave the store.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Turn the checkpoint at each shutdown of a roaming machine's guest on or off.",
+            "arguments": [
+              {
+                "abstract": "on or off.",
+                "allValues": [
+                  "on",
+                  "off"
+                ],
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "on",
+                      "off"
+                    ]
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "setting"
+              }
+            ],
+            "commandName": "checkpoint-at-shutdown",
+            "discussion": "It is on until you turn it off. A forced turn-off, a crash and a suspend take none.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
           }
         ],
         "superCommands": [

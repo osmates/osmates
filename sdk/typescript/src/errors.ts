@@ -152,6 +152,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
     'remoteUnavailable',
     'remoteViewUnavailable',
     'restoreImageRefused',
+    'roaming',
     'rosettaNeededBySavedMemory',
     'rosettaNotOnThisMachine',
     'secureBootNeedsSignedLoader',

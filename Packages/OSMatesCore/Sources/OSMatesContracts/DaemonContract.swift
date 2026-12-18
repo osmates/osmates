@@ -135,6 +135,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case authorizeTPM(machine: String, TPMAuthorization, recoveryKey: Data?)
     case createRecoveryKey(RecoveryRecipient)
     case dismissRecoveryKeyOffer
+    // The person's stores and their Macs, a store's secret and a recovery key among them (ADR-0260 point 22).
+    case roaming(RoamingRequest)
     case createSnapshot(machine: String, name: String?, includingMemory: Bool, force: Bool = false)
     // The person's command line, as `osmates code` opens a session (ADR-0163).
     case snapshotCodeSession(machine: String, agent: CodingAgent)
@@ -401,7 +403,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
             [.app, .person]
         // Never an agent's session, a paired Mac or a worker (ADR-0260 point 24).
-        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer:
+        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer, .roaming:
             [.app, .person]
         case .snapshotCodeSession:
             [.person]
@@ -565,6 +567,7 @@ public enum DaemonReply: Codable, Equatable, Sendable {
     case renderServer(RenderServerIdentifier)
     case tpmKey(Data)
     case recoveryKeyResealing(RecoveryKeyResealing)
+    case roaming(RoamingReply)
     case edition(Entitlement)
     case managedPolicy(ManagedPolicy)
     case account(AccountStatus)

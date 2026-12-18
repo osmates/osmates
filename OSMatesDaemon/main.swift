@@ -208,6 +208,10 @@ let egressFolder = URL.applicationSupportDirectory.appending(path: "OSMates/Egre
 let imageCacheLocation = ImageCacheLocation(
     defaultFolder: ImageCache.defaultDirectory, settings: librarySettings, volumes: SystemVolumes(),
     files: FileImageCacheFiles(), log: { logger.notice("\($0, privacy: .public)") })
+// Secure Enclave keys in osmatesd's access group where its profile allows it, else software keys in the login keychain
+// (ADR-0260 point 15).
+let keychainAccessGroup = KeychainDeviceKeyStore.ownAccessGroup()
+let deviceKeys = KeychainDeviceKeyStore(host: SystemHostIdentity(), accessGroup: keychainAccessGroup)
 let library = MachineLibrary(
     store: store,
     images: ImageCache(
@@ -222,10 +226,7 @@ let library = MachineLibrary(
     importer: MachineImportReader(executable: executable, allow: { try await gate.allowLaunch() }),
     exporter: DiskExport(),
     hostXcode: SystemHostXcode(),
-    // Secure Enclave keys in osmatesd's access group where its profile allows it, else software keys in the login
-    // keychain (ADR-0260 point 15).
-    deviceKeys: KeychainDeviceKeyStore(
-        host: SystemHostIdentity(), accessGroup: KeychainDeviceKeyStore.ownAccessGroup()),
+    deviceKeys: deviceKeys,
     macAccountPolicy: SystemMacAccountPolicy(),
     host: host,
     defaultUser: GuestUserName.suggested(from: NSUserName()),
@@ -469,6 +470,12 @@ let macOSUpdates = MacOSUpdates(
 let machineImages = MachineImages(
     supervisor: supervisor, files: FileMachineImageFiles(store: store),
     registries: OCIRegistries(userAgent: "OSMates/\(version)"), repositories: librarySettings)
+// The person's stores and their Macs, each store's access key beside the device keys (ADR-0260 points 2 to 7).
+let roaming = Roaming(
+    deviceKeys: deviceKeys, host: SystemHostIdentity(), records: FileRoamingRecordStore(),
+    credentials: KeychainRoamingCredentials(host: SystemHostIdentity(), accessGroup: keychainAccessGroup),
+    connector: S3RoamingStores(userAgent: "OSMates/\(version)"), editions: editions, build: installed.own.signature,
+    audit: trail)
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,
     macOSUpdates: macOSUpdates, images: machineImages)
@@ -681,6 +688,7 @@ do {
             views: supervisor, cloud: remote, cloudHelper: remote),
         credentials: supervisor,
         tpmKeys: supervisor,
+        roaming: roaming,
         editions: editions,
         account: account,
         teamReports: teamReports,

@@ -453,6 +453,15 @@ public actor AuditTrail: AuditRecorder {
                 case .failed: AuditOutcome(.failed, text: run.reason)
                 }
             submit(pending)
+        case .roamingSecurity(let event):
+            submit(
+                Pending(
+                    record: record(
+                        .event, by: .osmatesd, op: "roamingSecurityEvent",
+                        detail: [
+                            "store": AuditValue(event.store), "event": AuditValue(event.kind.rawValue),
+                            "roster": AuditValue(event.roster), "reason": AuditValue(event.reason),
+                        ])))
         }
     }
 

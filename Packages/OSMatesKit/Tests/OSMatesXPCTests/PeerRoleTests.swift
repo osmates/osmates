@@ -459,10 +459,11 @@ import Testing
             .createRecoveryKey(
                 RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
             .dismissRecoveryKeyOffer,
+        ] + MessageRoundTripTests.roamingRequests.map(DaemonRequest.roaming) + [
             .start(
                 VirtualMachineSpec(
                     name: "x", cpuCount: 1, memorySize: 512 << 20,
-                    boot: .linuxKernel(LinuxKernelBoot(kernel: URL(filePath: "/k"), commandLine: "")))),
+                    boot: .linuxKernel(LinuxKernelBoot(kernel: URL(filePath: "/k"), commandLine: ""))))
         ] {
             guard case .notPermitted(let denial)? = Self.refusal(await send(request, from: peer)) else {
                 Issue.record("\(request) reached an agent's session.")

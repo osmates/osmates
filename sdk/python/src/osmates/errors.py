@@ -156,6 +156,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "remoteUnavailable",
         "remoteViewUnavailable",
         "restoreImageRefused",
+        "roaming",
         "rosettaNeededBySavedMemory",
         "rosettaNotOnThisMachine",
         "secureBootNeedsSignedLoader",

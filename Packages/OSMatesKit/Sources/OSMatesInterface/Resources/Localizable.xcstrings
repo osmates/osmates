@@ -788,6 +788,9 @@
     "A renewal gives Pro to releases dated from the day you pay." : {
 
     },
+    "A roaming store’s roster changed unexpectedly" : {
+
+    },
     "A script" : {
 
     },
@@ -909,6 +912,9 @@
 
     },
     "Add a passkey" : {
+
+    },
+    "Add a roaming store" : {
 
     },
     "Add a rule that lets this destination through" : {
@@ -1289,6 +1295,9 @@
 
     },
     "Applying…" : {
+
+    },
+    "Approve a Mac for a roaming store" : {
 
     },
     "Apps Only" : {
@@ -2818,6 +2827,9 @@
     "Forget a paired Mac" : {
 
     },
+    "Forget a roaming store" : {
+
+    },
     "Forget “%@”" : {
 
     },
@@ -3650,6 +3662,9 @@
 
     },
     "Job" : {
+
+    },
+    "Join a roaming store" : {
 
     },
     "KVM" : {
@@ -5617,6 +5632,9 @@
     "Remove Shared Folder" : {
 
     },
+    "Remove a Mac from a roaming store" : {
+
+    },
     "Remove a credential" : {
 
     },
@@ -5690,6 +5708,9 @@
 
     },
     "Replace Recovery Key…" : {
+
+    },
+    "Replace a roaming store’s recovery key" : {
 
     },
     "Replace the value" : {
@@ -6871,6 +6892,9 @@
 
     },
     "Terms of Service" : {
+
+    },
+    "Test a roaming store" : {
 
     },
     "Test matrix" : {

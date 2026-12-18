@@ -102,7 +102,40 @@ import Testing
             .createRecoveryKey(
                 RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
             .dismissRecoveryKeyOffer,
+        ] + Self.roamingRequests.map(DaemonRequest.roaming)
+    }
+
+    static let device = String(repeating: "ab", count: 16)
+    static let roamingRequests: [RoamingRequest] = [
+        .addStore(DaemonRequestAuditTests.storeAddition, secret: "s3cr3t", recoveryKey: nil), .testStore("home"),
+        .removeStore("home"), .devices(store: "home"),
+        .approve(device: device, store: nil, fingerprint: "0123456789abcdef"),
+        .removeDevice(device: device, store: "home"), .join(store: "home", recoveryKey: nil),
+        .replaceRecoveryKey(store: "home", recoveryKey: Data(repeating: 1, count: RecoveryKey.size)),
+    ]
+
+    static func roamingReplies() -> [DaemonReply] {
+        let location = DaemonRequestAuditTests.storeAddition.location
+        let fingerprint = DeviceFingerprint(hex: String(repeating: "0f", count: 32))!
+        let summary = RoamingStoreSummary(
+            name: "home", location: location, fingerprint: fingerprint, roster: 3, joined: true)
+        let mac = RoamingDevice(
+            device: device, name: "Studio", fingerprint: fingerprint, keyKind: .secureEnclave, approvedBy: device)
+        let change = RoamingRosterChange(
+            store: "home", roster: 4, resealing: RecoveryKeyResealing(resealed: 1, notResealed: ["win"]))
+        let replies: [RoamingReply] = [
+            .storeAdded(.created(summary)), .storeAdded(.existing(summary)),
+            .storeAdded(.needsRecoveryKey(RoamingStoreSummary(name: "home", location: location))), .store(summary),
+            .devices([
+                RoamingDevices(
+                    store: "home", fingerprint: fingerprint, roster: 3, thisMac: device, macs: [mac],
+                    requests: [RoamingDevice(device: device, name: nil, fingerprint: fingerprint, keyKind: .software)],
+                    problem: ServiceError.roaming(.rosterRollback(store: "home", held: 4)).explanation)
+            ]),
+            .rosterChanged(change), .join(.joined(change)),
+            .join(.requested(store: "home", thisMac: mac, storeFingerprint: fingerprint)), .done,
         ]
+        return replies.map(DaemonReply.roaming) + [.failure(.roaming(.rosterReplaced(store: "home", number: 4)))]
     }
 
     static func replies() throws -> [DaemonReply] {
@@ -209,7 +242,7 @@ import Testing
             .recoveryKeyResealing(RecoveryKeyResealing(resealed: 2, notResealed: ["win"])),
             .seamless(SeamlessState(machine: "win", on: false, windows: 0, apps: 0, reason: "Nobody is signed in.")),
             .launcherIconsWanted(LauncherIconsWanted(wanted: [String(repeating: "b", count: 64)], launchers: ["a"])),
-        ] + trustStates.map(DaemonReply.credentialTrust)
+        ] + trustStates.map(DaemonReply.credentialTrust) + roamingReplies()
     }
 
     static func workerRequests() throws -> [WorkerRequest] {

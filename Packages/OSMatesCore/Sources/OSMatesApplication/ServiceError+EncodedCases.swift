@@ -50,6 +50,7 @@ extension ServiceError: EncodedCases {
         case identifierNotKept, machineIdentifierInUse
         case tpmKeyUnavailable, tpmStateMissing, tpmChoiceRequired, recoveryKeyRefused
         case imageTransfer
+        case roaming
         case accountUnavailable, accountSignInFailed, accountUnreachable, accountKeychainUnavailable, accountMacLimit
         case accountMacHeldOffline, accountSignInRequired, accountFileRefused
     }
@@ -235,6 +236,7 @@ extension ServiceError: EncodedCases {
         case .tpmChoiceRequired: .tpmChoiceRequired
         case .recoveryKeyRefused: .recoveryKeyRefused
         case .imageTransfer: .imageTransfer
+        case .roaming: .roaming
         case .accountUnavailable: .accountUnavailable
         case .accountSignInFailed: .accountSignInFailed
         case .accountUnreachable: .accountUnreachable

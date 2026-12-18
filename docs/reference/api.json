@@ -1012,6 +1012,7 @@
     "remoteUnavailable",
     "remoteViewUnavailable",
     "restoreImageRefused",
+    "roaming",
     "rosettaNeededBySavedMemory",
     "rosettaNotOnThisMachine",
     "secureBootNeedsSignedLoader",

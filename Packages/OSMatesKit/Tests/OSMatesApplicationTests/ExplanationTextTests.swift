@@ -238,6 +238,24 @@ import Testing
                 #expect(error.explanation.kind == kind, "\(problem)")
                 continue
             }
+            // ADR-0260 point 26: a store that is away answers later; a store, a name or a key that is wrong stays wrong;
+            // a roster or an object that isn't what this Mac verified failed.
+            if case .roaming(let problem) = error {
+                let kind: ProblemKind =
+                    switch problem {
+                    case .storeUnavailable: .temporary
+                    case .unknownStore, .storeLacksConditionalWrites, .storeIsPublic, .deviceNotApproved,
+                        .recoveryKeyInvalid:
+                        .wrongInput
+                    case .storeRefused(_, let status, let code, _):
+                        status == nil || code == "RequestTimeTooSkewed" ? .wrongInput : .failed
+                    case .storeDamaged, .rosterRollback, .rosterUnverified, .rosterReplaced, .rosterTooNew,
+                        .objectUnverified, .notARecipient:
+                        .failed
+                    }
+                #expect(error.explanation.kind == kind, "\(problem)")
+                continue
+            }
             #expect(error.explanation.kind == expected, "\(error.caseName)")
         }
     }

@@ -131,6 +131,7 @@ public final class DaemonListener: Sendable {
         remote: Remote? = nil,
         credentials: (any CredentialService)? = nil,
         tpmKeys: (any TPMKeyService)? = nil,
+        roaming: (any RoamingService)? = nil,
         editions: (any EditionSource)? = nil,
         account: any AccountService = UnavailableAccount(),
         teamReports: (any TeamMacReportReading)? = nil,
@@ -148,7 +149,8 @@ public final class DaemonListener: Sendable {
             build: build, host: host, restart: restart, audit: audit, auditing: auditing,
             commandLineClient: commandLineClient, recording: recording, recordings: recordings, notices: notices,
             daemonLog: daemonLog, startAtLogin: startAtLogin, remote: remote, credentials: credentials,
-            tpmKeys: tpmKeys, editions: editions, account: account, teamReports: teamReports, policy: policy,
+            tpmKeys: tpmKeys, roaming: roaming, editions: editions, account: account, teamReports: teamReports,
+            policy: policy,
             ciRunners: ciRunners,
             auditExports: auditExports, images: images, launchers: launchers)
         // A session ends with its process, not with a connection (ADR-0143).
@@ -455,6 +457,8 @@ struct Router: Sendable {
     var credentials: (any CredentialService)? = nil
     // The person's TPM keys and recovery key (ADR-0260 point 24).
     var tpmKeys: (any TPMKeyService)? = nil
+    // The person's stores and their Macs (ADR-0260 point 24).
+    var roaming: (any RoamingService)? = nil
     // What this Mac may run, which osmatesd decides (ADR-0164).
     var editions: (any EditionSource)? = nil
     // This Mac's account; a build without the official app's client has none.
@@ -1136,6 +1140,9 @@ struct Router: Sendable {
             case .dismissRecoveryKeyOffer:
                 try await keyed().dismissRecoveryKeyOffer()
                 return (.done, nil)
+            case .roaming(let request):
+                guard let roaming else { throw ServiceError.invalidInput("This osmatesd serves no roaming stores.") }
+                return (.roaming(try await roaming.roaming(request)), nil)
             case .credentials:
                 return (.credentials(try await credentialed().credentials()), nil)
             case .addCredential(let request, let value):

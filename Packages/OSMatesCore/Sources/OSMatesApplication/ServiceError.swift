@@ -324,6 +324,8 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     case recoveryKeyRefused(machine: String)
     // A push of a template to an OCI registry, or a pull of one, that the registry or the image refused (ADR-0186).
     case imageTransfer(ImageTransferProblem)
+    // A roaming store, or this Mac's place among its Macs and the keys they share (ADR-0260 point 26).
+    case roaming(RoamingProblem)
     // A build without the official app's private package, which has no account (ADR-0164).
     case accountUnavailable
     case accountSignInFailed(AccountSignInProblem)
@@ -1129,6 +1131,8 @@ extension ServiceError: CustomStringConvertible {
         case .notATemplate(let name):
             Explanation(problem: "\(name) is not a template.", kind: .wrongInput)
         case .imageTransfer(let problem):
+            problem.explanation
+        case .roaming(let problem):
             problem.explanation
         case .macOSUpdate(let machine, let problem):
             Self.explain(problem, of: machine)

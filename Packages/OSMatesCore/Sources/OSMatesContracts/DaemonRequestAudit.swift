@@ -33,6 +33,8 @@ extension DaemonRequest {
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile,
             .authorizeTPM, .createRecoveryKey:
             .change
+        case .roaming(let request):
+            request.isChange ? .change : .none
         case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
             .read
         case .guest(let request, _):
@@ -92,6 +94,9 @@ extension DaemonRequest {
     var name: String {
         if case .guest(let request, _) = self {
             return AuditDetail.guestOp(request)
+        }
+        if case .roaming(let request) = self {
+            return request.operation
         }
         return caseName
     }
@@ -157,7 +162,7 @@ extension DaemonRequest {
             .imageRepositories, .setImageRepositories, .organizationImages, .account, .beginBrowserSignIn,
             .finishBrowserSignIn, .beginDeviceCode, .deviceCodeOutcome, .cancelSignIn, .signOutAccount, .accountMacs,
             .removeAccountMac, .refreshAccount, .importAccountFile, .teamReport, .createRecoveryKey,
-            .dismissRecoveryKeyOffer:
+            .dismissRecoveryKeyOffer, .roaming:
             nil
         }
     }
@@ -301,6 +306,7 @@ extension DaemonRequest {
         // Never the recovery key; a new one by the fingerprint of its public key (ADR-0260 point 22).
         case .authorizeTPM(_, let authorization, _): ["authorization": AuditValue(authorization.rawValue)]
         case .createRecoveryKey(let recipient): ["recipient": AuditValue(recipient.kid)]
+        case .roaming(let request): AuditDetail.roaming(request)
         case .suspendMachine, .pause, .resume, .listVirtualMachines, .info, .remountShares, .usbDevices, .screenshot,
             .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent, .setPassword, .listTemplates,
             .latestRestoreImage, .library, .thumbnail, .inspectInstallationFile, .inspectDiskImage, .surveyImport,
@@ -361,6 +367,7 @@ extension DaemonRequest {
         case .perform, .setPassword, .signIn, .addCredential, .changeCredential, .registerPasskey, .cloudToken,
             .finishBrowserSignIn, .importAccountFile, .authorizeTPM:
             false
+        case .roaming(let request): !request.carriesSecret
         case .guest(let request, _):
             switch request {
             case .startProcess, .writeInput, .writeFile, .stageClipboard, .setClipboard, .readClipboard,

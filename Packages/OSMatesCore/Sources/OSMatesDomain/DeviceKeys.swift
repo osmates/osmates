@@ -4,7 +4,7 @@ import Foundation
 // This Mac's own keys (ADR-0260 point 15): a P-256 key agreement key and a P-256 signing key, in the Secure Enclave or,
 // in a build without osmatesd's profile, in software, and its device ID, 16 random bytes made with them.
 public struct DeviceKeys: Sendable {
-    public enum Kind: String, Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case secureEnclave, software
     }
 

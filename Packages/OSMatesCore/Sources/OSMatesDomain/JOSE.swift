@@ -162,8 +162,9 @@ public struct JWK: Codable, Hashable, Sendable {
     }
 }
 
-// The Header Parameters these objects use: RFC 7515's and RFC 7516's, and draft-ietf-jose-hpke-encrypt-22's `ek`. Others
-// are ignored, as RFC 7515 section 4 has it, but for `crit` and `zip`, which this code can't honour.
+// The Header Parameters these objects use: RFC 7515's and RFC 7516's, draft-ietf-jose-hpke-encrypt-22's `ek`, and the
+// roaming machine and key epoch that a store's key protector names (ADR-0260 point 14). Others are ignored, as RFC 7515
+// section 4 has it, but for `crit` and `zip`, which this code can't honour.
 public struct JOSEHeader: Codable, Hashable, Sendable {
     public var alg: String?
     public var enc: String?
@@ -174,13 +175,20 @@ public struct JOSEHeader: Codable, Hashable, Sendable {
     public var ek: String?
     public var crit: [String]?
     public var zip: String?
+    public var roamingID: String?
+    public var epoch: UInt64?
 
-    public init(alg: String? = nil, enc: String? = nil, kid: String? = nil, jwk: JWK? = nil, ek: String? = nil) {
+    public init(
+        alg: String? = nil, enc: String? = nil, kid: String? = nil, jwk: JWK? = nil, ek: String? = nil,
+        roamingID: String? = nil, epoch: UInt64? = nil
+    ) {
         self.alg = alg
         self.enc = enc
         self.kid = kid
         self.jwk = jwk
         self.ek = ek
+        self.roamingID = roamingID
+        self.epoch = epoch
     }
 
     // The JOSE Header of a recipient or a signature: its parts may not name a parameter twice (RFC 7516 section 7.2.1).
@@ -194,6 +202,8 @@ public struct JOSEHeader: Codable, Hashable, Sendable {
             try union.take(\.ek, "ek", from: part)
             try union.take(\.crit, "crit", from: part)
             try union.take(\.zip, "zip", from: part)
+            try union.take(\.roamingID, "roamingID", from: part)
+            try union.take(\.epoch, "epoch", from: part)
         }
         guard union.crit == nil else { throw .unsupported("crit") }
         guard union.zip == nil else { throw .unsupported("zip") }

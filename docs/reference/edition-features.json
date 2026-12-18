@@ -5,6 +5,10 @@
       "edition": "team"
     },
     {
+      "code": "machine_roaming",
+      "edition": "pro"
+    },
+    {
       "code": "proxy_credentials",
       "edition": "pro"
     },

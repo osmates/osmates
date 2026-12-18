@@ -103,6 +103,12 @@ import Testing
                     template: MachineDetails(HostileGuest.configuration(name: "base")),
                     reference: "ghcr.io/acme/base:latest", digest: "sha256:" + String(repeating: "a", count: 64),
                     chunks: 120, downloadedChunks: 120, downloadedBytes: 3840 << 20, elapsed: .milliseconds(61_400)))
+        case .roamed:
+            .roamed(
+                RoamingMachineStatus(
+                    store: "home", roamingID: String(repeating: "a", count: 32), machine: HostileGuest.hostile,
+                    place: .anotherMac, mac: String(repeating: "b", count: 32), macName: HostileGuest.hostile,
+                    sequence: 4))
         }
     }
 

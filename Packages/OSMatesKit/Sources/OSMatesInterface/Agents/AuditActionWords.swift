@@ -176,6 +176,7 @@ public enum AuditActionWords {
         case "move-image-cache": String(localized: "Move downloaded images", bundle: .module)
         case "template-push": String(localized: "Push a template", bundle: .module)
         case "template-pull": String(localized: "Pull a template", bundle: .module)
+        case "roam": String(localized: "Move a machine through a roaming store", bundle: .module)
         default: nil
         }
     }

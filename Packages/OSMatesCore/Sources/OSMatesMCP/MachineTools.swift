@@ -26,10 +26,7 @@ extension VirtualMachineToolbox {
                 }
             let compaction = listed.compaction.map { ", compacting its disk (job \($0))" } ?? ""
             let template = listed.configuration?.isTemplate == true ? ", a template" : ""
-            let roams =
-                listed.configuration?.roaming.map {
-                    $0.mac == nil ? ", parked here from the store \($0.store)" : ", roams through the store \($0.store)"
-                } ?? ""
+            let roams = listed.configuration.flatMap(Self.roaming).map { ", roams through the store \($0)" } ?? ""
             let allowed = access[machine.id].map { "; \($0)" } ?? ""
             let hostName = machine.hostName.flatMap { $0 == machine.name ? nil : "host name \($0), " } ?? ""
             return
@@ -266,10 +263,9 @@ extension VirtualMachineToolbox {
                         host: "A template since \(since.formatted(.iso8601)): it never starts or changes, and new "
                             + "machines are clones of it."))
             }
-            if let roaming = machine.roaming {
+            if let roaming = machine.roaming, let place = Self.roaming(of: machine) {
                 lines.append(
-                    "It moves between Macs through the store \(host: roaming.store), as \(host: roaming.roamingID): "
-                        + (roaming.mac.map { "the Mac \(host: $0) has it." } ?? "it is parked on this Mac."))
+                    HostText(host: "It moves between Macs through the store \(place), as \(roaming.roamingID)."))
             }
             if let xcode = machine.source?.xcode {
                 lines.append(
@@ -1837,16 +1833,27 @@ extension VirtualMachineToolbox {
         let name = try Self.string(arguments, "vm")
         // What deleting each frees takes a file system call per file, past the bound a listing has (ADR-0079).
         let snapshots = try await service.snapshots(of: name, includingReclaimableBytes: false)
-        let lines = snapshots.isEmpty ? [] : [Self.sharedBlocks] + snapshots.map(Self.describe)
+        // A roaming machine's checkpoints name the store, the Mac that has it and the sequence (ADR-0260 point 24).
+        let machine = try? await service.info(of: name, includingSpace: false).configuration
+        let roaming = machine.flatMap(Self.roaming).map { "It moves between Macs through the store \($0)." }
+        var lines = snapshots.isEmpty ? [] : [Self.sharedBlocks] + snapshots.map(Self.describe)
+        if let roaming {
+            lines.insert(roaming, at: 0)
+        }
         var budget = GuestMarkup.Budget()
         // A program in the guest named its own snapshots, so their names are marked too (ADR-0131).
         let listed = JSONValue.array(
             try snapshots.map {
                 try GuestData.json($0, marking: GuestFields.under("record", GuestFields.snapshotFields(of: $0.record)))
             })
+        var structured: [String: JSONValue] = ["snapshots": listed]
+        if let status = machine?.roamingStatus {
+            structured["roaming"] = try JSONValue(encoding: status)
+        }
+        let text = snapshots.isEmpty ? ([roaming].compactMap(\.self) + ["\(name) has no snapshots."]) : lines
         return MCPToolResult(
-            content: [.text(lines.isEmpty ? "\(name) has no snapshots." : lines.joined(separator: "\n"))],
-            structuredContent: GuestData.bounded(["snapshots": listed], budget: &budget))
+            content: [.text(text.joined(separator: "\n"))],
+            structuredContent: GuestData.bounded(.object(structured), budget: &budget))
     }
 
     func logs(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
@@ -2012,6 +2019,25 @@ extension VirtualMachineToolbox {
 }
 
 extension VirtualMachineToolbox {
+    // The store, the Mac that has it and the sequence, as this Mac last read its pointer (ADR-0260 point 24).
+    static func roaming(of machine: MachineDetails) -> String? {
+        guard let roaming = machine.roaming else { return nil }
+        let status = machine.roamingStatus
+        let other = status?.macName ?? status?.mac ?? roaming.mac ?? "another Mac"
+        let place =
+            switch status?.place {
+            case .thisMac: "this Mac has it"
+            case .anotherMac: "\(other) has it, and this copy is parked"
+            case .parked: "parked in the store and here"
+            case .fork: "\(other) took it, and this copy is a fork that doesn't start"
+            case .moving: "moving here"
+            case .missing: "the store holds no pointer for it"
+            case nil: roaming.mac.map { "the Mac \($0) has it" } ?? "parked here"
+            }
+        let sequence = status?.sequence.map { ", checkpoint \($0)" } ?? ""
+        return "\(roaming.store) (\(place)\(sequence))"
+    }
+
     // "Build Server (build-server)", with the host name only when it differs from the name (ADR-0235).
     static func named(_ machine: some ConfiguredMachine) -> String {
         machine.hostName == machine.name ? machine.name : "\(machine.name) (\(machine.hostName))"

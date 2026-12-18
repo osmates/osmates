@@ -403,7 +403,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .makeTemplate, .removeTemplate, .auditExportSchedule, .changeAuditExportSchedule:
             [.app, .person]
         // Never an agent's session, a paired Mac or a worker (ADR-0260 point 24).
-        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer, .roaming:
+        case .authorizeTPM, .createRecoveryKey, .dismissRecoveryKeyOffer, .roaming, .startJob(.roam, _):
             [.app, .person]
         case .snapshotCodeSession:
             [.person]

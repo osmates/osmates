@@ -458,7 +458,7 @@ import Testing
             .authorizeTPM(machine: "win", .newTPM, recoveryKey: nil),
             .createRecoveryKey(
                 RecoveryRecipient(try #require(RecoveryKey(Data(repeating: 1, count: RecoveryKey.size))))),
-            .dismissRecoveryKeyOffer,
+            .dismissRecoveryKeyOffer, .startJob(.roam(.park(machine: "dev")), source: nil),
         ] + MessageRoundTripTests.roamingRequests.map(DaemonRequest.roaming) + [
             .start(
                 VirtualMachineSpec(

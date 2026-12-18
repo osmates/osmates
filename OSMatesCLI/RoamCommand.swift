@@ -10,7 +10,10 @@ struct RoamCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "roam",
         abstract: "Keep machines in an S3-compatible store that several of your Macs share.",
-        subcommands: [StoreCommand.self, DevicesCommand.self, Join.self]
+        subcommands: [
+            StoreCommand.self, DevicesCommand.self, Join.self, Enable.self, Checkpoint.self, Park.self, MoveHere.self,
+            Status.self, Disable.self, CheckpointAtShutdown.self,
+        ]
     )
 
     struct StoreCommand: AsyncParsableCommand {
@@ -409,5 +412,211 @@ extension RoamCommand {
             printError("Nothing changed.")
             throw ExitCode.failure
         }
+    }
+}
+
+// A machine's moves through its store, each a job of osmatesd (ADR-0260 points 8 to 11 and 22).
+extension RoamCommand {
+    struct Enable: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Send a machine's first checkpoint to a store, with this Mac as the machine's Mac.",
+            discussion: """
+                After it, the machine starts only on the Mac that has it, which a park and a move here change. A \
+                machine whose pointer the store lost has it made again here, one above the newest sequence this Mac \
+                kept. A stopped enable goes on from what the store has when you run it again.
+                """)
+
+        @Argument(help: "The machine.")
+        var machine: String
+
+        @Argument(help: "The store, as `osmates roam store add` named it.")
+        var store: String
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func run() async throws {
+            try await RoamCommand.runJob(.enable(machine: machine, store: store), output: output)
+        }
+    }
+
+    struct Checkpoint: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Send what changed in a roaming machine since its last checkpoint.",
+            discussion: """
+                A running machine's disks are taken as a clone of it takes them. A stopped checkpoint goes on from \
+                what the store has when you run it again.
+                """)
+
+        @Argument(help: "The machine.")
+        var machine: String
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func run() async throws {
+            try await RoamCommand.runJob(.checkpoint(machine: machine), output: output)
+        }
+    }
+
+    struct Park: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Send a last checkpoint of a shut-down machine and leave it to any Mac of its store.",
+            discussion: """
+                The machine's TPM state and key protector leave this Mac; its disks stay, which a move back here \
+                takes as its seed. Until then this Mac refuses to start, change or snapshot it.
+                """)
+
+        @Argument(help: "The machine.")
+        var machine: String
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func run() async throws {
+            try await RoamCommand.runJob(.park(machine: machine), output: output)
+        }
+    }
+
+    struct MoveHere: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "move-here",
+            abstract: "Move a parked machine to this Mac, or take it from a Mac that is away with --force.",
+            discussion: """
+                Only what this Mac's copy lacks comes from the store. A stopped move goes on when you run it again. \
+                --force takes the machine from its Mac as of its last checkpoint: what that Mac did since is lost to \
+                this copy, and a copy running there goes on until that Mac reads the pointer. Without --yes, it asks \
+                first.
+                """)
+
+        @Argument(help: "The machine's roamingID, or its name here or in the store.")
+        var machine: String
+
+        @Argument(help: "The name of a machine this Mac's library doesn't have yet.")
+        var name: String?
+
+        @Option(help: "The volume of a machine this Mac's library doesn't have yet.")
+        var volume: String?
+
+        @Flag(help: "Take the machine from its Mac.")
+        var force = false
+
+        @Flag(help: "Do not ask first.")
+        var yes = false
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func validate() throws {
+            if let name {
+                try MachineNameArguments.check(name: name, hostName: nil)
+            }
+        }
+
+        func run() async throws {
+            var forced: RoamingPointer.Force?
+            if force {
+                let reply = try await makeService().roaming(.status(machine: machine))
+                guard case .machines(let found) = reply, let status = found.first else {
+                    throw ValidationError("No store of this Mac holds a machine named \(machine).")
+                }
+                guard found.count == 1 else {
+                    throw ValidationError("\(machine) names more than one machine: give its roamingID.")
+                }
+                guard let mac = status.mac, let sequence = status.sequence else {
+                    throw ValidationError("\(machine) is parked: move it here without --force.")
+                }
+                if !yes {
+                    let when = status.checkpointAt.map { " of \($0.formatted(date: .abbreviated, time: .shortened))" }
+                    try RoamCommand.ask(
+                        """
+                        \(status.machine ?? machine) is on \(status.macName ?? mac). This Mac takes it as of checkpoint \
+                        \(sequence)\(when ?? ""): what that Mac did since is lost to this copy, and a copy running there \
+                        goes on until that Mac reads the pointer. Take it?
+                        """)
+                }
+                forced = RoamingPointer.Force(mac: mac, sequence: sequence)
+            }
+            try await RoamCommand.runJob(
+                .moveHere(machine: machine, name: name, volume: volume, force: forced), output: output)
+        }
+    }
+
+    struct Status: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "List this Mac's roaming machines and the machines of its stores.")
+
+        @Argument(help: "Only this machine, by name or roamingID.")
+        var machine: String?
+
+        @OptionGroup var output: OutputOptions<[RoamingMachineStatus]>
+
+        func run() async throws {
+            let reply = try await makeService().roaming(.status(machine: machine))
+            guard case .machines(let machines) = reply else { throw RoamCommand.unexpected(reply) }
+            if output.json {
+                try output.printJSON(machines)
+                return
+            }
+            guard !machines.isEmpty else {
+                print("No machine roams through this Mac's stores.")
+                return
+            }
+            for status in machines {
+                print(status.line)
+                if let problem = status.problem {
+                    print("  " + problem.description)
+                }
+            }
+        }
+    }
+
+    struct Disable: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Take a machine out of its store; it stays on this Mac as a machine that doesn't roam.",
+            discussion: "Run it on the machine's Mac. The machine's pointer and objects leave the store.")
+
+        @Argument(help: "The machine.")
+        var machine: String
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func run() async throws {
+            try await RoamCommand.runJob(.disable(machine: machine), output: output) { _ in
+                "\(machine) no longer roams."
+            }
+        }
+    }
+
+    struct CheckpointAtShutdown: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "checkpoint-at-shutdown",
+            abstract: "Turn the checkpoint at each shutdown of a roaming machine's guest on or off.",
+            discussion: "It is on until you turn it off. A forced turn-off, a crash and a suspend take none.")
+
+        enum Setting: String, ExpressibleByArgument, CaseIterable {
+            case on, off
+        }
+
+        @Argument(help: "on or off.")
+        var setting: Setting
+
+        func run() async throws {
+            _ = try await makeService().roaming(.setCheckpointAtShutdown(setting == .on))
+            print("Checkpoint at shutdown: \(setting.rawValue).")
+        }
+    }
+
+    static func runJob(
+        _ request: RoamingRequest, output: OutputOptions<RoamingMachineStatus>,
+        line: (RoamingMachineStatus) -> String = \.line
+    ) async throws {
+        let service = makeService()
+        let interrupt = JobInterrupt(service)
+        defer { interrupt.end() }
+        let job = try await service.startJob(.roam(request))
+        let status = try await follow(job, in: service, quiet: output.json, interrupt: interrupt)
+        guard case .roamed(let result) = try result(of: status) else { return }
+        if output.json {
+            try output.printJSON(result)
+            return
+        }
+        print(line(result))
     }
 }

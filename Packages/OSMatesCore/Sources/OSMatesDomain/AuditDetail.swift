@@ -468,6 +468,7 @@ public enum AuditDetail {
         case .pullTemplate(let request):
             image(request.reference, credential: request.credential)
                 .merging(request.name.map { ["name": AuditValue($0)] } ?? [:]) { _, new in new }
+        case .roam(let request): roaming(request)
         }
     }
 
@@ -477,7 +478,7 @@ public enum AuditDetail {
         case .execute, .run, .createMachine, .resumeCreation, .clipboard, .pushTemplate, .pullTemplate: false
         case .cloneMachine, .deleteMachine, .startMachine, .suspend, .snapshot, .revert, .transfer, .compactDisk,
             .growDisk, .workspacePush, .workspaceDiff, .exportDisk, .moveMachine, .updateMacOS, .updateFirmware,
-            .moveImageCache:
+            .moveImageCache, .roam:
             true
         }
     }
@@ -545,6 +546,11 @@ public enum AuditDetail {
                 "reference": AuditValue(pull.reference), "digest": AuditValue(pull.digest),
                 "downloaded": AuditValue(pull.downloadedBytes),
             ]
+        case .roamed(let status):
+            [
+                "store": AuditValue(status.store), "roamingID": AuditValue(status.roamingID),
+                "place": AuditValue(status.place.rawValue),
+            ].merging(status.sequence.map { ["sequence": AuditValue($0)] } ?? [:]) { _, new in new }
         }
     }
 

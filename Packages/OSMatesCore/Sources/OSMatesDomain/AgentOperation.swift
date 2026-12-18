@@ -368,6 +368,9 @@ public struct AgentOperation: Hashable, Sendable {
             throw AgentOperationError.personOnly("Pushing a template to a registry")
         case .pullTemplate:
             throw AgentOperationError.personOnly("Pulling a template from a registry")
+        // A machine's stores are the person's (ADR-0260 point 22).
+        case .roam:
+            throw AgentOperationError.personOnly("Roaming a machine")
         case .growDisk(let name, _):
             return [.growDisk(try machine(name))]
         case .workspacePush(let name, let request, _):

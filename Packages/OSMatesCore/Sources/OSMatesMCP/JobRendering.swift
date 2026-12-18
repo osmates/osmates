@@ -246,6 +246,10 @@ extension VirtualMachineToolbox {
         case .pulled(let pull):
             return MCPToolResult(
                 content: [.text(pull.line)], structuredContent: (try? JSONValue(encoding: pull)) ?? [:])
+        // The person's job alone, which no agent's session sees (ADR-0260 point 22).
+        case .roamed(let status):
+            return MCPToolResult(
+                content: [.text(status.line)], structuredContent: (try? JSONValue(encoding: status)) ?? [:])
         }
     }
 

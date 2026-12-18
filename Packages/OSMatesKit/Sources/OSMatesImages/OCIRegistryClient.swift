@@ -1,7 +1,6 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import Synchronization
 
 // OCI registries through Foundation's URLSession, which takes the Mac's proxies and trust settings: HTTPS to every
 // registry but one on this Mac, as Docker allows (ADR-0186).
@@ -329,8 +328,7 @@ actor OCIRegistryClient: ImageRegistry {
             }
             let answer: (Data, HTTPURLResponse)
             do {
-                answer = try await RegistryExchange(limit: limit, errorLimit: Self.errorBodyLimit, origin: url)
-                    .run(request, in: session)
+                answer = try await Self.exchange(limit: limit, origin: url).run(request, in: session)
             } catch let error as ServiceError {
                 throw error
             } catch is CancellationError {
@@ -449,10 +447,7 @@ actor OCIRegistryClient: ImageRegistry {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response): (Data, HTTPURLResponse)
         do {
-            (data, response) = try await RegistryExchange(
-                limit: Self.tokenLimit, errorLimit: Self.errorBodyLimit, origin: url
-            )
-            .run(request, in: session)
+            (data, response) = try await Self.exchange(limit: Self.tokenLimit, origin: url).run(request, in: session)
         } catch let error as ServiceError {
             throw error
         } catch is CancellationError {
@@ -496,6 +491,34 @@ actor OCIRegistryClient: ImageRegistry {
     static func isLoopback(_ host: String) -> Bool {
         RegistryReference(registry: host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host, repository: "x")
             .isLoopback
+    }
+
+    // A redirect keeps the Authorization field only on the same origin and never goes from HTTPS to plain HTTP away from
+    // this Mac.
+    static func exchange(limit: Int, origin: URL) -> BoundedExchange {
+        let registry = origin.host() ?? ""
+        return BoundedExchange(
+            limit: limit, errorLimit: errorBodyLimit,
+            redirect: { request in
+                guard let target = request.url else { return nil }
+                let scheme = target.scheme?.lowercased()
+                let secure =
+                    scheme == "https"
+                    || (scheme == "http" && target.host().map(isLoopback) == true
+                        && origin.scheme?.lowercased() == "http")
+                guard secure else {
+                    throw ServiceError.imageTransfer(.insecure(registry: registry, url: target.absoluteString))
+                }
+                var redirected = request
+                if !sameOrigin(target, origin) {
+                    redirected.setValue(nil, forHTTPHeaderField: "Authorization")
+                }
+                return redirected
+            },
+            overflow: { status, bound in
+                ServiceError.imageTransfer(
+                    .registryFailed(registry: registry, status: status, message: "it sent more than \(bound) bytes"))
+            })
     }
 
     static func sameOrigin(_ url: URL, _ other: URL) -> Bool {
@@ -555,144 +578,5 @@ actor OCIRegistryClient: ImageRegistry {
             challenges.append(Challenge(scheme: scheme.lowercased(), parameters: parameters))
         }
         return challenges
-    }
-}
-
-// One request and its answer, the body read up to a limit. A redirect keeps the Authorization field only on the same
-// origin and never goes from HTTPS to plain HTTP away from this Mac.
-private final class RegistryExchange: NSObject, URLSessionDataDelegate, Sendable {
-    private struct State {
-        var body = Data()
-        var response: HTTPURLResponse?
-        var failure: (any Error)?
-        var task: URLSessionDataTask?
-        var isCancelled = false
-        var continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>?
-    }
-
-    private let limit: Int
-    private let errorLimit: Int
-    private let origin: URL
-    private let state = Mutex(State())
-
-    init(limit: Int, errorLimit: Int, origin: URL) {
-        self.limit = limit
-        self.errorLimit = errorLimit
-        self.origin = origin
-    }
-
-    func run(_ request: URLRequest, in session: URLSession) async throws -> (Data, HTTPURLResponse) {
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                let task = session.dataTask(with: request)
-                task.delegate = self
-                let starts = state.withLock { state in
-                    guard !state.isCancelled else { return false }
-                    state.continuation = continuation
-                    state.task = task
-                    return true
-                }
-                if starts {
-                    task.resume()
-                } else {
-                    continuation.resume(throwing: CancellationError())
-                }
-            }
-        } onCancel: {
-            let task = state.withLock { state in
-                state.isCancelled = true
-                return state.task
-            }
-            task?.cancel()
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        guard let target = request.url else {
-            completionHandler(nil)
-            return
-        }
-        let scheme = target.scheme?.lowercased()
-        let secure =
-            scheme == "https"
-            || (scheme == "http" && target.host().map(OCIRegistryClient.isLoopback) == true
-                && origin.scheme?.lowercased() == "http")
-        guard secure else {
-            state.withLock {
-                $0.failure = ServiceError.imageTransfer(
-                    .insecure(registry: origin.host() ?? "", url: target.absoluteString))
-            }
-            task.cancel()
-            completionHandler(nil)
-            return
-        }
-        var redirected = request
-        if !OCIRegistryClient.sameOrigin(target, origin) {
-            redirected.setValue(nil, forHTTPHeaderField: "Authorization")
-        }
-        completionHandler(redirected)
-    }
-
-    func urlSession(
-        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
-    ) {
-        guard let http = response as? HTTPURLResponse else {
-            state.withLock { $0.failure = URLError(.badServerResponse) }
-            completionHandler(.cancel)
-            return
-        }
-        let bound = (200..<300).contains(http.statusCode) ? limit : errorLimit
-        let tooLarge = dataTask.originalRequest?.httpMethod != "HEAD" && http.expectedContentLength > Int64(bound)
-        state.withLock { state in
-            state.response = http
-            if tooLarge {
-                state.failure = ServiceError.imageTransfer(
-                    .registryFailed(
-                        registry: origin.host() ?? "", status: http.statusCode,
-                        message: "it sent more than \(bound) bytes"))
-            }
-        }
-        completionHandler(tooLarge ? .cancel : .allow)
-    }
-
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        let overflows = state.withLock { state -> Bool in
-            guard state.failure == nil else { return false }
-            let success = state.response.map { (200..<300).contains($0.statusCode) } ?? false
-            let bound = success ? limit : errorLimit
-            guard state.body.count + data.count <= bound else {
-                state.failure = ServiceError.imageTransfer(
-                    .registryFailed(
-                        registry: origin.host() ?? "", status: state.response?.statusCode ?? 0,
-                        message: "it sent more than \(bound) bytes"))
-                return true
-            }
-            state.body.append(data)
-            return false
-        }
-        if overflows {
-            dataTask.cancel()
-        }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        let (continuation, outcome) = state.withLock { state in
-            let continuation = state.continuation
-            state.continuation = nil
-            return (continuation, Self.outcome(of: state, error: error))
-        }
-        continuation?.resume(with: outcome)
-    }
-
-    private static func outcome(of state: State, error: (any Error)?) -> Result<(Data, HTTPURLResponse), any Error> {
-        if state.isCancelled { return .failure(CancellationError()) }
-        if let failure = state.failure { return .failure(failure) }
-        if let error { return .failure(error) }
-        guard let response = state.response else { return .failure(URLError(.badServerResponse)) }
-        return .success((state.body, response))
     }
 }

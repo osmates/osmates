@@ -483,6 +483,46 @@
             "beforeFirmwareUpdate"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "checkpoint": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "checkpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "received": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "received"
+          ],
+          "type": "object"
         }
       ]
     },

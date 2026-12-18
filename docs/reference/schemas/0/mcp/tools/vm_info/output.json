@@ -2143,6 +2143,24 @@
       ],
       "type": "object"
     },
+    "MachineRoaming": {
+      "properties": {
+        "mac": {
+          "type": "string"
+        },
+        "roamingID": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "roamingID",
+        "store"
+      ],
+      "type": "object"
+    },
     "MachineSpace": {
       "properties": {
         "bundle": {
@@ -2825,6 +2843,46 @@
           },
           "required": [
             "beforeFirmwareUpdate"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "checkpoint": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "checkpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "received": {
+              "properties": {
+                "sequence": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sequence"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "received"
           ],
           "type": "object"
         }
@@ -4316,6 +4374,9 @@
         },
         "requirements": {
           "$ref": "#/$defs/MachineRequirements"
+        },
+        "roaming": {
+          "$ref": "#/$defs/MachineRoaming"
         },
         "rosetta": {
           "type": "boolean"

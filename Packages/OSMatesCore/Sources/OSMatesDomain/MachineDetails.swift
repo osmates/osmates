@@ -64,6 +64,8 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var macOS: MacOSRecord?
     public var pulledFrom: PulledImage?
     public var usbDevices: [USBDeviceKey]?
+    // Read-only: only `roam` changes it (ADR-0260 point 24).
+    public var roaming: MachineRoaming?
 
     public init(_ configuration: MachineConfiguration) {
         id = configuration.id
@@ -128,6 +130,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         macOS = configuration.macOS
         pulledFrom = configuration.pulledFrom
         usbDevices = configuration.usbDevices
+        roaming = configuration.roaming
     }
 }
 

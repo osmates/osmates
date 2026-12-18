@@ -60,6 +60,8 @@ import Testing
             reference: "ghcr.io/octo-org/debian-ci:13", digest: "sha256:" + String(repeating: "b", count: 64),
             pulledAt: date)
         machine.usbDevices = [USBDeviceKey(vendorID: 0x0781, productID: 0x5581, serial: "4C530001", name: "Ultra")]
+        machine.roaming = MachineRoaming(
+            store: "home", roamingID: String(repeating: "ab", count: 16), mac: String(repeating: "cd", count: 16))
         machine.appLaunchers = false
         return machine
     }

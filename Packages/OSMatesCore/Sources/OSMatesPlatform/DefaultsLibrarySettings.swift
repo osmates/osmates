@@ -41,6 +41,18 @@ public struct DefaultsLibrarySettings: LibrarySettings {
         defaults?.set(offer?.rawValue, forKey: Self.recoveryKeyOfferKey)
         defaults?.set(made.map(\.rawValue).sorted(), forKey: Self.madeRecoveryKeyOffersKey)
     }
+
+    public static let storeRecoveryOfferKey = "StoreRecoveryOffer"
+
+    public var storeRecoveryOffer: StoreRecoveryOffer? {
+        defaults?.data(forKey: Self.storeRecoveryOfferKey).flatMap {
+            try? JSONDecoder().decode(StoreRecoveryOffer.self, from: $0)
+        }
+    }
+
+    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+        defaults?.set(offer.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.storeRecoveryOfferKey)
+    }
 }
 
 // The image cache's folder and a move of it that has not ended, as one JSON value: a record that cannot be read is the

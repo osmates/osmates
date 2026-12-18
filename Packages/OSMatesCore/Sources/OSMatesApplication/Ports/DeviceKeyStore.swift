@@ -7,6 +7,9 @@ public protocol DeviceKeyStore: Sendable {
     func deviceKeys() throws -> DeviceKeys
     func recoveryRecipient() throws -> RecoveryRecipient?
     func setRecoveryRecipient(_ recipient: RecoveryRecipient) throws
+    // The store's that covers this Mac's machines that don't roam while it has no recovery key of its own.
+    func storeRecoveryRecipient() throws -> StoreRecoveryRecipient?
+    func setStoreRecoveryRecipient(_ recipient: StoreRecoveryRecipient) throws
 }
 
 // What a bundle holds of its TPM's state, in its tpm folder, its snapshots' and its saved memory's machine.plist

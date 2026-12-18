@@ -296,6 +296,33 @@ import Testing
         #expect(library.recoveryKeyStatus.made == true)
     }
 
+    // With no key of its own, this Mac seals to the store's it took, and its own replaces it once made.
+    @Test func aMacWithNoKeyOfItsOwnSealsToItsStoresKey() async throws {
+        let sealed = try await windows("sealed")
+        _ = try await seal(of: sealed)
+        let (_, storeRecipient) = try recoveryKey()
+        try deviceKeys.setStoreRecoveryRecipient(StoreRecoveryRecipient(store: "home", recipient: storeRecipient))
+        settings.setStoreRecoveryOffer(StoreRecoveryOffer(store: "home", roster: 3))
+
+        let resealing = try await library.resealToStoreRecovery(storeRecipient)
+        let later = try await windows("later")
+        _ = try await seal(of: later)
+
+        #expect(resealing == RecoveryKeyResealing(resealed: 1, notResealed: []))
+        for machine in [sealed, later] {
+            #expect(try await protector(of: machine).recipients.contains(storeRecipient.kid))
+        }
+        #expect(library.recoveryKeyStatus.storeOffer == StoreRecoveryOffer(store: "home", roster: 3))
+        #expect(library.recoveryKeyStatus.made == false, "the store's key isn't this Mac's own")
+
+        let (_, own) = try recoveryKey()
+        _ = try await library.setRecoveryRecipient(own)
+
+        let recipients = try await protector(of: sealed).recipients
+        #expect(recipients.contains(own.kid) && !recipients.contains(storeRecipient.kid))
+        #expect(library.recoveryKeyStatus.storeOffer == nil)
+    }
+
     @Test func aRecoveryKeyTheKeychainRefusesChangesNothing() async throws {
         let machine = try await windows()
         _ = try await seal(of: machine)

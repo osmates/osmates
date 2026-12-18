@@ -4,7 +4,7 @@ import OSMatesApplication
 import OSMatesDomain
 import Security
 
-// This Mac's device keys and its recovery recipient as generic password items, each named by the HostIdentity ID, so a
+// This Mac's device keys, its recovery recipient and the store's it uses in place of one as generic password items, each named by the HostIdentity ID, so a
 // keychain brought from another Mac holds none of this Mac's (ADR-0260 point 15). With osmatesd's access group they are
 // Secure Enclave keys in the data protection keychain, available after the first unlock and on this Mac alone; without
 // it, software keys in the login keychain, whose access list names osmatesd as the program that added them. An item is
@@ -58,6 +58,17 @@ public struct KeychainDeviceKeyStore: DeviceKeyStore {
 
     public func setRecoveryRecipient(_ recipient: RecoveryRecipient) throws {
         let account = try host.machineID + " recovery"
+        try items.set(JSONEncoder().encode(recipient), account: account)
+    }
+
+    public func storeRecoveryRecipient() throws -> StoreRecoveryRecipient? {
+        try items.read(host.machineID + " store recovery").map {
+            try JSONDecoder().decode(StoreRecoveryRecipient.self, from: $0)
+        }
+    }
+
+    public func setStoreRecoveryRecipient(_ recipient: StoreRecoveryRecipient) throws {
+        let account = try host.machineID + " store recovery"
         try items.set(JSONEncoder().encode(recipient), account: account)
     }
 

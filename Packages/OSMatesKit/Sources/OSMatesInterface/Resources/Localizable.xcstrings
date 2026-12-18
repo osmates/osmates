@@ -8174,6 +8174,9 @@
     "Use 1 to 32 letters, digits, dots, underscores and hyphens, not starting with a hyphen." : {
 
     },
+    "Use a roaming store’s recovery key" : {
+
+    },
     "Use Checksum File" : {
 
     },

@@ -145,6 +145,7 @@ public actor Roaming: RoamingService {
         case .removeDevice(let device, let store): .rosterChanged(try await removeDevice(device, store: store))
         case .join(let store, let recoveryKey): .join(try await join(store, recoveryKey: recoveryKey))
         case .replaceRecoveryKey(let store, let secret): .rosterChanged(try await replaceRecoveryKey(store, secret))
+        case .useRecoveryKey(let store): .rosterChanged(try await useRecoveryKey(store))
         case .enable, .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
             try await serveMachines(request) { _ in }
         }
@@ -207,6 +208,7 @@ public actor Roaming: RoamingService {
         }
         state.rosters = [first.bytes]
         try keep(state, credential: credential)
+        await followRecovery(state, me: keys.deviceID.hexText, chosenHere: true)
         return .created(summary(state, keys: keys))
     }
 
@@ -257,6 +259,9 @@ public actor Roaming: RoamingService {
         }
         recorded.removeAll { $0.name == name }
         try records.save(recorded, device: keys().deviceID.hexText)
+        if settings?.storeRecoveryOffer?.store == name {
+            settings?.setStoreRecoveryOffer(nil)
+        }
         return .done
     }
 
@@ -484,6 +489,7 @@ public actor Roaming: RoamingService {
             try save(session.state)
             try? await session.store.delete(RoamingObjectKey.request(me.device))
             let resealing = try await reseal(&session, from: previous, opener: opener)
+            await followRecovery(session.state, me: me.device, chosenHere: true)
             return .joined(RoamingRosterChange(store: name, roster: roster.number, resealing: resealing))
         }
         _ = try await refresh(&session, forChange: false)
@@ -533,6 +539,7 @@ public actor Roaming: RoamingService {
                 macs: newest.macs, names: names)
         }
         let resealing = try await reseal(&session, from: previous, opener: session.opener())
+        await followRecovery(session.state, me: session.keys.deviceID.hexText, chosenHere: true)
         return RoamingRosterChange(store: name, roster: roster.number, resealing: resealing)
     }
 
@@ -593,7 +600,8 @@ public actor Roaming: RoamingService {
         var chain = try session.chain()
         let before = session.state
         let problem = try await follow(&chain, state: &session.state, store: session.store, forChange: forChange)
-        if session.state.rosters.count != chain.rosters.count {
+        let grew = session.state.rosters.count != chain.rosters.count
+        if grew {
             session.state.rosters = chain.rosters.map(\.bytes)
             if chain.newest.mac(session.keys.deviceID.hexText) != nil {
                 session.state.requested = false
@@ -601,6 +609,9 @@ public actor Roaming: RoamingService {
         }
         if session.state != before {
             try save(session.state)
+        }
+        if grew {
+            await followRecovery(session.state, me: session.keys.deviceID.hexText, chosenHere: false)
         }
         return problem
     }

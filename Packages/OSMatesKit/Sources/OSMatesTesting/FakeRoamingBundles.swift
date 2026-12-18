@@ -50,6 +50,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         var chunksWritten = 0
         var seedReads = 0
         var failReceiveAfterWrites: Int?
+        var storeRecoveries: [RecoveryRecipient] = []
     }
 
     let state = Mutex(State())
@@ -83,6 +84,8 @@ public final class FakeRoamingBundles: RoamingBundles {
     public var openCheckpoints: Int { state.withLock { $0.openCheckpoints } }
     public var chunksWritten: Int { state.withLock { $0.chunksWritten } }
     public var seedReads: Int { state.withLock { $0.seedReads } }
+    // Each store's recovery recipient the machines that don't roam were sealed to again.
+    public var storeRecoveries: [RecoveryRecipient] { state.withLock { $0.storeRecoveries } }
 
     // A reception whose volume fills after this many chunk writes.
     public func failReceive(afterWrites count: Int?) {
@@ -186,6 +189,14 @@ public final class FakeRoamingBundles: RoamingBundles {
 
     public func noteRun(_ machine: VirtualMachineID) async throws {
         try changing(machine) { $0.ranSinceIndex = true }
+    }
+
+    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
+        state.withLock { state in
+            state.storeRecoveries.append(recipient)
+            let local = state.machines.values.filter { $0.configuration.roaming == nil }
+            return RecoveryKeyResealing(resealed: local.count, notResealed: [])
+        }
     }
 
     func changing<T>(_ id: VirtualMachineID, _ body: (inout Machine) throws -> T) throws -> T {
@@ -324,7 +335,7 @@ public final class FakeRoamingBundles: RoamingBundles {
 }
 
 public final class FakeRoamingSettings: RoamingSettings {
-    private let state = Mutex((atShutdown: true, kept: 7))
+    private let state = Mutex((atShutdown: true, kept: 7, storeOffer: StoreRecoveryOffer?.none))
 
     public init(keptCheckpoints: Int = 7) {
         state.withLock { $0.kept = keptCheckpoints }
@@ -337,4 +348,10 @@ public final class FakeRoamingSettings: RoamingSettings {
     }
 
     public var keptCheckpoints: Int { state.withLock { $0.kept } }
+
+    public var storeRecoveryOffer: StoreRecoveryOffer? { state.withLock { $0.storeOffer } }
+
+    public func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?) {
+        state.withLock { $0.storeOffer = offer }
+    }
 }

@@ -410,7 +410,7 @@ import Testing
             .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
             .moveHere(machine: "win", name: nil, volume: nil, force: .init(mac: device, sequence: 7)),
             .status(machine: "win"), .disable(machine: "win"), .setCheckpointAtShutdown(false),
-            .prefetch(machine: "win"),
+            .useRecoveryKey(store: "home"), .prefetch(machine: "win"),
         ]
         for request in requests {
             let sent = DaemonRequest.roaming(request)

@@ -115,7 +115,8 @@ import Testing
         .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
         .moveHere(machine: "win", name: "win-2", volume: "Data", force: .init(mac: device, sequence: 7)),
         .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
-        .disable(machine: "win"), .setCheckpointAtShutdown(false), .prefetch(machine: "win"),
+        .disable(machine: "win"), .setCheckpointAtShutdown(false), .useRecoveryKey(store: "home"),
+        .prefetch(machine: "win"),
     ]
 
     static let roamingID = String(repeating: "cd", count: 16)
@@ -233,7 +234,9 @@ import Testing
                     host: HostCapacity(
                         processorCount: 8, memorySize: 16 << 30,
                         virtualization: EngineLimits(cpuCounts: 1...8, memorySizes: (1 << 30)...(16 << 30))),
-                    backsUpMachines: true)),
+                    backsUpMachines: true,
+                    recoveryKey: RecoveryKeyStatus(
+                        made: false, storeOffer: StoreRecoveryOffer(store: "home", roster: 5)))),
             .assignment(installation), .assignment(setUp), .failure(.installationEnded("win's creation ended")),
             .bringBack([BringBack(name: "debian", step: .started, detail: "Resumed from memory.")]),
             .virtualMachines([VirtualMachineStatus(id: id, name: "win", state: .stopping, shutdownWait: shutdownWait)]),

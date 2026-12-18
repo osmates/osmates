@@ -324,6 +324,74 @@ import Testing
         #expect(try sealed.key(kid: RecoveryRecipient(recovery).kid, key: recovery.agreementKey) == protector.key)
     }
 
+    // MARK: - A Mac with no recovery key of its own
+
+    @Test func aMacWithNoKeyOfItsOwnTakesTheKeyItMadeItsStoreWith() async throws {
+        let fake = FakeS3()
+        let mac = Mac("Studio")
+
+        let secret = try await Self.made(fake, by: mac)
+
+        let recipient = RecoveryRecipient(try #require(RecoveryKey(secret)))
+        #expect(try mac.keys.storeRecoveryRecipient() == StoreRecoveryRecipient(store: "home", recipient: recipient))
+        #expect(mac.library.storeRecoveries == [recipient] && mac.settings.storeRecoveryOffer == nil)
+    }
+
+    @Test func aMacWithItsOwnKeyKeepsIt() async throws {
+        let fake = FakeS3()
+        let mac = Mac("Studio")
+        try mac.keys.setRecoveryRecipient(RecoveryRecipient(try #require(RecoveryKey(RecoveryKey.makeSecret()))))
+
+        _ = try await Self.made(fake, by: mac)
+
+        #expect(try mac.keys.storeRecoveryRecipient() == nil && mac.library.storeRecoveries.isEmpty)
+        await #expect(throws: ServiceError.self) { try await mac.roaming.roaming(.useRecoveryKey(store: "home")) }
+    }
+
+    @Test func aMacTakesTheKeyItJoinedWith() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let secret = try await Self.made(fake, by: first)
+        let second = Mac("Laptop")
+        _ = try await second.add(fake)
+
+        _ = try await second.join(recoveryKey: secret)
+
+        let recipient = RecoveryRecipient(try #require(RecoveryKey(secret)))
+        #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
+        #expect(second.settings.storeRecoveryOffer == nil)
+    }
+
+    // Another Mac's choice waits for the person, the Mac that chose it takes it at once.
+    @Test func aKeyAnotherMacChoseWaitsForThePerson() async throws {
+        let fake = FakeS3()
+        let first = Mac("Studio")
+        let second = Mac("Laptop")
+        let secret = try await Self.made(fake, by: first)
+
+        try await Self.joined(second, fake, approvedBy: first)
+
+        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 2))
+        #expect(try second.keys.storeRecoveryRecipient() == nil && second.library.storeRecoveries.isEmpty)
+
+        let reply = try await second.roaming.roaming(.useRecoveryKey(store: "home"))
+
+        guard case .rosterChanged(let change) = reply else { throw Unexpected(reply) }
+        let recipient = RecoveryRecipient(try #require(RecoveryKey(secret)))
+        #expect(change.roster == 2)
+        #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
+        #expect(second.library.storeRecoveries == [recipient] && second.settings.storeRecoveryOffer == nil)
+
+        let replacing = RecoveryKey.makeSecret()
+        _ = try await first.roaming.roaming(.replaceRecoveryKey(store: "home", recoveryKey: replacing))
+        _ = try await second.devices()
+
+        let replaced = RecoveryRecipient(try #require(RecoveryKey(replacing)))
+        #expect(first.library.storeRecoveries.last == replaced && first.settings.storeRecoveryOffer == nil)
+        #expect(second.settings.storeRecoveryOffer == StoreRecoveryOffer(store: "home", roster: 3))
+        #expect(try second.keys.storeRecoveryRecipient()?.recipient == recipient)
+    }
+
     // MARK: - Races
 
     // Two Macs that approve at once: the second finds roster 2 taken, reads it, and signs roster 3 from it.

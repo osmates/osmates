@@ -94,6 +94,9 @@ public protocol RoamingSettings: Sendable {
     var checkpointsAtShutdown: Bool { get }
     func setCheckpointsAtShutdown(_ on: Bool)
     var keptCheckpoints: Int { get }
+    // A store's recovery recipient that waits for the person, which osmatesd's status carries (ADR-0260 point 15).
+    var storeRecoveryOffer: StoreRecoveryOffer? { get }
+    func setStoreRecoveryOffer(_ offer: StoreRecoveryOffer?)
 }
 
 // Time since roaming started, on a clock that counts a sleep as mach_continuous_time does, which history's windows and

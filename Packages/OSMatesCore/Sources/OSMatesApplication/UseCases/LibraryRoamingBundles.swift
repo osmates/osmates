@@ -242,4 +242,8 @@ public struct LibraryRoamingBundles: RoamingBundles {
         runs.note(machine)
         try await files.setRun(true, of: machine)
     }
+
+    public func resealToStoreRecovery(_ recipient: RecoveryRecipient) async throws -> RecoveryKeyResealing {
+        try await library.resealToStoreRecovery(recipient)
+    }
 }

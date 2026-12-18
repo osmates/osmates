@@ -400,6 +400,12 @@
         "output": "schemas/0/cli/remote/tokens.json"
       },
       {
+        "command": "roam devices list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/roam/devices/list.json"
+      },
+      {
         "command": "run",
         "exitStatuses": [
           "program",

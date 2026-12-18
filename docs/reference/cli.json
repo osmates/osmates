@@ -14084,14 +14084,477 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "replace"
+              },
+              {
+                "abstract": "Replace a store's recovery key instead of this Mac's.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "store"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "store"
+                },
+                "shouldDisplay": true,
+                "valueName": "store"
               }
             ],
             "commandName": "create",
-            "discussion": "Write the key down and keep it off this Mac, where you keep passwords: OSMates keeps no copy of it. Every machine's key protector on this Mac is sealed again to it, and the next machines are sealed to it as they are made.\n\nA new key replaces the one this Mac had, which then opens no key protector sealed again here. --replace says you mean that.",
+            "discussion": "Write the key down and keep it off this Mac, where you keep passwords: OSMates keeps no copy of it. Every machine's key protector on this Mac is sealed again to it, and the next machines are sealed to it as they are made.\n\nA new key replaces the one this Mac had, which then opens no key protector sealed again here. --replace says you mean that.\n\nWith --store, the key is the store's instead: a roster that this Mac and the new key sign names it, and every key protector of the store is sealed again to it. A store always has a key, so --store takes --replace.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
               "recovery-key"
+            ]
+          }
+        ],
+        "superCommands": [
+          "osmates"
+        ]
+      },
+      {
+        "abstract": "Keep machines in an S3-compatible store that several of your Macs share.",
+        "arguments": [],
+        "commandName": "roam",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "Add, test and remove this Mac's stores.",
+            "arguments": [],
+            "commandName": "store",
+            "shouldDisplay": true,
+            "subcommands": [
+              {
+                "abstract": "Add a store, and make it when its prefix holds none.",
+                "arguments": [
+                  {
+                    "abstract": "The store's name on this Mac.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "name"
+                  },
+                  {
+                    "abstract": "The provider's S3 endpoint, as https://s3.eu-west-3.amazonaws.com.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "endpoint"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "endpoint"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "endpoint"
+                  },
+                  {
+                    "abstract": "The bucket's region.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "region"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "region"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "region"
+                  },
+                  {
+                    "abstract": "The bucket.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "bucket"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "bucket"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "bucket"
+                  },
+                  {
+                    "abstract": "The folder in the bucket that holds the store.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "prefix"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "prefix"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "prefix"
+                  },
+                  {
+                    "abstract": "Put the bucket in the path, as the provider's docs ask.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "flag",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "path-style"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "path-style"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "path-style"
+                  },
+                  {
+                    "abstract": "This Mac's access key ID.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "access-key-id"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "access-key-id"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "access-key-id"
+                  },
+                  {
+                    "abstract": "Type a recovery key you have, after the secret, at the terminal.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "flag",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "recovery-key"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "recovery-key"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "recovery-key"
+                  }
+                ],
+                "commandName": "add",
+                "discussion": "The secret access key is read from standard input, or typed at the terminal without echo. The store is tested first: it must refuse a second create of one object and must not be public.\n\nA new store needs a recovery key, which signs its first roster and opens every key protector in it. OSMates makes one and shows it once, or takes the one --recovery-key reads. A store that is there already is added for `osmates roam join`, which --recovery-key runs at once.",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "store"
+                ]
+              },
+              {
+                "abstract": "Test that a store refuses a second create of one object, and isn't public.",
+                "arguments": [
+                  {
+                    "abstract": "The store.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "name"
+                  }
+                ],
+                "commandName": "test",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "store"
+                ]
+              },
+              {
+                "abstract": "Forget a store and this Mac's access key to it.",
+                "arguments": [
+                  {
+                    "abstract": "The store.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "name"
+                  }
+                ],
+                "commandName": "remove",
+                "discussion": "The store and its objects stay at the provider, and this Mac stays in its roster until a Mac of the store runs `osmates roam devices remove`.",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "store"
+                ]
+              }
+            ],
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "List each store's Macs and the requests to join it.",
+            "arguments": [],
+            "commandName": "devices",
+            "discussion": "Each Mac shows its device ID and a fingerprint of its keys. The store's fingerprint is that of its first roster, the same on every Mac of the store.",
+            "shouldDisplay": true,
+            "subcommands": [
+              {
+                "abstract": "List each store's Macs and the requests to join it.",
+                "arguments": [
+                  {
+                    "abstract": "Only this store.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "store"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "store"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "store"
+                  },
+                  {
+                    "abstract": "Print machine-readable JSON.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "flag",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "json"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "json"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "json"
+                  }
+                ],
+                "commandName": "list",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "devices"
+                ]
+              },
+              {
+                "abstract": "Add a Mac that asked to join to the store's roster.",
+                "arguments": [
+                  {
+                    "abstract": "The Mac's device ID, as `osmates roam devices` lists it.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "device"
+                  },
+                  {
+                    "abstract": "The store, when this Mac has more than one.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "store"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "store"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "store"
+                  },
+                  {
+                    "abstract": "The fingerprint the Mac that asked shows, its 16 digits at least, to approve without asking.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "fingerprint"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "fingerprint"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "fingerprint"
+                  }
+                ],
+                "commandName": "approve",
+                "discussion": "It shows the Mac's name and fingerprint and the store's, which the Mac that asked shows too, and asks first. With --fingerprint it asks nothing. Either way the Mac is approved only while its request shows the fingerprint confirmed.",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "devices"
+                ]
+              },
+              {
+                "abstract": "Take a Mac out of the store's roster.",
+                "arguments": [
+                  {
+                    "abstract": "The Mac's device ID, as `osmates roam devices` lists it.",
+                    "isOptional": false,
+                    "isRepeating": false,
+                    "kind": "positional",
+                    "parsingStrategy": "default",
+                    "shouldDisplay": true,
+                    "valueName": "device"
+                  },
+                  {
+                    "abstract": "The store, when this Mac has more than one.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "option",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "store"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "store"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "store"
+                  },
+                  {
+                    "abstract": "Do not ask first.",
+                    "isOptional": true,
+                    "isRepeating": false,
+                    "kind": "flag",
+                    "names": [
+                      {
+                        "kind": "long",
+                        "name": "yes"
+                      }
+                    ],
+                    "parsingStrategy": "default",
+                    "preferredName": {
+                      "kind": "long",
+                      "name": "yes"
+                    },
+                    "shouldDisplay": true,
+                    "valueName": "yes"
+                  }
+                ],
+                "commandName": "remove",
+                "discussion": "Delete the Mac's access key at the provider first: the roster stops a removed Mac's signatures, but not its requests to the store. Without --yes, it asks first.",
+                "shouldDisplay": true,
+                "superCommands": [
+                  "osmates",
+                  "roam",
+                  "devices"
+                ]
+              }
+            ],
+            "superCommands": [
+              "osmates",
+              "roam"
+            ]
+          },
+          {
+            "abstract": "Ask to join a store, or join it with its recovery key.",
+            "arguments": [
+              {
+                "abstract": "The store, as `osmates roam store add` named it.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "store"
+              },
+              {
+                "abstract": "Join with the store's recovery key.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "recovery-key"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "recovery-key"
+                },
+                "shouldDisplay": true,
+                "valueName": "recovery-key"
+              }
+            ],
+            "commandName": "join",
+            "discussion": "Without --recovery-key, this Mac leaves its request in the store, and a Mac of the store approves it with `osmates roam devices approve` once both show the same fingerprints. The recovery key, read from standard input or typed at the terminal, joins at once.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "roam"
             ]
           }
         ],

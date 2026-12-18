@@ -26,7 +26,7 @@ struct OSMatesCommand: AsyncParsableCommand {
             AgentCommand.self, AgentsCommand.self, AuditCommand.self, RecordingsCommand.self,
             TrajectoryCommand.self,
             DiagnosticsCommand.self, BackupsCommand.self, AppSettingsCommand.self, RemoteCommand.self,
-            CredentialCommand.self, RecoveryKeyCommand.self,
+            CredentialCommand.self, RecoveryKeyCommand.self, RoamCommand.self,
             AccountCommand.self,
             PolicyCommand.self,
             APIReferenceCommand.self,

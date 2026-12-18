@@ -661,6 +661,12 @@
     "A MIME document" : {
 
     },
+    "A roaming machine’s pointer written" : {
+
+    },
+    "A roaming store changed unexpectedly" : {
+
+    },
     "A URL and a checksum are for a disk image's URL." : {
 
     },
@@ -792,9 +798,6 @@
 
     },
     "A renewal gives Pro to releases dated from the day you pay." : {
-
-    },
-    "A roaming store’s roster changed unexpectedly" : {
 
     },
     "A script" : {
@@ -1533,10 +1536,16 @@
     "Built into the guest agent for macOS" : {
 
     },
+    "Change checkpoints when a roaming machine shuts down" : {
+
+    },
     "Checkpoint %llu, received from the machine’s store" : {
 
     },
     "Checkpoint %llu, sent to the machine’s store" : {
+
+    },
+    "Checkpoint a roaming machine" : {
 
     },
     "CLI" : {
@@ -4201,6 +4210,9 @@
     "Move" : {
 
     },
+    "Move a roaming machine here" : {
+
+    },
     "Move Here" : {
 
     },
@@ -5167,6 +5179,9 @@
 
     },
     "Overview" : {
+
+    },
+    "Park a roaming machine" : {
 
     },
     "PATH" : {
@@ -6607,6 +6622,9 @@
     "Start From Disk…" : {
 
     },
+    "Start roaming a machine" : {
+
+    },
     "Start Without Network" : {
 
     },
@@ -6750,6 +6768,9 @@
 
     },
     "Stop pairing" : {
+
+    },
+    "Stop roaming a machine" : {
 
     },
     "Stop setting up “%@”?" : {

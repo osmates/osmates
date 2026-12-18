@@ -2,28 +2,46 @@ import CryptoKit
 import Foundation
 import OSMatesDomain
 
-// A Mac's stores and its place among their Macs (ADR-0260 points 2 to 7, 14 and 15): the write probe, the rosters,
-// the requests to join, and the key protectors that follow a roster. One request at a time, so that two changes of
-// this Mac never race each other; a race with another Mac is the store's conditional writes'.
+// A Mac's stores, its place among their Macs and the machines that roam through them (ADR-0260 points 2 to 15 and 25):
+// the write probe, the rosters, the requests to join, the key protectors that follow a roster, the pointer and each
+// checkpoint, move and park. The store's requests run one at a time, and the machines' one at a time beside them, so
+// that two changes of this Mac never race each other; a race with another Mac is the store's conditional writes'.
 public actor Roaming: RoamingService {
     static let attempts = 5
 
-    private let deviceKeys: any DeviceKeyStore
-    private let host: any HostIdentity
-    private let records: any RoamingRecordStore
-    private let credentials: any RoamingCredentialStore
-    private let connector: any RoamingStoreConnector
-    private let editions: any EditionSource
-    private let build: String
-    private let audit: (any AuditRecorder)?
+    let deviceKeys: any DeviceKeyStore
+    let host: any HostIdentity
+    let records: any RoamingRecordStore
+    let credentials: any RoamingCredentialStore
+    let connector: any RoamingStoreConnector
+    let editions: any EditionSource
+    let build: String
+    let version: String
+    let audit: (any AuditRecorder)?
+    let bundles: (any RoamingBundles)?
+    let settings: (any RoamingSettings)?
+    let clock: RoamingClock
+    let awake: (any IdleSleepPrevention)?
+    // The libtpms profiles this build's engine reads (ADR-0260 point 8).
+    let libtpmsProfiles: Set<String>
+    let chunkSize: Int
     private var tail: Task<Void, Never>?
+    private var machineTail: Task<Void, Never>?
     private var cachedKeys: DeviceKeys?
+    var histories: [String: History] = [:]
+    // When this Mac's write of a pointer with `forcedFrom` landed, by roamingID (ADR-0260 point 9 step 6).
+    var forcedWrites: [String: Duration] = [:]
+    var awakeHolds = 0
 
-    // `build` names this OSMates build: a store's probe runs again once the build changes.
+    // `build` names this OSMates build, whose probe runs again once it changes, and `version` is its version, which a
+    // manifest's oldest reader is compared with.
     public init(
         deviceKeys: any DeviceKeyStore, host: any HostIdentity, records: any RoamingRecordStore,
         credentials: any RoamingCredentialStore, connector: any RoamingStoreConnector, editions: any EditionSource,
-        build: String, audit: (any AuditRecorder)? = nil
+        build: String, version: String = "0", audit: (any AuditRecorder)? = nil, bundles: (any RoamingBundles)? = nil,
+        settings: (any RoamingSettings)? = nil, clock: RoamingClock = RoamingClock(ContinuousClock()),
+        awake: (any IdleSleepPrevention)? = nil, libtpmsProfiles: Set<String> = [],
+        chunkSize: Int = RoamingManifest.chunkSize
     ) {
         self.deviceKeys = deviceKeys
         self.host = host
@@ -32,20 +50,41 @@ public actor Roaming: RoamingService {
         self.connector = connector
         self.editions = editions
         self.build = build
+        self.version = version
         self.audit = audit
+        self.bundles = bundles
+        self.settings = settings
+        self.clock = clock
+        self.awake = awake
+        self.libtpmsProfiles = libtpmsProfiles
+        self.chunkSize = chunkSize
     }
 
     public func roaming(_ request: RoamingRequest) async throws -> RoamingReply {
-        let previous = tail
+        try await roaming(request) { _ in }
+    }
+
+    // A long request reports its progress as a job's.
+    public func roaming(_ request: RoamingRequest, progress: @escaping FileTransfers.Progress) async throws
+        -> RoamingReply
+    {
+        let isMachines = request.machine != nil || request.isAboutMachines
+        let previous = isMachines ? machineTail : tail
         let task = Task { () async throws -> RoamingReply in
             await previous?.value
-            return try await self.serve(request)
+            return isMachines
+                ? try await self.serveMachines(request, progress: progress) : try await self.serve(request)
         }
-        tail = Task { _ = await task.result }
+        let next = Task { _ = await task.result }
+        if isMachines {
+            machineTail = next
+        } else {
+            tail = next
+        }
         return try await task.value
     }
 
-    private func serve(_ request: RoamingRequest) async throws -> RoamingReply {
+    func serve(_ request: RoamingRequest) async throws -> RoamingReply {
         switch request {
         case .addStore(let addition, let secret, let recoveryKey):
             .storeAdded(try await addStore(addition, secret: secret, recoveryKey: recoveryKey))
@@ -57,6 +96,8 @@ public actor Roaming: RoamingService {
         case .removeDevice(let device, let store): .rosterChanged(try await removeDevice(device, store: store))
         case .join(let store, let recoveryKey): .join(try await join(store, recoveryKey: recoveryKey))
         case .replaceRecoveryKey(let store, let secret): .rosterChanged(try await replaceRecoveryKey(store, secret))
+        case .enable, .checkpoint, .park, .moveHere, .status, .disable, .setCheckpointAtShutdown:
+            try await serveMachines(request) { _ in }
         }
     }
 
@@ -305,7 +346,19 @@ public actor Roaming: RoamingService {
         guard let removed = try session.chain().newest.mac(device) else {
             throw ServiceError.invalidInput("\(device) is not one of \(session.state.name)'s Macs.")
         }
-        let machines = try await signedKeyProtectors(of: removed, in: session)
+        // Once out of the roster this Mac can't park: a machine it has would stay here alone.
+        if device == session.keys.deviceID.hexText {
+            let held = session.state.machines.filter { $0.pointer?.mac == device || !$0.unresolved.isEmpty }
+            if !held.isEmpty {
+                var names: [String] = []
+                for record in held {
+                    names.append((try? await library.machine(roamingID: record.roamingID))?.name ?? record.roamingID)
+                }
+                let list = names.sorted().joined(separator: ", ")
+                throw ServiceError.invalidInput("Park \(list) before removing this Mac from \(session.state.name).")
+            }
+        }
+        let machines = try await signedObjects(of: removed, in: session)
         let roster = try await commit(&session, signers: [session.keys.signingKey], opener: session.opener()) {
             newest, names in
             guard newest.mac(device) != nil else { throw CommitEnded() }
@@ -319,21 +372,32 @@ public actor Roaming: RoamingService {
             resealing: RecoveryKeyResealing(resealed: 0, notResealed: []))
     }
 
-    // What a roster that removes `mac` keeps accepted of what it signed: each key protector it signed that verifies now.
-    // The machines' pointers and manifests are added with them.
-    private func signedKeyProtectors(of mac: RoamingMac, in session: Session) async throws -> [RoamingRemoval.Machine] {
+    // What a roster that removes `mac` keeps accepted of what it signed: each key protector, and each machine's pointer
+    // with the manifest it names, that verifies now.
+    private func signedObjects(of mac: RoamingMac, in session: Session) async throws -> [RoamingRemoval.Machine] {
         let chain = try session.chain()
-        var machines: [String: [String]] = [:]
+        var machines: [String: RoamingRemoval.Machine] = [:]
         for object in try await list(RoamingObjectKey.machines, in: session) {
+            if let roamingID = RoamingObjectKey.pointerOwner(object.key) {
+                guard let read = try await read(object.key, in: session.store, name: session.state.name),
+                    let signed = try? SignedRoamingPointer(json: read.data), signed.signerKID == mac.signerKID,
+                    let pointer = try? signed.accept(in: chain, roamingID: roamingID)
+                else { continue }
+                machines[roamingID, default: RoamingRemoval.Machine(roamingID: roamingID)].pointer = .init(
+                    sequence: pointer.sequence, sha256: signed.sha256)
+                machines[roamingID]?.manifest = pointer.manifest
+                continue
+            }
             guard let place = RoamingObjectKey.keyProtectorPlace(object.key),
                 let read = try await read(object.key, in: session.store, name: session.state.name),
                 let protector = try? RoamingKeyProtector(json: read.data), protector.signer == mac.device,
                 protector.signerKID == mac.signerKID,
                 (try? protector.accept(in: chain, at: place.roamingID, epoch: place.epoch)) != nil
             else { continue }
-            machines[place.roamingID, default: []].append(protector.sha256)
+            machines[place.roamingID, default: RoamingRemoval.Machine(roamingID: place.roamingID)].keyProtectors
+                .append(protector.sha256)
         }
-        return machines.keys.sorted().map { RoamingRemoval.Machine(roamingID: $0, keyProtectors: machines[$0] ?? []) }
+        return machines.keys.sorted().compactMap { machines[$0] }
     }
 
     private func join(_ name: String, recoveryKey: Data?) async throws -> RoamingJoin {
@@ -465,7 +529,7 @@ public actor Roaming: RoamingService {
         throw ServiceError.roaming(.storeUnavailable(store: name, reason: "other Macs kept changing its roster"))
     }
 
-    private func refreshForChange(_ session: inout Session) async throws {
+    func refreshForChange(_ session: inout Session) async throws {
         if let problem = try await refresh(&session, forChange: true) {
             throw ServiceError.roaming(problem)
         }
@@ -695,7 +759,7 @@ public actor Roaming: RoamingService {
 
     // A recorded store, its probe run first when this build hasn't passed it or a write answered what the client
     // doesn't expect.
-    private func open(_ name: String, probing: Bool = true) async throws -> Session {
+    func open(_ name: String, probing: Bool = true) async throws -> Session {
         guard let state = try stores().first(where: { $0.name == name }) else {
             throw ServiceError.roaming(.unknownStore(name))
         }
@@ -718,7 +782,7 @@ public actor Roaming: RoamingService {
         return session
     }
 
-    private func storeName(_ name: String?) throws -> String {
+    func storeName(_ name: String?) throws -> String {
         if let name { return name }
         let recorded = try stores()
         guard recorded.count == 1, let only = recorded.first else {
@@ -728,14 +792,14 @@ public actor Roaming: RoamingService {
         return only.name
     }
 
-    private func keys() throws -> DeviceKeys {
+    func keys() throws -> DeviceKeys {
         if let cachedKeys { return cachedKeys }
         let keys = try deviceKeys.deviceKeys()
         cachedKeys = keys
         return keys
     }
 
-    private func stores() throws -> [RoamingStoreState] {
+    func stores() throws -> [RoamingStoreState] {
         try records.stores(device: keys().deviceID.hexText)
     }
 
@@ -744,9 +808,12 @@ public actor Roaming: RoamingService {
         try save(state)
     }
 
-    private func save(_ state: RoamingStoreState) throws {
+    // The store's own record; its machines' are `keep(machine:)`'s, which a session's copy never overwrites.
+    func save(_ state: RoamingStoreState) throws {
         var recorded = try stores()
         if let index = recorded.firstIndex(where: { $0.name == state.name }) {
+            var state = state
+            state.machines = recorded[index].machines
             recorded[index] = state
         } else {
             recorded.append(state)
@@ -762,7 +829,7 @@ public actor Roaming: RoamingService {
     }
 
     // Cut to what a roster keeps, by its UTF-8 bytes and on a character's edge.
-    private var macName: String {
+    var macName: String {
         var name = ""
         for character in host.computerName ?? "" {
             guard name.utf8.count + character.utf8.count <= Roster.longestName else { break }
@@ -773,16 +840,16 @@ public actor Roaming: RoamingService {
 
     // MARK: - The store's calls
 
-    private func read(_ key: String, in store: any RoamingStore, name: String) async throws -> RoamingObject? {
+    func read(_ key: String, in store: any RoamingStore, name: String) async throws -> RoamingObject? {
         try await store.get(key, limit: RoamingObjectKey.smallObjectLimit)
     }
 
-    private func list(_ prefix: String, in session: Session) async throws -> [RoamingListedObject] {
+    func list(_ prefix: String, in session: Session) async throws -> [RoamingListedObject] {
         try await session.store.list(prefix)
     }
 
     // A conditional write the store answers with a 400 or a 501 runs the probe at the next request (ADR-0260 point 4).
-    private func create(_ key: String, _ data: Data, in store: any RoamingStore, state: inout RoamingStoreState)
+    func create(_ key: String, _ data: Data, in store: any RoamingStore, state: inout RoamingStoreState)
         async throws -> RoamingCreate
     {
         do {
@@ -798,7 +865,7 @@ public actor Roaming: RoamingService {
         }
     }
 
-    private func replace(_ key: String, _ data: Data, ifMatch etag: String, in session: inout Session) async throws
+    func replace(_ key: String, _ data: Data, ifMatch etag: String, in session: inout Session) async throws
         -> RoamingReplace
     {
         do {
@@ -812,7 +879,7 @@ public actor Roaming: RoamingService {
         }
     }
 
-    private func checked<T>(_ store: String, _ key: String, _ body: () throws(JOSE.Problem) -> T) throws -> T {
+    func checked<T>(_ store: String, _ key: String, _ body: () throws(JOSE.Problem) -> T) throws -> T {
         do {
             return try body()
         } catch {

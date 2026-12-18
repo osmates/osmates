@@ -76,6 +76,7 @@ public final class FakeS3: Sendable {
         var deferred: [Deferred] = []
         var aimedFailures: [Aimed<Failure>] = []
         var interferences: [Aimed<Interference>] = []
+        var hooks: [Aimed<@Sendable () -> Void>] = []
         var conditions = Conditions.checked
         var requests: [Request] = []
         var failures: [Failure] = []
@@ -124,6 +125,12 @@ public final class FakeS3: Sendable {
     // Applied once, just before the next request of `method` to `key`.
     public func interfere(before method: String, at key: String, _ interference: Interference) {
         state.withLock { $0.interferences.append(Aimed(method: method, key: key, value: interference)) }
+    }
+
+    // Run once, outside the bucket's lock, just before the next request of `method` to `key`: what another client or
+    // the clock does meanwhile.
+    public func before(_ method: String, at key: String, run: @escaping @Sendable () -> Void) {
+        state.withLock { $0.hooks.append(Aimed(method: method, key: key, value: run)) }
     }
 
     // ListObjectsV2 answers at most this many keys a page, as `max-keys` does.
@@ -179,6 +186,14 @@ public final class FakeS3: Sendable {
     func respond(method: String, url: URL, headers: [String: String], body: Data) -> Answer {
         let asked = url.host() ?? host
         let fields = Dictionary(headers.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { $1 })
+        let key = self.key(of: url, asked: asked)
+        let hook = state.withLock { state -> (@Sendable () -> Void)? in
+            guard let index = state.hooks.firstIndex(where: { $0.method == method && $0.key == key }) else {
+                return nil
+            }
+            return state.hooks.remove(at: index).value
+        }
+        hook?()
         return state.withLock { state in
             for deferred in state.deferred {
                 _ = serve(

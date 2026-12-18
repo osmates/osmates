@@ -74,3 +74,30 @@ public protocol RoamingRecordStore: Sendable {
 public protocol RoamingService: Sendable {
     func roaming(_ request: RoamingRequest) async throws -> RoamingReply
 }
+
+// "Checkpoint when the machine shuts down", on by default, and how many checkpoints the store keeps (ADR-0260 points 9
+// and 25).
+public protocol RoamingSettings: Sendable {
+    var checkpointsAtShutdown: Bool { get }
+    func setCheckpointsAtShutdown(_ on: Bool)
+    var keptCheckpoints: Int { get }
+}
+
+// Time since roaming started, on a clock that counts a sleep as mach_continuous_time does, which history's windows and
+// a forced move's wait are counted on (ADR-0260 points 9 and 25).
+public struct RoamingClock: Sendable {
+    private let elapsed: @Sendable () -> Duration
+    private let sleeper: @Sendable (Duration) async throws -> Void
+
+    public init<C: Clock<Duration>>(_ clock: C) {
+        let start = clock.now
+        elapsed = { start.duration(to: clock.now) }
+        sleeper = { try await clock.sleep(until: start.advanced(by: $0), tolerance: nil) }
+    }
+
+    public var now: Duration { elapsed() }
+
+    public func sleep(until deadline: Duration) async throws {
+        try await sleeper(deadline)
+    }
+}

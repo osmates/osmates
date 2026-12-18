@@ -13,22 +13,32 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct RoamingTests {
     static let prefix = "osmates"
 
-    // One Mac: its keys, records, credentials and trail.
+    // One Mac: its keys, records, credentials, trail, library and clock.
     final class Mac: Sendable {
         let keys = FakeDeviceKeyStore()
         let records = FakeRoamingRecords()
         let credentials = FakeRoamingCredentials()
         let audit = FakeAuditRecorder()
+        let library = FakeRoamingBundles()
+        let clock = ManualClock()
+        let awake = FakeIdleSleepPrevention()
+        let settings: FakeRoamingSettings
         let edition: FakeEditionSource
         let roaming: Roaming
 
-        init(_ name: String, edition: Entitlement = .pro(), build: String = "1.0.0") {
+        init(
+            _ name: String, edition: Entitlement = .pro(), build: String = "1.0.0", version: String = "1.0.0",
+            keptCheckpoints: Int = 7
+        ) {
             self.edition = FakeEditionSource(edition)
+            settings = FakeRoamingSettings(keptCheckpoints: keptCheckpoints)
             roaming = Roaming(
                 deviceKeys: keys, host: FakeHostIdentity(computerName: name), records: records,
                 credentials: credentials,
                 connector: S3RoamingStores(configuration: FakeS3.configuration, backoff: .zero),
-                editions: Editions.over(self.edition), build: build, audit: audit)
+                editions: Editions.over(self.edition), build: build, version: version, audit: audit, bundles: library,
+                settings: settings, clock: RoamingClock(clock), awake: awake, libtpmsProfiles: ["default-v1"],
+                chunkSize: RoamingMachineTests.chunk)
         }
 
         var device: DeviceKeys {

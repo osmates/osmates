@@ -1,7 +1,7 @@
 import Foundation
 
-// What stops roaming, as `ServiceError.roaming` carries it (ADR-0260 point 26): the store, then this Mac's place among
-// the store's Macs and the keys they share. Each names the store as this Mac knows it.
+// What stops roaming, as `ServiceError.roaming` carries it (ADR-0260 point 26): the store, the machine's Mac, then this
+// Mac's place among the store's Macs and the keys they share. Each names the store as this Mac knows it.
 public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConvertible {
     case unknownStore(String)
     // The write probe's step that showed it, in words.
@@ -14,6 +14,19 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
     case storeUnavailable(store: String, reason: String)
     // An object the store should hold is missing or isn't what OSMates wrote.
     case storeDamaged(store: String, reason: String)
+    // Another Mac has the machine: `mac` is its device ID and `name` its name where this Mac opens the roster's names.
+    // A forced move names that Mac and `sequence` back, so that it replaces only the pointer the person was shown.
+    case onAnotherMac(store: String, machine: String, mac: String, name: String?, since: Date, sequence: UInt64)
+    // A forced move took the machine to another Mac, named by its name or device ID: this copy no longer starts as it.
+    case movedAway(store: String, machine: String, to: String?)
+    // Another Mac of the store has the machine, or none does and it waits in the store: this bundle is its seed.
+    case parked(machine: String)
+    // A write of the machine's pointer has no answer yet; the next request that reaches the store sends it again.
+    case writeUnresolved(store: String, machine: String)
+    // The store holds an older pointer or manifest than this Mac kept, at `found`.
+    case rollbackRefused(store: String, machine: String, held: UInt64, found: UInt64)
+    // A newer OSMates made the checkpoint.
+    case manifestTooNew(store: String, machine: String, oldestReader: String)
     case deviceNotApproved(store: String)
     // The store holds no roster as new as the one this Mac verified.
     case rosterRollback(store: String, held: UInt64)
@@ -68,6 +81,43 @@ public enum RoamingProblem: Error, Codable, Hashable, Sendable, CustomStringConv
                 problem: "\(host: store) is damaged: \(host: reason).",
                 suggestion: "Someone with the store's credential may have deleted or changed its objects.",
                 kind: .failed)
+        case .onAnotherMac(let store, let machine, let mac, let name, let since, _):
+            Explanation(
+                problem: "\(host: machine) is on \(host: name ?? mac) since \(host: since.formatted(.iso8601)), as "
+                    + "\(host: store) says.",
+                suggestion: "Park it on that Mac, or force its move here: what that Mac did since its last checkpoint "
+                    + "is then lost to this copy.",
+                kind: .wrongInput)
+        case .movedAway(let store, let machine, let to):
+            Explanation(
+                problem: to.map {
+                    "A forced move through \(host: store) took \(host: machine) to \(host: $0), so this copy no longer "
+                        + "starts as it."
+                } ?? "A forced move through \(host: store) took \(host: machine) from this Mac, so this copy no longer "
+                    + "starts as it.",
+                suggestion: "Delete this copy, clone it into a machine of its own, or force the machine's move back "
+                    + "here.",
+                kind: .wrongInput)
+        case .parked(let machine):
+            Explanation(
+                problem: "\(host: machine) is parked on this Mac: its disks wait here for its next move.",
+                suggestion: "Move the machine here first.", kind: .wrongInput)
+        case .writeUnresolved(let store, let machine):
+            Explanation(
+                problem: "A write of \(host: machine)'s pointer to \(host: store) has no answer yet.",
+                suggestion: "Check the Mac's connection, then try again: OSMates sends it again first.",
+                kind: .temporary)
+        case .rollbackRefused(let store, let machine, let held, let found):
+            Explanation(
+                problem: "\(host: store) holds checkpoint \(found) of \(host: machine), older than checkpoint \(held) "
+                    + "this Mac saw: someone with the store's credential put back an older pointer.",
+                suggestion: "The machine's Mac writes its own pointer again at its next start or checkpoint.",
+                kind: .failed)
+        case .manifestTooNew(let store, let machine, let oldestReader):
+            Explanation(
+                problem:
+                    "\(host: machine)'s checkpoint in \(host: store) needs OSMates \(host: oldestReader) or later.",
+                suggestion: "Update OSMates on this Mac, then try again.", kind: .failed)
         case .deviceNotApproved(let store):
             Explanation(
                 problem: "This Mac isn't one of \(host: store)'s Macs yet.",

@@ -59,4 +59,5 @@ public enum AuditNote: Hashable, Sendable {
     case auditExport(AuditExportRun)
     // A roster that only someone with a store's credential could have put there or taken away (ADR-0260 point 7).
     case roamingSecurity(RoamingSecurityEvent)
+    case roamingPointer(RoamingPointerWrite)
 }

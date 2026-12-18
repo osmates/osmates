@@ -407,6 +407,9 @@ import Testing
             .approve(device: device, store: "home", fingerprint: "0123 4567 89AB CDEF"),
             .removeDevice(device: device, store: nil), .join(store: "home", recoveryKey: Self.recoveryKey),
             .join(store: "home", recoveryKey: nil), .replaceRecoveryKey(store: "home", recoveryKey: Self.recoveryKey),
+            .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
+            .moveHere(machine: "win", name: nil, volume: nil, force: .init(mac: device, sequence: 7)),
+            .status(machine: "win"), .disable(machine: "win"), .setCheckpointAtShutdown(false),
         ]
         for request in requests {
             let sent = DaemonRequest.roaming(request)
@@ -430,6 +433,13 @@ import Testing
         #expect(approve.op == "roam.approve" && approve.detail == ["store": "home", "device": AuditValue(device)])
         let replaced = try #require(DaemonRequest.roaming(requests[8]).auditCall(by: .person))
         #expect(replaced.detail == ["store": "home", "recipient": AuditValue(Self.recoveryRecipient.kid)])
+        let enable = try #require(DaemonRequest.roaming(requests[9]).auditCall(by: .person))
+        #expect(enable.op == "roam.enable" && enable.detail == ["store": "home", "machine": "win"])
+        let forced = try #require(DaemonRequest.roaming(requests[12]).auditCall(by: .person))
+        #expect(
+            forced.detail == [
+                "machine": "win", "forcedFrom": AuditValue(device), "forcedSequence": AuditValue(UInt64(7)),
+            ])
     }
 
     // A credential's requests name it, its hosts and its machine, and never carry its value into the trail or a

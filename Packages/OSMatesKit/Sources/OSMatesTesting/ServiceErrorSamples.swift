@@ -423,6 +423,16 @@ public enum ServiceErrorSamples {
                         reason: "no Mac of the roster signed it")),
                 .roaming(.notARecipient(store: "home", key: "machines/0123456789abcdef0123456789abcdef/keys/1.json")),
                 .roaming(.recoveryKeyInvalid(store: "home")),
+                .roaming(
+                    .onAnotherMac(
+                        store: "home", machine: "win", mac: "0123456789abcdef0123456789abcdef", name: "Studio",
+                        since: Date(timeIntervalSince1970: 1_800_000_000), sequence: 12)),
+                .roaming(.movedAway(store: "home", machine: "win", to: "Studio")),
+                .roaming(.movedAway(store: "home", machine: "win", to: nil)),
+                .roaming(.parked(machine: "win")),
+                .roaming(.writeUnresolved(store: "home", machine: "win")),
+                .roaming(.rollbackRefused(store: "home", machine: "win", held: 12, found: 9)),
+                .roaming(.manifestTooNew(store: "home", machine: "win", oldestReader: "0.9.0")),
             ]
         case .noDiscDrive:
             [

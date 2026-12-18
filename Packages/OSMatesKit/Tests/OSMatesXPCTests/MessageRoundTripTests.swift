@@ -112,7 +112,13 @@ import Testing
         .approve(device: device, store: nil, fingerprint: "0123456789abcdef"),
         .removeDevice(device: device, store: "home"), .join(store: "home", recoveryKey: nil),
         .replaceRecoveryKey(store: "home", recoveryKey: Data(repeating: 1, count: RecoveryKey.size)),
+        .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
+        .moveHere(machine: "win", name: "win-2", volume: "Data", force: .init(mac: device, sequence: 7)),
+        .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
+        .disable(machine: "win"), .setCheckpointAtShutdown(false),
     ]
+
+    static let roamingID = String(repeating: "cd", count: 16)
 
     static func roamingReplies() -> [DaemonReply] {
         let location = DaemonRequestAuditTests.storeAddition.location
@@ -134,8 +140,26 @@ import Testing
             ]),
             .rosterChanged(change), .join(.joined(change)),
             .join(.requested(store: "home", thisMac: mac, storeFingerprint: fingerprint)), .done,
+            .machine(
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: "win", place: .thisMac, mac: device,
+                    macName: "Studio", sequence: 9, checkpointAt: Date(timeIntervalSince1970: 1_800_000_000))),
+            .machines([
+                RoamingMachineStatus(store: "home", roamingID: roamingID, machine: nil, place: .parked, sequence: 4),
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: "win", place: .missing,
+                    problem: ServiceError.roaming(.storeDamaged(store: "home", reason: "the pointer is gone"))
+                        .explanation),
+            ]),
         ]
-        return replies.map(DaemonReply.roaming) + [.failure(.roaming(.rosterReplaced(store: "home", number: 4)))]
+        return replies.map(DaemonReply.roaming) + [
+            .failure(.roaming(.rosterReplaced(store: "home", number: 4))),
+            .failure(
+                .roaming(
+                    .onAnotherMac(
+                        store: "home", machine: "win", mac: device, name: "Studio",
+                        since: Date(timeIntervalSince1970: 1_800_000_000), sequence: 9))),
+        ]
     }
 
     static func replies() throws -> [DaemonReply] {

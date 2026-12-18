@@ -29,8 +29,8 @@ public struct RoamingStoreAddition: Codable, Hashable, Sendable {
     }
 }
 
-// The person's requests about stores and their Macs (ADR-0260 point 22). A recovery key travels as its 32 bytes, and
-// a store's secret as typed; neither reaches the trail.
+// The person's requests about stores, their Macs and the machines that roam (ADR-0260 point 22). A recovery key travels
+// as its 32 bytes, and a store's secret as typed; neither reaches the trail.
 public enum RoamingRequest: Codable, Hashable, Sendable {
     // Without a recovery key a store not made yet answers `needsRecoveryKey`, and nothing is kept.
     case addStore(RoamingStoreAddition, secret: String, recoveryKey: Data?)
@@ -43,17 +43,35 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     case removeDevice(device: String, store: String?)
     case join(store: String, recoveryKey: Data?)
     case replaceRecoveryKey(store: String, recoveryKey: Data)
+    // The first checkpoint of a machine of this Mac's library, which then roams with this Mac as its Mac; or, after
+    // `storeDamaged`, its pointer made again.
+    case enable(machine: String, store: String)
+    case checkpoint(machine: String)
+    case park(machine: String)
+    // By `roamingID`, or by the name this Mac's library or the store's checkpoints give it; `name` names a new bundle.
+    // `force` is the Mac and the sequence the person was shown, which the pointer must still name.
+    case moveHere(machine: String, name: String?, volume: String?, force: RoamingPointer.Force?)
+    // Every machine of this Mac's stores, or the one named.
+    case status(machine: String?)
+    // The machine leaves its store and stays here as a machine that doesn't roam.
+    case disable(machine: String)
+    case setCheckpointAtShutdown(Bool)
 
     public var carriesSecret: Bool {
         switch self {
         case .addStore, .replaceRecoveryKey: true
         case .join(_, let recoveryKey): recoveryKey != nil
-        case .testStore, .removeStore, .devices, .approve, .removeDevice: false
+        case .testStore, .removeStore, .devices, .approve, .removeDevice, .enable, .checkpoint, .park, .moveHere,
+            .status, .disable, .setCheckpointAtShutdown:
+            false
         }
     }
 
     public var isChange: Bool {
-        if case .devices = self { false } else { true }
+        switch self {
+        case .devices, .status: false
+        default: true
+        }
     }
 
     // As the trail names it.
@@ -64,8 +82,31 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     public var store: String? {
         switch self {
         case .addStore(let addition, _, _): addition.name
-        case .testStore(let name), .removeStore(let name), .join(let name, _), .replaceRecoveryKey(let name, _): name
+        case .testStore(let name), .removeStore(let name), .join(let name, _), .replaceRecoveryKey(let name, _),
+            .enable(_, let name):
+            name
         case .devices(let store), .approve(_, let store, _), .removeDevice(_, let store): store
+        case .checkpoint, .park, .moveHere, .status, .disable, .setCheckpointAtShutdown: nil
+        }
+    }
+
+    // Served beside the stores' requests, one at a time.
+    public var isAboutMachines: Bool {
+        switch self {
+        case .status, .setCheckpointAtShutdown: true
+        default: machine != nil
+        }
+    }
+
+    public var machine: String? {
+        switch self {
+        case .enable(let machine, _), .checkpoint(let machine), .park(let machine), .moveHere(let machine, _, _, _),
+            .disable(let machine):
+            machine
+        case .status(let machine): machine
+        case .addStore, .testStore, .removeStore, .devices, .approve, .removeDevice, .join, .replaceRecoveryKey,
+            .setCheckpointAtShutdown:
+            nil
         }
     }
 }
@@ -76,6 +117,8 @@ public enum RoamingReply: Codable, Hashable, Sendable {
     case devices([RoamingDevices])
     case rosterChanged(RoamingRosterChange)
     case join(RoamingJoin)
+    case machine(RoamingMachineStatus)
+    case machines([RoamingMachineStatus])
     case done
 }
 
@@ -191,10 +234,12 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
     public var needsProbe: Bool
     // The security events recorded while the store isn't as this Mac verified it, each once.
     public var noted: Set<String>
+    public var machines: [RoamingMachineState]
 
     public init(
         name: String, location: RoamingStoreLocation, store: String? = nil, rosters: [Data] = [],
-        requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false, noted: Set<String> = []
+        requested: Bool = false, probedBuild: String? = nil, needsProbe: Bool = false, noted: Set<String> = [],
+        machines: [RoamingMachineState] = []
     ) {
         self.name = name
         self.location = location
@@ -204,10 +249,11 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         self.probedBuild = probedBuild
         self.needsProbe = needsProbe
         self.noted = noted
+        self.machines = machines
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, location, store, rosters, requested, probedBuild, needsProbe, noted
+        case name, location, store, rosters, requested, probedBuild, needsProbe, noted, machines
     }
 
     public init(from decoder: any Decoder) throws {
@@ -220,26 +266,62 @@ public struct RoamingStoreState: Codable, Hashable, Sendable {
         probedBuild = try container.decodeIfPresent(String.self, forKey: .probedBuild)
         needsProbe = try container.decode(Bool.self, forKey: .needsProbe)
         noted = try container.decodeIfPresent(Set<String>.self, forKey: .noted) ?? []
+        machines = try container.decodeIfPresent([RoamingMachineState].self, forKey: .machines) ?? []
+    }
+
+    public func machine(_ roamingID: String) -> RoamingMachineState? {
+        machines.first { $0.roamingID == roamingID }
     }
 }
 
-// What the trail records of a roster that only someone with the store's credential could have put there or taken
-// away, and what this Mac did about it (ADR-0260 point 7).
+// What the trail records of a roster or a pointer that only someone with the store's credential could have put there
+// or taken away, of a forced move, and what this Mac did about them (ADR-0260 points 6, 7 and 11). `roster` is the
+// newest roster this Mac holds; a machine's event names its `roamingID` and the pointer's sequence.
 public struct RoamingSecurityEvent: Hashable, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
         case rosterUnverified, rosterDeleted, rosterReplaced, rosterRollback, rostersRestored
+        case pointerRollback, pointerUnverified, rollbackAnswered, forcedMove
     }
 
     public var store: String
     public var kind: Kind
     public var roster: UInt64
     public var reason: String
+    public var roamingID: String?
+    public var sequence: UInt64?
 
-    public init(store: String, kind: Kind, roster: UInt64, reason: String) {
+    public init(
+        store: String, kind: Kind, roster: UInt64, reason: String, roamingID: String? = nil, sequence: UInt64? = nil
+    ) {
         self.store = store
         self.kind = kind
         self.roster = roster
         self.reason = reason
+        self.roamingID = roamingID
+        self.sequence = sequence
+    }
+}
+
+// A pointer this Mac wrote and saw land, as the trail records it: never a secret (ADR-0260 point 22).
+public struct RoamingPointerWrite: Hashable, Sendable {
+    public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
+        case enable, checkpoint, park, moveHere, forcedMove, rollbackAnswer, disable
+    }
+
+    public var store: String
+    public var roamingID: String
+    public var machine: String
+    public var kind: Kind
+    public var sequence: UInt64
+    public var manifest: String
+
+    public init(store: String, roamingID: String, machine: String, kind: Kind, sequence: UInt64, manifest: String) {
+        self.store = store
+        self.roamingID = roamingID
+        self.machine = machine
+        self.kind = kind
+        self.sequence = sequence
+        self.manifest = manifest
     }
 }
 
@@ -267,8 +349,24 @@ extension AuditDetail {
             if let recipient = RecoveryKey(recoveryKey).map(RecoveryRecipient.init) {
                 detail["recipient"] = AuditValue(recipient.kid)
             }
-        case .testStore, .removeStore, .devices:
+        case .moveHere(_, let name, let volume, let force):
+            if let name {
+                detail["name"] = AuditValue(name)
+            }
+            if let volume {
+                detail["volume"] = AuditValue(volume)
+            }
+            if let force {
+                detail["forcedFrom"] = AuditValue(force.mac)
+                detail["forcedSequence"] = AuditValue(force.sequence)
+            }
+        case .setCheckpointAtShutdown(let on):
+            detail["on"] = AuditValue(on)
+        case .testStore, .removeStore, .devices, .enable, .checkpoint, .park, .status, .disable:
             break
+        }
+        if let machine = request.machine {
+            detail["machine"] = AuditValue(machine)
         }
         return detail
     }

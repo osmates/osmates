@@ -19,6 +19,7 @@ public actor Roaming: RoamingService {
     let version: String
     let audit: (any AuditRecorder)?
     let bundles: (any RoamingBundles)?
+    let chunkCache: (any RoamingChunkCache)?
     let settings: (any RoamingSettings)?
     let clock: RoamingClock
     let awake: (any IdleSleepPrevention)?
@@ -52,7 +53,8 @@ public actor Roaming: RoamingService {
         deviceKeys: any DeviceKeyStore, host: any HostIdentity, records: any RoamingRecordStore,
         credentials: any RoamingCredentialStore, connector: any RoamingStoreConnector, editions: any EditionSource,
         build: String, version: String = "0", audit: (any AuditRecorder)? = nil, bundles: (any RoamingBundles)? = nil,
-        settings: (any RoamingSettings)? = nil, clock: RoamingClock = RoamingClock(ContinuousClock()),
+        chunkCache: (any RoamingChunkCache)? = nil, settings: (any RoamingSettings)? = nil,
+        clock: RoamingClock = RoamingClock(ContinuousClock()),
         awake: (any IdleSleepPrevention)? = nil, libtpmsProfiles: Set<String> = [],
         chunkSize: Int = RoamingManifest.chunkSize, log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
@@ -66,6 +68,7 @@ public actor Roaming: RoamingService {
         self.version = version
         self.audit = audit
         self.bundles = bundles
+        self.chunkCache = chunkCache
         self.settings = settings
         self.clock = clock
         self.awake = awake
@@ -142,7 +145,7 @@ public actor Roaming: RoamingService {
         case .removeDevice(let device, let store): .rosterChanged(try await removeDevice(device, store: store))
         case .join(let store, let recoveryKey): .join(try await join(store, recoveryKey: recoveryKey))
         case .replaceRecoveryKey(let store, let secret): .rosterChanged(try await replaceRecoveryKey(store, secret))
-        case .enable, .checkpoint, .park, .moveHere, .status, .disable, .setCheckpointAtShutdown:
+        case .enable, .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown:
             try await serveMachines(request) { _ in }
         }
     }
@@ -249,6 +252,9 @@ public actor Roaming: RoamingService {
         guard recorded.contains(where: { $0.name == name }) else { throw ServiceError.roaming(.unknownStore(name)) }
         try await editions.require(.machineRoaming, .remove)
         try credentials.removeCredential(store: name)
+        for machine in recorded.first(where: { $0.name == name })?.machines ?? [] {
+            try? chunkCache?.discardAll(of: machine.roamingID)
+        }
         recorded.removeAll { $0.name == name }
         try records.save(recorded, device: keys().deviceID.hexText)
         return .done

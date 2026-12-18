@@ -115,7 +115,7 @@ import Testing
         .enable(machine: "win", store: "home"), .checkpoint(machine: "win"), .park(machine: "win"),
         .moveHere(machine: "win", name: "win-2", volume: "Data", force: .init(mac: device, sequence: 7)),
         .moveHere(machine: roamingID, name: nil, volume: nil, force: nil), .status(machine: nil),
-        .disable(machine: "win"), .setCheckpointAtShutdown(false),
+        .disable(machine: "win"), .setCheckpointAtShutdown(false), .prefetch(machine: "win"),
     ]
 
     static let roamingID = String(repeating: "cd", count: 16)
@@ -145,7 +145,8 @@ import Testing
                     store: "home", roamingID: roamingID, machine: "win", place: .thisMac, mac: device,
                     macName: "Studio", sequence: 9, checkpointAt: Date(timeIntervalSince1970: 1_800_000_000))),
             .machines([
-                RoamingMachineStatus(store: "home", roamingID: roamingID, machine: nil, place: .parked, sequence: 4),
+                RoamingMachineStatus(
+                    store: "home", roamingID: roamingID, machine: nil, place: .parked, sequence: 4, prefetched: 1 << 20),
                 RoamingMachineStatus(
                     store: "home", roamingID: roamingID, machine: "win", place: .missing,
                     problem: ServiceError.roaming(.storeDamaged(store: "home", reason: "the pointer is gone"))

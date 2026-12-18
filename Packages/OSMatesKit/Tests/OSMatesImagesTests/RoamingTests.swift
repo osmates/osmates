@@ -21,6 +21,7 @@ import Testing
         let credentials = FakeRoamingCredentials()
         let audit = FakeAuditRecorder()
         let library = FakeRoamingBundles()
+        let chunks = FakeRoamingChunkCache()
         let clock = ManualClock()
         let awake = FakeIdleSleepPrevention()
         let settings: FakeRoamingSettings
@@ -40,7 +41,7 @@ import Testing
                 credentials: credentials,
                 connector: S3RoamingStores(configuration: FakeS3.configuration, backoff: .zero),
                 editions: Editions.over(self.edition), build: build, version: version, audit: audit,
-                bundles: bundles ?? library,
+                bundles: bundles ?? library, chunkCache: chunks,
                 settings: settings, clock: RoamingClock(clock), awake: awake, libtpmsProfiles: ["default-v1"],
                 chunkSize: RoamingMachineTests.chunk)
         }

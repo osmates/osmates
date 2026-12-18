@@ -11,8 +11,8 @@ struct RoamCommand: AsyncParsableCommand {
         commandName: "roam",
         abstract: "Keep machines in an S3-compatible store that several of your Macs share.",
         subcommands: [
-            StoreCommand.self, DevicesCommand.self, Join.self, Enable.self, Checkpoint.self, Park.self, MoveHere.self,
-            Status.self, Disable.self, CheckpointAtShutdown.self,
+            StoreCommand.self, DevicesCommand.self, Join.self, Enable.self, Checkpoint.self, Park.self, Prefetch.self,
+            MoveHere.self, Status.self, Disable.self, CheckpointAtShutdown.self,
         ]
     )
 
@@ -472,6 +472,25 @@ extension RoamCommand {
 
         func run() async throws {
             try await RoamCommand.runJob(.park(machine: machine), output: output)
+        }
+    }
+
+    struct Prefetch: AsyncParsableCommand, JSONCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Fetch ahead what this Mac's copy of a machine lacks, also while another Mac has it.",
+            discussion: """
+                Only the store is read: the machine stays where it is. The chunks stay sealed in osmatesd's caches \
+                until a move here takes them, and a newer checkpoint's prefetch replaces them. `osmates roam \
+                move-here` prefetches too, before it takes the machine.
+                """)
+
+        @Argument(help: "The machine's roamingID, or its name here or in the store.")
+        var machine: String
+
+        @OptionGroup var output: OutputOptions<RoamingMachineStatus>
+
+        func run() async throws {
+            try await RoamCommand.runJob(.prefetch(machine: machine), output: output)
         }
     }
 

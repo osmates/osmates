@@ -189,6 +189,37 @@ import Testing
         #expect(try Self.pointer(fake, roamingID).mac == bMac)
     }
 
+    // A fork's bundle waits parked while it moves back: a store out of reach midway leaves nothing that starts or
+    // checkpoints its old disks (ADR-0260 point 8 step 4).
+    @Test func aForkMovingBackStaysParkedUntilItsStateArrives() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        await a.roaming.historiesEnded()
+        _ = try await b.moveHere(roamingID, force: RoamingPointer.Force(mac: try a.me, sequence: 1))
+        b.library.change(id) { $0.disks["disk.img"] = Self.disk([3, 2]) }
+        _ = try await b.park("box")
+        await b.roaming.historiesEnded()
+        a.chunks.setAvailable(0)
+        fake.failNext(
+            Array(repeating: .status(503), count: 4), method: "GET", at: try Self.chunkKey(a, id, fill: 3))
+
+        let unreachable = await Self.problem { try await a.moveHere(roamingID) }
+
+        guard case .storeUnavailable = unreachable else {
+            Issue.record("\(String(describing: unreachable))")
+            return
+        }
+        #expect(try Self.pointer(fake, roamingID).mac == (try a.me), "the move goes on when it's asked again")
+        let fork = try #require(a.library.machine(id)?.configuration)
+        #expect(await Self.problem { try await a.roaming.allowStart(fork) } == .parked(machine: "box"))
+        #expect(await Self.problem { try await a.checkpoint("box") } == .parked(machine: "box"))
+        #expect(try await a.moveHere(roamingID).place == .thisMac)
+        #expect(a.library.machine(id)?.disks["disk.img"]?.bytes == Self.disk([3, 2]).bytes)
+    }
+
     @Test func aForcedMoveTakesTheCheckpointWhosePointerNeverLanded() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
@@ -254,6 +285,7 @@ import Testing
         #expect(b.record(roamingID)?.moving == nil)
     }
 
+    // Short of room for a prefetch, the move meets the gap only once the pointer names it.
     @Test func aMoveThatMissesAChunkParksThePointerAgain() async throws {
         let a = Mac("Studio")
         let b = Mac("Air")
@@ -262,6 +294,7 @@ import Testing
         let roamingID = try await a.enable("box").roamingID
         _ = try await a.park("box")
         fake.delete(at: try #require(Self.objects(fake, "chunks").first))
+        b.chunks.setAvailable(0)
 
         let refused = await Self.problem { try await b.moveHere(roamingID) }
 
@@ -270,6 +303,116 @@ import Testing
             return
         }
         #expect(try Self.pointer(fake, roamingID).mac == nil)
+    }
+
+    // MARK: - Prefetch
+
+    static func chunkGETs(_ fake: FakeS3, after count: Int) -> Int {
+        fake.requests.dropFirst(count).filter { $0.method == "GET" && $0.path.contains("/chunks/") }.count
+    }
+
+    @Test func aPrefetchWhileAnotherMacHasTheMachineLeavesItsMoveNoChunkToFetch() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, nil, 0, 2, 1])
+        let roamingID = try await a.enable("box").roamingID
+
+        let prefetched = try await b.prefetch("box")
+
+        #expect(prefetched.place == .anotherMac && prefetched.prefetched != nil)
+        #expect(b.chunks.objects(of: roamingID).count == 2, "a hole and a chunk of zeros aren't fetched")
+        let pointer = try Self.pointer(fake, roamingID)
+        #expect(pointer.mac == (try a.me) && pointer.sequence == 1, "a prefetch writes nothing")
+
+        _ = try await a.park("box")
+        let before = fake.requests.count
+        let moved = try await b.moveHere(roamingID)
+
+        #expect(moved.place == .thisMac && moved.prefetched == nil)
+        #expect(Self.chunkGETs(fake, after: before) == 0)
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == a.library.machine(id)?.disks["disk.img"]?.bytes)
+        #expect(b.chunks.objects(of: roamingID).isEmpty)
+    }
+
+    // Only what differs from the checkpoint this Mac last had, and only the newest checkpoint's.
+    @Test func aPrefetchTakesWhatThisMacsCopyLacks() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        _ = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2, 3])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await a.park("box")
+        _ = try await b.moveHere(roamingID)
+        _ = try await b.park("box")
+        _ = try await a.moveHere(roamingID)
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([4, 2, 3]) }
+        try await a.library.noteRun(id)
+        _ = try await a.checkpoint("box")
+
+        _ = try await b.prefetch("box")
+
+        #expect(Set(b.chunks.objects(of: roamingID).keys) == [try Self.chunkID(a, id, fill: 4)])
+
+        a.library.change(id) { $0.disks["disk.img"] = Self.disk([5, 2, 3]) }
+        try await a.library.noteRun(id)
+        _ = try await a.checkpoint("box")
+        _ = try await b.prefetch("box")
+
+        #expect(Set(b.chunks.objects(of: roamingID).keys) == [try Self.chunkID(a, id, fill: 5)])
+    }
+
+    @Test func aPrefetchedChunkThatDoesntOpenIsReadFromTheStore() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        let id = Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        _ = try await b.prefetch(roamingID)
+        b.chunks.replace(try Self.chunkID(a, id, fill: 1), of: roamingID, with: Data("not a chunk".utf8))
+        _ = try await a.park("box")
+        let before = fake.requests.count
+
+        _ = try await b.moveHere(roamingID)
+
+        #expect(Self.chunkGETs(fake, after: before) == 1)
+        #expect(b.library.machine(id)?.disks["disk.img"]?.bytes == a.library.machine(id)?.disks["disk.img"]?.bytes)
+    }
+
+    @Test func aMoveThatMissesAChunkRefusesBeforeThePointerNamesThisMac() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        let fake = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        let parked = try await a.park("box")
+        fake.delete(at: try #require(Self.objects(fake, "chunks").first))
+
+        let refused = await Self.problem { try await b.moveHere(roamingID) }
+
+        guard case .storeDamaged = refused else {
+            Issue.record("\(String(describing: refused))")
+            return
+        }
+        let pointer = try Self.pointer(fake, roamingID)
+        #expect(pointer.mac == nil && pointer.sequence == parked.sequence)
+    }
+
+    @Test func aPrefetchShortOfRoomIsRefused() async throws {
+        let a = Mac("Studio")
+        let b = Mac("Air")
+        _ = try await Self.store(a, b)
+        Self.linux("box", on: a, chunks: [1, 2])
+        let roamingID = try await a.enable("box").roamingID
+        b.chunks.setAvailable(1000)
+
+        let error = await #expect(throws: ServiceError.self) { try await b.prefetch(roamingID) }
+
+        guard case .insufficientSpace(_, let available, _, .prefetch)? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(available == 1000 && b.chunks.objects(of: roamingID).isEmpty)
     }
 
     // MARK: - Lost answers
@@ -758,12 +901,14 @@ import Testing
 
     // The key of a chunk of `fill` bytes under the newest epoch of the machine's local keys.
     static func chunkKey(_ mac: Mac, _ id: VirtualMachineID, fill: UInt8) throws -> String {
-        let machine = try #require(mac.library.machine(id))
-        let keys = try #require(machine.keys)
+        let roamingID = try #require(mac.library.machine(id)?.configuration.roaming?.roamingID)
+        return RoamingTests.key(RoamingObjectKey.chunk(roamingID, try chunkID(mac, id, fill: fill)))
+    }
+
+    static func chunkID(_ mac: Mac, _ id: VirtualMachineID, fill: UInt8) throws -> ChunkID {
+        let keys = try #require(mac.library.machine(id)?.keys)
         let newest = try #require(keys.epochs[keys.epochs.keys.max() ?? 1])
-        let key = try #require(MachineKey(newest))
-        let roamingID = try #require(machine.configuration.roaming?.roamingID)
-        return RoamingTests.key(RoamingObjectKey.chunk(roamingID, key.chunkID(of: Data(repeating: fill, count: chunk))))
+        return try #require(MachineKey(newest)).chunkID(of: Data(repeating: fill, count: chunk))
     }
 }
 
@@ -792,6 +937,10 @@ extension RoamingTests.Mac {
 
     func moveHere(_ machine: String, force: RoamingPointer.Force? = nil) async throws -> RoamingMachineStatus {
         try await self.machine(.moveHere(machine: machine, name: nil, volume: nil, force: force))
+    }
+
+    func prefetch(_ machine: String) async throws -> RoamingMachineStatus {
+        try await self.machine(.prefetch(machine: machine))
     }
 
     func status() async throws -> [RoamingMachineStatus] {

@@ -70,6 +70,19 @@ public protocol RoamingRecordStore: Sendable {
     func save(_ stores: [RoamingStoreState], device: String) throws
 }
 
+// The chunk objects a prefetch read for a machine's next move here, sealed as the store keeps them, by roamingID
+// (ADR-0260 point 8). The move opens each as it opens the store's.
+public protocol RoamingChunkCache: Sendable {
+    // Each chunk held and its object's size.
+    func held(of roamingID: String) throws -> [ChunkID: Int]
+    // nil where it is gone or larger than `limit`.
+    func chunk(_ id: ChunkID, of roamingID: String, limit: Int) throws -> Data?
+    func keep(_ object: Data, as id: ChunkID, of roamingID: String) throws
+    func discard(_ ids: Set<ChunkID>, of roamingID: String) throws
+    func discardAll(of roamingID: String) throws
+    func volume() throws -> LibraryVolume
+}
+
 // The person's requests about stores and their Macs, which osmatesd serves (ADR-0260 point 22).
 public protocol RoamingService: Sendable {
     func roaming(_ request: RoamingRequest) async throws -> RoamingReply

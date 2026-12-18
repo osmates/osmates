@@ -480,7 +480,8 @@ let roaming = Roaming(
     version: version, audit: trail,
     bundles: LibraryRoamingBundles(
         supervisor: supervisor, files: FileRoamingBundleFiles(store: store), libtpmsProfile: "default-v1"),
-    settings: librarySettings, awake: ActivityIdleSleepPrevention(), libtpmsProfiles: ["default-v1"],
+    chunkCache: FileRoamingChunkCache(), settings: librarySettings, awake: ActivityIdleSleepPrevention(),
+    libtpmsProfiles: ["default-v1"],
     log: { roamingLogger.notice("\($0, privacy: .public)") })
 let jobs = JobQueue(
     service: supervisor, output: FileJobOutputStore(), host: hostFiles, gate: gate, audit: trail, recording: recorder,

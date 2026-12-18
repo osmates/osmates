@@ -14,6 +14,7 @@ extension Roaming {
         case .park(let machine): .machine(try await park(machine, progress: progress))
         case .moveHere(let machine, let name, let volume, let force):
             .machine(try await moveHere(machine, name: name, volume: volume, force: force, progress: progress))
+        case .prefetch(let machine): .machine(try await prefetch(machine, progress: progress))
         case .status(let machine): .machines(try await status(machine))
         case .disable(let machine): .machine(try await disable(machine))
         case .setCheckpointAtShutdown(let on): try setCheckpointAtShutdown(on)
@@ -520,6 +521,8 @@ extension Roaming {
             }
             let newest = try await newestAccepted(in: context)
             let vetted = try await vet((newest, false), bundle: bundle, in: context)
+            try await prefetchFirst(vetted.manifest, bundle: bundle, in: context, progress)
+            try await parkFork(bundle, in: context)
             try await take(
                 newest, sequence: context.record.highest + 1, forcedFrom: nil, kind: .forcedMove, etag: etag,
                 in: &context)
@@ -548,6 +551,8 @@ extension Roaming {
                 target = (unlanded, false)
             }
             let vetted = try await vet(target, bundle: bundle, in: context)
+            try await prefetchFirst(vetted.manifest, bundle: bundle, in: context, progress)
+            try await parkFork(bundle, in: context)
             let forcedFrom = pointer.mac.map { RoamingPointer.Force(mac: $0, sequence: pointer.sequence) }
             try await take(
                 target.digest, sequence: max(pointer.sequence, context.record.highest) + 1, forcedFrom: forcedFrom,
@@ -558,6 +563,33 @@ extension Roaming {
             return try await arrive(
                 target, vetted: vetted, bundle: bundle, name: name, volume: volume, in: &context, progress)
         }
+    }
+
+    // What the store refuses stops the move before the pointer names this Mac. Short of room, or with a cache that
+    // fails, the move reads the chunks from the store as it writes them.
+    private func prefetchFirst(
+        _ manifest: RoamingManifest, bundle: RoamingBundle?, in context: MachineContext,
+        _ progress: @escaping FileTransfers.Progress
+    ) async throws {
+        do {
+            try await prefetch(manifest, bundle: bundle, in: context, progress)
+        } catch ServiceError.insufficientSpace {
+            log("\(context.roamingID) moves without a prefetch: its volume is short of room")
+        } catch let error as ServiceError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            log("\(context.roamingID) moves without a prefetch: \(error)")
+        }
+    }
+
+    // A fork's bundle names this Mac: parked before the pointer names this Mac, nothing starts or checkpoints its old
+    // disks until the move ends (ADR-0260 point 8 step 4).
+    private func parkFork(_ bundle: RoamingBundle?, in context: MachineContext) async throws {
+        guard let bundle, let roaming = bundle.configuration.roaming, roaming.mac == context.me else { return }
+        try await library.setRoaming(
+            MachineRoaming(store: roaming.store, roamingID: roaming.roamingID, mac: nil), of: bundle.id)
     }
 
     struct Vetted {
@@ -786,6 +818,7 @@ extension Roaming {
             }
             throw error
         }
+        try? chunkCache?.discardAll(of: context.roamingID)
         context.record.moving = nil
         context.record.manifestSequence = max(context.record.manifestSequence, manifest.sequence)
         try keep(context)
@@ -819,7 +852,17 @@ extension Roaming {
             return
         }
         let objectKey = RoamingObjectKey.chunk(context.roamingID, id)
-        let object = try await object(objectKey, limit: manifest.chunkSize + 64, in: context)
+        let limit = manifest.chunkSize + 64
+        // A prefetched object that doesn't open is read again from the store.
+        if let prefetched = try? chunkCache?.chunk(id, of: context.roamingID, limit: limit),
+            let data = try? key.openChunk(
+                prefetched, id: id, roamingID: context.roamingID, largest: manifest.chunkSize),
+            data.count == place.length
+        {
+            try await reception.write(data, disk: place.disk, at: place.offset)
+            return
+        }
+        let object = try await object(objectKey, limit: limit, in: context)
         let data = try opened(context, objectKey) { () throws(SealedObject.Problem) in
             try key.openChunk(object, id: id, roamingID: context.roamingID, largest: manifest.chunkSize)
         }
@@ -878,7 +921,7 @@ extension Roaming {
 
     // A machine by the name this Mac's library gives a roaming machine, by its roamingID in one of this Mac's stores,
     // or by the name its newest checkpoint gives it.
-    private func find(_ machine: String) async throws -> (MachineContext, RoamingBundle?) {
+    func find(_ machine: String) async throws -> (MachineContext, RoamingBundle?) {
         let library = try library
         if let bundle = try? await library.machine(named: machine), let roaming = bundle.configuration.roaming {
             return (try await context(roaming.store, roamingID: roaming.roamingID, name: bundle.name), bundle)
@@ -995,7 +1038,7 @@ extension Roaming {
             store: context.store, roamingID: context.roamingID, machine: bundle?.name,
             place: Self.place(kept?.mac, bundle: bundle, record: context.record, me: context.session.keys),
             mac: kept?.mac, macName: kept?.mac.map { macName($0, context) }, sequence: kept?.sequence,
-            checkpointAt: kept?.checkpointAt, problem: problem)
+            checkpointAt: kept?.checkpointAt, prefetched: prefetched(context.roamingID), problem: problem)
     }
 
     static func place(_ mac: String?, bundle: RoamingBundle?, record: RoamingMachineState, me keys: DeviceKeys)
@@ -1048,6 +1091,7 @@ extension Roaming {
         try await library.setIndex(nil, of: bundle.id)
         try await library.setRoaming(nil, of: bundle.id)
         try forget(context.roamingID, in: context.store)
+        try? chunkCache?.discardAll(of: context.roamingID)
         return RoamingMachineStatus(
             store: context.store, roamingID: context.roamingID, machine: bundle.name, place: .missing)
     }

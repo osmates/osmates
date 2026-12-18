@@ -51,6 +51,8 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     // By `roamingID`, or by the name this Mac's library or the store's checkpoints give it; `name` names a new bundle.
     // `force` is the Mac and the sequence the person was shown, which the pointer must still name.
     case moveHere(machine: String, name: String?, volume: String?, force: RoamingPointer.Force?)
+    // The chunks of the checkpoint the pointer names that this Mac's copy lacks, read ahead of a move here.
+    case prefetch(machine: String)
     // Every machine of this Mac's stores, or the one named.
     case status(machine: String?)
     // The machine leaves its store and stays here as a machine that doesn't roam.
@@ -62,7 +64,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
         case .addStore, .replaceRecoveryKey: true
         case .join(_, let recoveryKey): recoveryKey != nil
         case .testStore, .removeStore, .devices, .approve, .removeDevice, .enable, .checkpoint, .park, .moveHere,
-            .status, .disable, .setCheckpointAtShutdown:
+            .prefetch, .status, .disable, .setCheckpointAtShutdown:
             false
         }
     }
@@ -86,7 +88,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
             .enable(_, let name):
             name
         case .devices(let store), .approve(_, let store, _), .removeDevice(_, let store): store
-        case .checkpoint, .park, .moveHere, .status, .disable, .setCheckpointAtShutdown: nil
+        case .checkpoint, .park, .moveHere, .prefetch, .status, .disable, .setCheckpointAtShutdown: nil
         }
     }
 
@@ -101,7 +103,7 @@ public enum RoamingRequest: Codable, Hashable, Sendable {
     public var machine: String? {
         switch self {
         case .enable(let machine, _), .checkpoint(let machine), .park(let machine), .moveHere(let machine, _, _, _),
-            .disable(let machine):
+            .prefetch(let machine), .disable(let machine):
             machine
         case .status(let machine): machine
         case .addStore, .testStore, .removeStore, .devices, .approve, .removeDevice, .join, .replaceRecoveryKey,
@@ -362,7 +364,7 @@ extension AuditDetail {
             }
         case .setCheckpointAtShutdown(let on):
             detail["on"] = AuditValue(on)
-        case .testStore, .removeStore, .devices, .enable, .checkpoint, .park, .status, .disable:
+        case .testStore, .removeStore, .devices, .enable, .checkpoint, .park, .prefetch, .status, .disable:
             break
         }
         if let machine = request.machine {

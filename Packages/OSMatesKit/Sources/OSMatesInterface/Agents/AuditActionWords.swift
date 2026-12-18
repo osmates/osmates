@@ -138,6 +138,7 @@ public enum AuditActionWords {
         case "roam.checkpoint": String(localized: "Checkpoint a roaming machine", bundle: .module)
         case "roam.park": String(localized: "Park a roaming machine", bundle: .module)
         case "roam.moveHere": String(localized: "Move a roaming machine here", bundle: .module)
+        case "roam.prefetch": String(localized: "Prefetch a roaming machine", bundle: .module)
         case "roam.disable": String(localized: "Stop roaming a machine", bundle: .module)
         case "roam.setCheckpointAtShutdown":
             String(localized: "Change checkpoints when a roaming machine shuts down", bundle: .module)

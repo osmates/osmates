@@ -153,11 +153,13 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
     public var macName: String?
     public var sequence: UInt64?
     public var checkpointAt: Date?
+    // The bytes a prefetch holds here for the next move here, nil when it holds none.
+    public var prefetched: UInt64?
     public var problem: Explanation?
 
     public init(
         store: String, roamingID: String, machine: String?, place: Place, mac: String? = nil, macName: String? = nil,
-        sequence: UInt64? = nil, checkpointAt: Date? = nil, problem: Explanation? = nil
+        sequence: UInt64? = nil, checkpointAt: Date? = nil, prefetched: UInt64? = nil, problem: Explanation? = nil
     ) {
         self.store = store
         self.roamingID = roamingID
@@ -167,6 +169,7 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         self.macName = macName
         self.sequence = sequence
         self.checkpointAt = checkpointAt
+        self.prefetched = prefetched
         self.problem = problem
     }
 
@@ -174,13 +177,18 @@ public struct RoamingMachineStatus: Codable, Hashable, Sendable {
         let name = machine ?? roamingID
         let other = macName ?? mac ?? "another Mac"
         let checkpoint = sequence.map { ", checkpoint \($0)" } ?? ""
-        return switch place {
-        case .thisMac: "\(name): on this Mac\(checkpoint), in \(store)."
-        case .anotherMac: "\(name): on \(other)\(checkpoint), in \(store)."
-        case .parked: "\(name): parked\(checkpoint), in \(store)."
-        case .fork: "\(name): a fork here, as \(other) took the machine\(checkpoint), in \(store)."
-        case .moving: "\(name): moving here\(checkpoint), from \(store)."
-        case .missing: "\(name): no pointer in \(store)."
+        let placed =
+            switch place {
+            case .thisMac: "\(name): on this Mac\(checkpoint), in \(store)."
+            case .anotherMac: "\(name): on \(other)\(checkpoint), in \(store)."
+            case .parked: "\(name): parked\(checkpoint), in \(store)."
+            case .fork: "\(name): a fork here, as \(other) took the machine\(checkpoint), in \(store)."
+            case .moving: "\(name): moving here\(checkpoint), from \(store)."
+            case .missing: "\(name): no pointer in \(store)."
+            }
+        let ahead = prefetched.map {
+            " \(ByteCountFormatter.string(fromByteCount: Int64(clamping: $0), countStyle: .binary)) prefetched."
         }
+        return placed + (ahead ?? "")
     }
 }

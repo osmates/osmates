@@ -382,12 +382,14 @@ public enum SpacePurpose: String, Codable, Hashable, Sendable {
     case export
     // A copy of a machine's bundle on another volume, where its clones take their own room (ADR-0159).
     case move
+    // The chunks a prefetch keeps in osmatesd's caches for a roaming machine's move here (ADR-0260 point 8).
+    case prefetch
 
     // Of the space free now, which leaves out what macOS may purge.
     var isFree: Bool {
         switch self {
         case .start, .clone, .snapshot: true
-        case .creation, .compaction, .memory, .diskGrowth, .export, .move: false
+        case .creation, .compaction, .memory, .diskGrowth, .export, .move, .prefetch: false
         }
     }
 }
@@ -514,6 +516,7 @@ extension ServiceError: CustomStringConvertible {
         case .diskGrowth: "growing the machine's disk needs \(gigabytes(bytes))"
         case .export: "exporting its disk needs \(gigabytes(bytes))"
         case .move: "moving the machine there needs about \(gigabytes(bytes))"
+        case .prefetch: "prefetching the machine needs up to \(gigabytes(bytes))"
         }
     }
 
@@ -529,6 +532,7 @@ extension ServiceError: CustomStringConvertible {
         case .diskGrowth: "the machine's disk grew"
         case .export: "its disk was exported"
         case .move: "OSMates copied the machine there"
+        case .prefetch: "OSMates prefetched the machine"
         }
     }
 

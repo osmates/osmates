@@ -159,6 +159,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .roam(.park(let machine)): "Park \(machine)"
         case .roam(.moveHere(let machine, _, _, nil)): "Move \(machine) here"
         case .roam(.moveHere(let machine, _, _, _?)): "Force \(machine)'s move here"
+        case .roam(.prefetch(let machine)): "Prefetch \(machine)"
         case .roam(.disable(let machine)): "Take \(machine) out of its store"
         case .roam(let request): "Roaming \(request.machine ?? "")"
         }
@@ -192,7 +193,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
     // The roaming requests a job runs: the ones that send, fetch or delete a machine's objects.
     public static func isRoamingJob(_ request: RoamingRequest) -> Bool {
         switch request {
-        case .enable, .checkpoint, .park, .moveHere, .disable: true
+        case .enable, .checkpoint, .park, .moveHere, .prefetch, .disable: true
         default: false
         }
     }

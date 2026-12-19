@@ -22,10 +22,30 @@ import Testing
         #expect(throws: SharedFolderError.invalidName(name)) { try SharedFolder.validate(name: name) }
     }
 
-    @Test(arguments: ["/", "/Users/me/work/", "/Users/me/../work", "/Users/./me"])
+    @Test(arguments: ["/", "/Users/me/work//", "/Users/me/../work", "/Users/./me"])
     func refusesFoldersThatAreNotPlainAbsolutePaths(path: String) {
         let share = SharedFolder(name: "work", folder: URL(filePath: path))
         #expect(throws: SharedFolderError.self) { try share.validate() }
+    }
+
+    @Test func takesTheTrailingSlashOfAPickedFolderOff() throws {
+        let share = SharedFolder(name: "work", folder: URL(filePath: "/Users/me/work/", directoryHint: .isDirectory))
+        try share.validate()
+        #expect(share.folder.path(percentEncoded: false) == "/Users/me/work")
+    }
+
+    @Test(arguments: ["file:relative/path", "file:relative/path/", "file:///tmp/a%00b", "file:///tmp/a%00b/"])
+    func refusesInvalidFileURLsWithOrWithoutATrailingSlash(_ string: String) throws {
+        let folder = try #require(URL(string: string))
+        let share = SharedFolder(name: "work", folder: folder)
+        #expect(throws: SharedFolderError.self) { try share.validate() }
+    }
+
+    @Test func keepsTheRestOfTheFolderURL() throws {
+        let folder = try #require(URL(string: "file://localhost/tmp/a%2Bb/?query#fragment"))
+        let share = SharedFolder(name: "work", folder: folder)
+        try share.validate()
+        #expect(share.folder.absoluteString == "file://localhost/tmp/a%2Bb?query#fragment")
     }
 
     // By their names, without the disk, which would give /tmp for /private/tmp, an existing folder's short name.

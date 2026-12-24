@@ -44,8 +44,8 @@
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "@anthropic-ai/sdk": "1.22.0",
-    "openai": "7.76.0"
+    "@anthropic-ai/sdk": "1.23.0",
+    "openai": "7.80.0"
   },
   "peerDependenciesMeta": {
     "@anthropic-ai/sdk": {
@@ -56,11 +56,11 @@
     }
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.22.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@types/node": "26.6.12",
-    "openai": "7.76.0",
+    "openai": "7.80.0",
     "prettier": "3.10.3",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "prettier": {
     "printWidth": 120,

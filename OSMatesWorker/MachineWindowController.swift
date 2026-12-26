@@ -1144,8 +1144,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case .askAgent: openLink(AppLink(machine: model.spec.id, destination: .agent))
         // A template never runs, so its window never offers what the library does with one (ADR-0161).
         case .showWindow, .openTerminal, .openVSCode, .compactDisk, .exportDisk, .stopCreating, .resumeCreation,
-            .delete, .moveToVolume, .showInFinder, .rename, .makeTemplate, .removeTemplate, .newFromTemplate,
-            .updateMacOS, .checkpoint, .park, .moveHere:
+            .delete, .moveToVolume, .showInFinder, .rename, .duplicate, .tags, .makeTemplate,
+            .removeTemplate, .newFromTemplate, .updateMacOS, .checkpoint, .park, .moveHere:
             break
         }
     }

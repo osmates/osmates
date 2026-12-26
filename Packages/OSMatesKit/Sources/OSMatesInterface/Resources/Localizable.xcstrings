@@ -521,6 +521,16 @@
         }
       }
     },
+    "%@ are deleted with their disks, snapshots and saved passwords. You can’t undo this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sẽ bị xóa cùng ổ đĩa, snapshot và mật khẩu đã lưu. Bạn không thể hoàn tác tác vụ này."
+          }
+        }
+      }
+    },
     "%@ asks for a user name and password, and Docker's credential helpers have none for it." : {
       "localizations" : {
         "vi" : {
@@ -1005,6 +1015,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ đã thay đổi trong khi OSMates đang đọc."
+          }
+        }
+      }
+    },
+    "%@ copy" : {
+      "comment" : "The name of a machine's duplicate, as Dev copy",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bản sao"
           }
         }
       }
@@ -6769,6 +6790,23 @@
         }
       }
     },
+    "%lld %@" : {
+      "comment" : "How many machines are in a state, as 2 Running",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld %2$@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld %2$@"
+          }
+        }
+      }
+    },
     "%lld CPUs" : {
       "comment" : "A machine's processors, as VoiceOver reads them",
       "localizations" : {
@@ -7013,6 +7051,40 @@
                       "value" : "%arg"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Machines Selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Machine Selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Machines Selected"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đã chọn %lld máy ảo"
                 }
               }
             }
@@ -7267,6 +7339,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang dùng %1$lld trên %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld machines didn’t start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld machines didn’t start"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể khởi động %1$lld trên %2$lld máy ảo"
+          }
+        }
+      }
+    },
+    "%lld of %lld machines didn’t suspend" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld machines didn’t suspend"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể cho %1$lld trên %2$lld máy ảo ngủ đông"
+          }
+        }
+      }
+    },
+    "%lld of %lld machines weren’t deleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld machines weren’t deleted"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xóa %1$lld trên %2$lld máy ảo"
+          }
+        }
+      }
+    },
+    "%lld of %lld machines weren’t shut down" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld machines weren’t shut down"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tắt %1$lld trên %2$lld máy ảo"
+          }
+        }
+      }
+    },
+    "%lld of %lld snapshots weren’t taken" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld snapshots weren’t taken"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạo %1$lld trên %2$lld snapshot"
           }
         }
       }
@@ -8595,6 +8747,16 @@
         }
       }
     },
+    "A copy of it is being made." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đang được nhân bản."
+          }
+        }
+      }
+    },
     "A credential has at most %lld hosts, not %lld." : {
       "localizations" : {
         "en" : {
@@ -9063,6 +9225,16 @@
         }
       }
     },
+    "A machine has at most %lld tags." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mỗi máy ảo có tối đa %lld thẻ."
+          }
+        }
+      }
+    },
     "A machine its app starts from a kernel file" : {
       "localizations" : {
         "vi" : {
@@ -9129,6 +9301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo dùng trên nhiều máy Mac không thể là mẫu."
+          }
+        }
+      }
+    },
+    "A machine that roams is deleted on its own." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo dùng trên nhiều máy Mac phải được xóa riêng."
           }
         }
       }
@@ -9731,6 +9913,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "UUID hệ thống gồm toàn số 0 hoặc toàn số 1 là không hợp lệ."
+          }
+        }
+      }
+    },
+    "A tag can't have a comma." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ không được có dấu phẩy."
+          }
+        }
+      }
+    },
+    "A tag can't have control or invisible characters." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ không được có ký tự điều khiển hoặc ký tự vô hình."
+          }
+        }
+      }
+    },
+    "A tag has at most %lld characters." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ có tối đa %lld ký tự."
           }
         }
       }
@@ -11134,6 +11346,16 @@
         }
       }
     },
+    "And %lld more." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Và %lld máy ảo khác."
+          }
+        }
+      }
+    },
     "Another Mac" : {
       "localizations" : {
         "vi" : {
@@ -11819,6 +12041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yêu cầu hệ thống của máy ảo tắt máy"
+          }
+        }
+      }
+    },
+    "Ask the system of each selected machine to shut down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yêu cầu hệ điều hành của từng máy ảo đã chọn tắt máy"
           }
         }
       }
@@ -13344,6 +13576,22 @@
         }
       }
     },
+    "Changing the tags of %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changing the tags of %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang đổi thẻ của %1$lld trên %2$lld…"
+          }
+        }
+      }
+    },
     "Changing where a credential goes takes its value again, so that only someone who has it can point it at another host." : {
       "localizations" : {
         "vi" : {
@@ -14514,16 +14762,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nhân bản"
-          }
-        }
-      }
-    },
-    "Clone Anyway" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vẫn nhân bản"
           }
         }
       }
@@ -16069,6 +16307,108 @@
         }
       }
     },
+    "Delete %lld Machines" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld Machines…" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Machine…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Machines…"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld máy ảo…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld machines?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld machine?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld machines?"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld máy ảo?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Delete Anyway" : {
       "localizations" : {
         "vi" : {
@@ -16155,6 +16495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa máy ảo và các snapshot của máy ảo"
+          }
+        }
+      }
+    },
+    "Delete the selected machines and their snapshots" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa các máy ảo đã chọn cùng snapshot của chúng"
           }
         }
       }
@@ -16248,6 +16598,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa…"
+          }
+        }
+      }
+    },
+    "Deleting %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleting %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang xóa %1$lld trên %2$lld…"
           }
         }
       }
@@ -17252,6 +17618,56 @@
         }
       }
     },
+    "Duplicate" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhân bản"
+          }
+        }
+      }
+    },
+    "Duplicate Anyway" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vẫn nhân bản"
+          }
+        }
+      }
+    },
+    "Duplicate “%@”?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhân bản “%@”?"
+          }
+        }
+      }
+    },
+    "Duplicate…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhân bản…"
+          }
+        }
+      }
+    },
+    "Duplicating…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang nhân bản…"
+          }
+        }
+      }
+    },
     "Duration" : {
       "comment" : "VoiceOver's label for how long a permission holds",
       "localizations" : {
@@ -17609,6 +18025,16 @@
         }
       }
     },
+    "Enter a tag." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy nhập thẻ."
+          }
+        }
+      }
+    },
     "Enter the product key you have for this edition." : {
       "localizations" : {
         "vi" : {
@@ -17718,6 +18144,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mọi máy Mac, iPhone và iPad đã ghép đôi phải ghép đôi lại với máy Mac này, vì mỗi thiết bị nhận biết máy Mac này qua khóa hiện tại. Các phiên agent từ máy Mac khác kết thúc ngay và không còn giữ máy ảo."
+          }
+        }
+      }
+    },
+    "Every selected machine has to be off first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước tiên, mọi máy ảo đã chọn phải tắt."
           }
         }
       }
@@ -19193,6 +19629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cấp…"
+          }
+        }
+      }
+    },
+    "Group the machine with others by a word" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xếp máy ảo vào nhóm bằng một từ"
           }
         }
       }
@@ -24551,6 +24997,16 @@
         }
       }
     },
+    "Make a new machine with a copy of its disk" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo máy ảo mới từ bản sao ổ đĩa của máy ảo này"
+          }
+        }
+      }
+    },
     "Make a template" : {
       "localizations" : {
         "vi" : {
@@ -25727,6 +26183,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TPM mới"
+          }
+        }
+      }
+    },
+    "New Tag for %lld Machines" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New Tag for %lld Machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New Tag for %lld Machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Thẻ mới cho %lld máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "New Tag for “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ mới cho “%@”"
+          }
+        }
+      }
+    },
+    "New Tag…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ mới…"
           }
         }
       }
@@ -33695,12 +34205,32 @@
         }
       }
     },
+    "Save the memory of the selected machines and turn them off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu bộ nhớ của các máy ảo đã chọn rồi tắt"
+          }
+        }
+      }
+    },
     "Save the recording as a folder others can read" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lưu bản ghi thành thư mục để người khác đọc được"
+          }
+        }
+      }
+    },
+    "Save the selected machines as they are now" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu trạng thái hiện tại của các máy ảo đã chọn"
           }
         }
       }
@@ -35259,6 +35789,40 @@
         }
       }
     },
+    "Shut Down %lld Machines" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shut Down %lld Machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Shut Down %lld Machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tắt %lld máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Shut Down and Compact" : {
       "localizations" : {
         "vi" : {
@@ -35511,6 +36075,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang tắt máy ảo “%@” với BitLocker tạm ngưng trong một lần khởi động"
+          }
+        }
+      }
+    },
+    "Shutting down %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shutting down %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tắt %1$lld trên %2$lld…"
           }
         }
       }
@@ -36213,6 +36793,40 @@
         }
       }
     },
+    "Start %lld Machines" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Start %lld Machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Start %lld Machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Khởi động %lld máy ảo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Start Again" : {
       "localizations" : {
         "vi" : {
@@ -36474,6 +37088,16 @@
         }
       }
     },
+    "Start or resume the selected machines, one after another" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động hoặc tiếp tục lần lượt các máy ảo đã chọn"
+          }
+        }
+      }
+    },
     "Start pairing a device" : {
       "localizations" : {
         "vi" : {
@@ -36687,6 +37311,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang khởi động “%@” không có cửa sổ để yêu cầu Windows tạm ngưng BitLocker"
+          }
+        }
+      }
+    },
+    "Starting %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Starting %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang khởi động %1$lld trên %2$lld…"
           }
         }
       }
@@ -37186,6 +37826,40 @@
         }
       }
     },
+    "Suspend %lld Machines" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Suspend %lld Machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Suspend %lld Machines"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cho %lld máy ảo ngủ đông"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Suspend BitLocker in Windows and shut it down, then update without asking Windows." : {
       "localizations" : {
         "vi" : {
@@ -37234,6 +37908,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang chuyển sang ngủ đông"
+          }
+        }
+      }
+    },
+    "Suspending %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suspending %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cho ngủ đông %1$lld trên %2$lld…"
           }
         }
       }
@@ -37316,6 +38006,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TPM"
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ"
+          }
+        }
+      }
+    },
+    "Tags" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ"
           }
         }
       }
@@ -37407,6 +38117,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lệnh của Tailscale thất bại: %@"
+          }
+        }
+      }
+    },
+    "Take %lld Snapshots" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Take %lld Snapshot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Take %lld Snapshots"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tạo %lld snapshot"
+                }
+              }
+            }
           }
         }
       }
@@ -37719,6 +38463,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang tạo mốc lưu"
+          }
+        }
+      }
+    },
+    "Taking snapshot %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Taking snapshot %1$lld of %2$lld…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tạo snapshot %1$lld trên %2$lld…"
           }
         }
       }
@@ -38794,6 +39554,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ của dữ liệu nhập vào bảng điều khiển bị trống hoặc có ký tự điều khiển."
+          }
+        }
+      }
+    },
+    "The copy has what’s on the disk and starts from off. The saved memory stays with “%@”." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao có những gì nằm trên ổ đĩa và khởi động từ đầu. Bộ nhớ đã lưu vẫn thuộc về “%@”."
+          }
+        }
+      }
+    },
+    "The copy has what’s on the disk now and starts from off. Unsaved work stays in “%@”." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao có những gì đang nằm trên ổ đĩa và khởi động từ đầu. Nội dung chưa lưu vẫn ở trong “%@”."
+          }
+        }
+      }
+    },
+    "The copy needs a Windows license of its own." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao cần giấy phép Windows riêng."
           }
         }
       }
@@ -41936,6 +42726,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ổ đĩa hệ thống không tăng kích cỡ: %@."
+          }
+        }
+      }
+    },
+    "The tags of %lld of %lld machines didn’t change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The tags of %1$lld of %2$lld machines didn’t change"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đổi thẻ của %1$lld trên %2$lld máy ảo"
           }
         }
       }
@@ -48070,6 +48876,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Với Retina, Hyprland vẽ ở kích cỡ gấp đôi, GNOME cũng vậy khi bật tăng tốc 3D. Xfce giữ nguyên kích cỡ nên trông nhỏ."
+          }
+        }
+      }
+    },
+    "With a copy of the TPM, Windows Hello and BitLocker go on working, and both machines hold the same keys. With a new one, BitLocker asks for its recovery key and Windows Hello is set up again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nếu sao chép TPM, Windows Hello và BitLocker tiếp tục hoạt động, và hai máy ảo giữ cùng các khóa. Nếu dùng TPM mới, BitLocker sẽ hỏi khóa khôi phục và Windows Hello phải thiết lập lại."
           }
         }
       }

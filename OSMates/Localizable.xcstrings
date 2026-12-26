@@ -35,6 +35,16 @@
         }
       }
     },
+    "%@ could not be duplicated" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể nhân bản “%@”"
+          }
+        }
+      }
+    },
     "%@ could not be forced to stop" : {
       "localizations" : {
         "vi" : {
@@ -255,6 +265,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 bản cập nhật"
+          }
+        }
+      }
+    },
+    "A snapshot of %@ could not be taken" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạo snapshot của “%@”"
           }
         }
       }
@@ -1219,7 +1239,17 @@
         }
       }
     },
-    "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder." : {
+    "The tags of %@ could not change" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đổi thẻ của “%@”"
+          }
+        }
+      }
+    },
+    "To run a copy of a machine, duplicate it in OSMates. You can delete this copy in Finder." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {

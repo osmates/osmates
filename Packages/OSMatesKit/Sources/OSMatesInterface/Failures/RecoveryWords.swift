@@ -35,7 +35,7 @@ extension RecoveryAction {
         case .revert: String(localized: "Revert…", bundle: .module)
         case .compactDisk: String(localized: "Shut Down and Compact", bundle: .module)
         case .goAheadWhileRunning(_, .snapshot): String(localized: "Take Snapshot Anyway", bundle: .module)
-        case .goAheadWhileRunning(_, .clone): String(localized: "Clone Anyway", bundle: .module)
+        case .goAheadWhileRunning(_, .clone): String(localized: "Duplicate Anyway", bundle: .module)
         case .goAheadWhileRunning(_, .deleteSnapshot): String(localized: "Delete Anyway", bundle: .module)
         case .authorize(_, .recoveryKey): String(localized: "Use Recovery Key…", bundle: .module)
         case .authorize(_, .newTPM): String(localized: "Give It a New TPM…", bundle: .module)

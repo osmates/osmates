@@ -1820,6 +1820,12 @@
         "startsAtLogin": {
           "type": "boolean"
         },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "templateSince": {
           "format": "date-time",
           "type": "string"

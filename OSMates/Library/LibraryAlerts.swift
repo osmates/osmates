@@ -35,6 +35,17 @@ struct LibraryAlerts: ViewModifier {
                 Text(recoverable.shownSuggestion)
             }
             .alert(
+                model.togetherFailure.map(SeveralWords.title) ?? "",
+                isPresented: Binding(
+                    get: { isShown && model.togetherFailure != nil }, set: { if !$0 { model.togetherFailure = nil } }),
+                presenting: model.togetherFailure
+            ) { _ in
+                Button("OK", role: .cancel) {}
+                    .keyboardShortcut(.defaultAction)
+            } message: { failure in
+                Text(verbatim: SeveralWords.message(of: failure))
+            }
+            .alert(
                 model.rollback?.title ?? "",
                 isPresented: Binding(
                     get: { isShown && model.rollback != nil }, set: { if !$0 { model.rollback = nil } }),
@@ -84,6 +95,9 @@ struct LibraryAlerts: ViewModifier {
         case .makeTemplate: String(localized: "\(name) could not become a template")
         case .removeTemplate: String(localized: "\(name) could not become a machine again")
         case .rename: String(localized: "\(name) could not be renamed")
+        case .duplicate: String(localized: "\(name) could not be duplicated")
+        case .tags: String(localized: "The tags of \(name) could not change")
+        case .takeSnapshot: String(localized: "A snapshot of \(name) could not be taken")
         case .isolate: String(localized: "\(name) could not be fully isolated")
         case .checkpoint: String(localized: "\(name) could not take a checkpoint")
         case .park: String(localized: "\(name) could not be parked")

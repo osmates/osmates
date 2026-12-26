@@ -328,7 +328,7 @@ public final class FakeRoamingBundles: RoamingBundles {
         let unchanged = await indexes.noteSnapshot(of: machine, stamps: stamps)
         let changes =
             taken.isRunning ? taken.marks : await indexes.changes(standingFor: machine, stamps: stamps)
-        var settings = taken.configuration.forImage()
+        var settings = taken.configuration.forCheckpoint()
         settings.roaming = nil
         var files = taken.files
         files[RoamingFileName.configuration] = try settings.encoded()

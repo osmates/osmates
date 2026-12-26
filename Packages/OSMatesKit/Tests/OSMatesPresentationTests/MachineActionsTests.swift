@@ -417,6 +417,24 @@ import Testing
         Gate(
             "compaction blocks an export", M(state: .stopped, isCompacting: true), .exportDisk, library: false,
             window: nil),
+        Gate("a stopped machine is duplicated", M(state: .stopped), .duplicate, library: true, window: nil),
+        Gate("a running machine is duplicated", M(state: .running), .duplicate, library: true, window: nil),
+        Gate("a suspended machine is duplicated", M(state: .suspended), .duplicate, library: true, window: nil),
+        Gate("a starting machine is not duplicated", M(state: .starting), .duplicate, library: false, window: nil),
+        Gate(
+            "a machine the host holds is not duplicated", M(state: .paused, pause: full), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "a template is not duplicated", M(state: .stopped, isTemplate: true), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "a temporary machine is not duplicated", M(state: .running, origin: temporary), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "compaction blocks Duplicate", M(state: .stopped, isCompacting: true), .duplicate, library: false,
+            window: nil),
+        Gate("a template takes tags", M(state: .stopped, isTemplate: true), .tags, library: true, window: nil),
+        Gate("a running machine takes tags", M(state: .running), .tags, library: true, window: nil),
         Gate("a stopped machine is deleted", M(state: .stopped), .delete, library: true, window: nil),
         Gate("a failed machine is deleted", M(state: .failed), .delete, library: true, window: nil),
         Gate("a suspended machine is deleted", M(state: .suspended), .delete, library: true, window: nil),

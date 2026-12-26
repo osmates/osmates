@@ -70,6 +70,11 @@ public struct MachineInfoInspector: View {
                     ValueRow(configuration.account.user) { Text("User", bundle: .module) }
                 }
             }
+            if entry.actions.allows(.tags) {
+                Section {
+                    MachineTagsRow(entry: entry)
+                }
+            }
             origin
             if entry.actions.allows(.openSettings) {
                 Section {

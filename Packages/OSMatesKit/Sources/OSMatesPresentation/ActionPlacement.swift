@@ -99,7 +99,9 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 hidden(.control, .action(.endAgentSession)),
                 hidden(.action(.takeSnapshot), .action(.updateMacOS), .action(.openSettings)),
                 hidden(.action(.checkpoint), .action(.park), .action(.moveHere)),
-                hidden(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
+                hidden(
+                    .action(.rename), .action(.duplicate), .action(.tags), .action(.showInFinder),
+                    .action(.moveToVolume)),
                 hidden(.action(.newFromTemplate), .template),
                 hidden(.action(.stopCreating), .action(.resumeCreation)), hidden(.action(.delete)),
             ]
@@ -119,7 +121,9 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 shown(
                     .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
                     .action(.askAgent)),
-                shown(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
+                shown(
+                    .action(.rename), .action(.duplicate), .action(.tags), .action(.showInFinder),
+                    .action(.moveToVolume)),
                 shown(.action(.delete)),
             ]
         case .menuBarExtra:

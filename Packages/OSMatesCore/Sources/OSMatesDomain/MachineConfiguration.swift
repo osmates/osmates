@@ -152,6 +152,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var pulledFrom: PulledImage?
     // The USB devices it attaches again whenever they are given to OSMates while it runs; nil is none (ADR-0191).
     public var usbDevices: [USBDeviceKey]?
+    // The person's words for groups of machines; absent is none (ADR-0284).
+    public var tags: [String]?
 
     public init(
         id: VirtualMachineID = VirtualMachineID(),
@@ -213,7 +215,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         guestHostName: String? = nil,
         credentials: [CredentialGrant]? = nil,
         templateSince: Date? = nil,
-        usbDevices: [USBDeviceKey]? = nil
+        usbDevices: [USBDeviceKey]? = nil,
+        tags: [String]? = nil
     ) {
         version = Self.unsealedVersion
         self.id = id
@@ -278,6 +281,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.credentials = credentials
         self.templateSince = templateSince.map(Self.wholeSeconds)
         self.usbDevices = usbDevices
+        self.tags = tags
         self.processor = processor ?? ProcessorModel.standard(for: self.engine)
     }
 

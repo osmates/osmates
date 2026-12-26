@@ -51,6 +51,8 @@ final class VirtioDriver {
     }
 
     deinit {
+        // A resume may have left work that still reads this memory.
+        (device as? VirtioGPU)?.finishWork()
         memory.pointer.deallocate()
     }
 

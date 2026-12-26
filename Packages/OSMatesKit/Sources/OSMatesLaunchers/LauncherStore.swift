@@ -231,6 +231,7 @@ public struct LauncherStore: LauncherFiles {
         info[WireKeys.machineInfoKey] = launcher.machine.description
         info[WireKeys.appInfoKey] = launcher.app.id
         info[WireKeys.buildInfoKey] = launcher.build
+        info.merge(LauncherDocuments.info(for: launcher.types)) { _, new in new }
         let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
         try data.write(to: file, options: .atomic)
     }

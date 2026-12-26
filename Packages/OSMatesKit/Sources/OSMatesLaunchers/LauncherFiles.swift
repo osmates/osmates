@@ -24,6 +24,7 @@ public struct LauncherIndex: Codable, Hashable, Sendable {
                 && record.identifier == LauncherNaming.bundleIdentifier(machine: machine, app: record.app)
                 && record.codeDirectoryHash.isASCIIHex(count: 40, allowingUppercase: false)
                 && record.icon.isASCIIHex(count: 64, allowingUppercase: false)
+                && (record.types ?? []).allSatisfy { GuestFileType.isName($0.name) }
                 && apps.insert(record.app).inserted
                 && files.insert(record.file.folding(options: [.caseInsensitive], locale: nil)).inserted
         }
@@ -41,10 +42,11 @@ public struct LauncherBundle: Hashable, Sendable {
     public var build: String
     // 256 by 256 premultiplied BGRA, which osmatesd checked against `app.icon`.
     public var pixels: Data
+    public var types: [LauncherFileType]
 
     public init(
         machine: VirtualMachineID, app: GuestApp, identifier: String, folder: String, file: String, build: String,
-        pixels: Data
+        pixels: Data, types: [LauncherFileType] = []
     ) {
         self.machine = machine
         self.app = app
@@ -53,6 +55,7 @@ public struct LauncherBundle: Hashable, Sendable {
         self.file = file
         self.build = build
         self.pixels = pixels
+        self.types = types
     }
 }
 

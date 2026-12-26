@@ -30,7 +30,8 @@ Old snapshots went one at a time, each with its own confirmation.
 5. **Every ending deletes it:** a shut down, a forced stop, a start that fails, a worker's crash. `osmatesd` waits for
    the exit of a temporary machine's worker, which it otherwise noticed at the next request. After a restart of the Mac
    or of `osmatesd`, a copy that no worker rejoins goes at `osmatesd`'s start. It can't suspend.
-6. **What stays is said before the start:** files changed in shared folders, and what was sent over the network.
+6. **What stays is said before the start:** files changed in shared folders, files of the Mac opened in a Windows copy
+   ([ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md)), and what was sent over the network.
 7. **Keep This Machine** makes a temporary machine an ordinary one, running or off. It is a setting change, `keep`. It is
    refused for a machine with a controlling process, a run's, or one made from a preset, since those go with their owner,
    and while the machine stops or is being deleted. A deletion reads the mark again once it has begun, so a machine is

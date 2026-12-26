@@ -1725,6 +1725,7 @@ mod pipe {
                                         let job = AppsJob::Open {
                                             call: call.id,
                                             id: params.id,
+                                            file: params.file,
                                         };
                                         (job, OPEN_DEADLINE)
                                     })

@@ -746,6 +746,9 @@ public struct MachineBundle: Hashable, Sendable {
     public var sshFolder: URL { url.appending(path: "ssh", directoryHint: .isDirectory) }
     public var sshIdentity: URL { sshFolder.appending(path: "id_ed25519") }
     public var sshKnownHosts: URL { sshFolder.appending(path: "known_hosts") }
+    // The records of the files open on both sides, and the Mac's copies of the guest's. A clone gets none of it
+    // (ADR-0283).
+    public var openedFiles: URL { url.appending(path: "opened-files", directoryHint: .isDirectory) }
     // The workspace's manifest, the copy of what went into the guest, and what came back, by SHA-256 (ADR-0082). A
     // clone gets none of it.
     public var workspaceFolder: URL { url.appending(path: "workspace", directoryHint: .isDirectory) }

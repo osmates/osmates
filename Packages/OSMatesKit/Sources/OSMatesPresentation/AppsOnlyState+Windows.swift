@@ -136,6 +136,14 @@ extension AppsOnlyState {
         return letGoOfKeys(of: host) + windowsChanged(at: now)
     }
 
+    // None of the files the person opened with the launcher opened: it goes as after its app's last window, unless the
+    // app shows one (ADR-0283).
+    public mutating func filesNotOpened(app: String, at now: ContinuousClock.Instant) -> [Effect] {
+        hadWindow.insert(app)
+        windowless[app] = now
+        return windowsChanged(at: now)
+    }
+
     // osmatesd could not open the app's launcher.
     public mutating func launcherFailed(app: String, at now: ContinuousClock.Instant) -> [Effect] {
         launcherWaits[app] = nil

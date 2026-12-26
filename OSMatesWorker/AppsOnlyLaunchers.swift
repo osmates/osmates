@@ -18,7 +18,7 @@ final class AppsOnlyLaunchers {
     // Every session from its request to its end, said hello or not.
     private var live: [ObjectIdentifier: LauncherHostSession] = [:]
     var connected: (LauncherHostSession) -> Void = { _ in }
-    var received: (HostMessage, LauncherHostSession) -> Void = { _, _ in }
+    var received: (HostMessage, [FileHandle], LauncherHostSession) -> Void = { _, _, _ in }
     var disconnected: (LauncherHostSession) -> Void = { _ in }
 
     init(build: String, machine: VirtualMachineID, log: @escaping (String) -> Void) {
@@ -55,7 +55,7 @@ final class AppsOnlyLaunchers {
         let link = LauncherLink()
         let (decision, accepted) = request.accept(
             incomingMessageHandler: { [weak launchers] (dictionary: XPCDictionary) -> XPCDictionary? in
-                let decoded = Result { () throws(WireError) in try HostMessage(dictionary) }
+                let decoded = Result { () throws(WireError) in try HostMessage.decoded(from: dictionary) }
                 let target = launchers
                 onMain { target?.take(decoded, from: link) }
                 return nil
@@ -77,17 +77,19 @@ final class AppsOnlyLaunchers {
             app: app, identifier: LauncherNaming.bundleIdentifier(machine: machine, app: app), link: link, log: log)
     }
 
-    private func take(_ decoded: Result<HostMessage, WireError>, from link: LauncherLink) {
+    private func take(
+        _ decoded: Result<(message: HostMessage, files: [FileHandle]), WireError>, from link: LauncherLink
+    ) {
         guard let session = live[ObjectIdentifier(link)] else { return }
-        let message: HostMessage
+        let (message, files): (HostMessage, [FileHandle])
         switch decoded {
         case .success(let decoded):
-            message = decoded
+            (message, files) = decoded
         case .failure(let error):
             log("A launcher's session ended: it sent a message out of bounds (\(error)).")
             return session.cancel("The launcher sent a message out of bounds.")
         }
-        guard !session.greeted else { return received(message, session) }
+        guard !session.greeted else { return received(message, files, session) }
         guard case .hello(let build, let app, _) = message else {
             log("A launcher's session ended: it spoke before its hello.")
             return session.cancel("A launcher says hello first.")

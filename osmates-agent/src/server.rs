@@ -36,6 +36,9 @@ const METHODS: &[&str] = &[
     "home/write",
     "home/finish",
     "home/discard",
+    "home/folder",
+    "home/remove",
+    "home/replace",
     "disk/flush",
     "clock/set",
     "power/off",
@@ -453,6 +456,9 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "home/write" => answer(home::write(serde_json::from_value(params)?, data)),
         "home/finish" => answer(home::finish(serde_json::from_value(params)?)),
         "home/discard" => answer(home::discard(serde_json::from_value(params)?)),
+        "home/folder" => answer(home::folder(serde_json::from_value(params)?)),
+        "home/remove" => answer(home::remove(serde_json::from_value(params)?)),
+        "home/replace" => answer(home::replace(serde_json::from_value(params)?)),
         "disk/flush" => no_params(params).and_then(|()| done(disks::flush())),
         "clock/set" => done(clock::set(serde_json::from_value(params)?)),
         "power/off" => no_params(params).and_then(|()| done(power::off())),
@@ -695,7 +701,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            66 + usize::from(captures) + 2 * usize::from(linux)
+            69 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -733,6 +739,9 @@ mod tests {
             ("home/write", json!({ "place": 1 })),
             ("home/finish", json!({ "place": 1 })),
             ("home/discard", json!({ "place": 1 })),
+            ("home/folder", json!({ "place": 1 })),
+            ("home/remove", json!({ "place": 1 })),
+            ("home/replace", json!({ "place": 1 })),
             ("disk/flush", json!({})),
             ("clock/set", json!({ "seconds": "now" })),
             ("power/off", json!({})),

@@ -24,16 +24,49 @@ public struct GuestApp: Codable, Hashable, Sendable {
     }
 }
 
-public struct GuestAppList: Codable, Hashable, Sendable {
-    public var digest: String
-    public var apps: [GuestApp]
+// The listed apps Windows suggests for files of a type, its default first (ADR-0283).
+public struct GuestFileType: Codable, Hashable, Sendable {
+    // Lowercase, without its dot.
+    public var name: String
+    // Places in the list's apps.
+    public var apps: [Int]
 
-    public init(digest: String, apps: [GuestApp]) {
-        self.digest = digest
+    public init(name: String, apps: [Int]) {
+        self.name = name
         self.apps = apps
     }
 
+    public static let maximumNameBytes = 16
+    public static let maximumApps = 3
+
+    private enum CodingKeys: String, CodingKey {
+        case name = "extension"
+        case apps
+    }
+
+    public static func isName(_ name: String) -> Bool {
+        (1...maximumNameBytes).contains(name.utf8.count)
+            && name.utf8.allSatisfy { byte in
+                (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
+                    || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) || byte == UInt8(ascii: "-")
+            }
+    }
+}
+
+public struct GuestAppList: Codable, Hashable, Sendable {
+    public var digest: String
+    public var apps: [GuestApp]
+    // Nil until the agent has read them, some seconds after the apps.
+    public var types: [GuestFileType]?
+
+    public init(digest: String, apps: [GuestApp], types: [GuestFileType]? = nil) {
+        self.digest = digest
+        self.apps = apps
+        self.types = types
+    }
+
     public static let maximumApps = 512
+    public static let maximumTypes = 1024
 
     // Digests and icon hashes are SHA-256 in lowercase hexadecimal, as the agent writes them.
     public static func isHash(_ text: String) -> Bool {
@@ -56,6 +89,37 @@ public struct GuestAppList: Codable, Hashable, Sendable {
             }
             guard Self.isHash(app.icon) else { throw .invalid("an icon hash that is not SHA-256") }
         }
+        try validateTypes()
+    }
+
+    private func validateTypes() throws(GuestAppListError) {
+        guard let types else { return }
+        guard types.count <= Self.maximumTypes else {
+            throw .invalid("\(types.count) file types, more than \(Self.maximumTypes)")
+        }
+        var names: Set<String> = []
+        for type in types {
+            guard GuestFileType.isName(type.name) else {
+                throw .invalid("a file type of \(type.name.utf8.count) bytes, or with other characters")
+            }
+            guard names.insert(type.name).inserted else { throw .invalid("the file type \(type.name) twice") }
+            guard (1...GuestFileType.maximumApps).contains(type.apps.count),
+                type.apps.allSatisfy(apps.indices.contains), Set(type.apps).count == type.apps.count
+            else { throw .invalid("apps of the file type \(type.name) that are not in the list") }
+        }
+    }
+
+    // The types each app's launcher claims, by the app's id: nil while they are still being read.
+    public var claims: [String: [LauncherFileType]]? {
+        guard let types else { return nil }
+        var claims: [String: [LauncherFileType]] = [:]
+        for type in types.sorted(by: { $0.name < $1.name }) {
+            for index in type.apps where apps.indices.contains(index) {
+                claims[apps[index].id, default: []].append(
+                    LauncherFileType(name: type.name, leads: index == type.apps.first))
+            }
+        }
+        return claims
     }
 }
 

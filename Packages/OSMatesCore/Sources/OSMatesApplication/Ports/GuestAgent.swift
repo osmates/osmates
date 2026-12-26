@@ -157,7 +157,16 @@ public protocol GuestAgent: Sendable {
     // The Start menu's apps once their digest is other than `after`, or `wait` has passed, at most 10 seconds.
     func listApps(after digest: String?, waiting wait: Duration) async throws -> GuestAppList
     func icon(ofApp id: String) async throws -> GuestAppIcon
-    func openApp(_ id: String) async throws
+    // With a file, which the app opens as Windows' Open With gives it one (ADR-0283).
+    func openApp(_ id: String, file: GuestAppFile?) async throws
+    // The file's new version after a replace.
+    @discardableResult
+    func changeHome(_ change: HomeFileChange) async throws -> String?
+}
+
+public enum GuestAppFile: Hashable, Sendable {
+    case place(HomePlace)
+    case path(String)
 }
 
 // A connection to the guest's agent, of whatever build. Only an agent of the app's build serves requests; any other is
@@ -214,7 +223,15 @@ extension GuestAgent {
         throw Self.noDesktop
     }
 
+    public func openApp(_ id: String, file: GuestAppFile?) async throws {
+        throw Self.noDesktop
+    }
+
     public func openApp(_ id: String) async throws {
+        try await openApp(id, file: nil)
+    }
+
+    public func changeHome(_ change: HomeFileChange) async throws -> String? {
         throw Self.noDesktop
     }
 

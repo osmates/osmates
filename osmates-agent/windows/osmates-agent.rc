@@ -1,7 +1,10 @@
 #include <winver.h>
+#include <winuser.h>
 
 #define OSMATES_TEXT(value) #value
 #define OSMATES_STRING(value) OSMATES_TEXT(value)
+
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "osmates-agent.manifest"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION OSMATES_FILE_NUMBERS

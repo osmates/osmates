@@ -387,8 +387,9 @@ fn serve_connection(
                 dispatch(&request.method, request.params, &message.data, connection)
             }))
             .unwrap_or_else(|_| Err(RpcError::new(RpcError::INTERNAL_ERROR, "the agent failed")));
-            send(&writer, &id, &outcome);
-            in_flight.fetch_sub(1, Ordering::SeqCst);
+            send_freeing(&writer, &id, &outcome, || {
+                in_flight.fetch_sub(1, Ordering::SeqCst);
+            });
             // launchd or systemd ends the agent as the guest shuts down, so the answer goes out first (ADR-0073).
             #[cfg(unix)]
             if request.method == "power/off" && outcome.is_ok() {
@@ -542,11 +543,18 @@ fn done(outcome: Result<(), RpcError>) -> Answer {
 }
 
 fn send(writer: &Mutex<impl Write>, id: &Value, outcome: &Answer) {
+    send_freeing(writer, id, outcome, || {});
+}
+
+// `free` gives the request's slot back before the host can read the answer and ask again, and only once this answer's
+// turn to be written came, so a host that reads nothing still meets the limit.
+fn send_freeing(writer: &Mutex<impl Write>, id: &Value, outcome: &Answer, free: impl FnOnce()) {
     let (response, data) = match outcome {
         Ok((result, data)) => (protocol::response(id, &Ok(result.clone())), data.as_slice()),
         Err(error) => (protocol::response(id, &Err(error.clone())), &[][..]),
     };
     let mut writer = writer.lock().expect("the writer lock is never poisoned");
+    free();
     if let Err(error) = protocol::write_message(&mut *writer, &response, data) {
         eprintln!("Cannot send a response: {error}");
     }
@@ -1239,6 +1247,28 @@ mod tests {
             )["error"]["code"],
             RpcError::INVALID_PARAMS
         );
+    }
+
+    // Else a host that asks again at once is refused as over the limit.
+    #[test]
+    fn a_request_gives_its_slot_back_before_its_answer_goes_out() {
+        struct Seen<'a>(&'a AtomicUsize, Vec<usize>);
+        impl Write for Seen<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.1.push(self.0.load(Ordering::SeqCst));
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let in_flight = AtomicUsize::new(1);
+        let writer = Mutex::new(Seen(&in_flight, Vec::new()));
+        send_freeing(&writer, &json!(1), &Ok((json!({}), Vec::new())), || {
+            in_flight.fetch_sub(1, Ordering::SeqCst);
+        });
+        let seen = writer.into_inner().unwrap().1;
+        assert!(!seen.is_empty() && seen.iter().all(|&held| held == 0));
     }
 
     #[test]

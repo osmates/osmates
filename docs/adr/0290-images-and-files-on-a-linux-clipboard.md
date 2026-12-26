@@ -57,8 +57,9 @@ date: 2026-12-26
 8. **The rest is ADR-0045's**: the setting, ⌘V as the only way to the guest, the window that must be in front for the
    way to the Mac, the limits, the pause while an agent drives, and what is withheld from agents.
 9. **A desktop program's copy outlives it.** Before the agent ends a group that still runs, the helper reads the copy,
-   an image or files too, unless it is concealed. Once the group has ended, the helper owns that copy if nobody else has the
-   clipboard.
+   an image or files too, unless it is concealed. Once the group has ended, the helper owns that copy if nobody else
+   has the clipboard for 250 ms. GNOME takes a copy over itself, and an offer in that moment left the clipboard with
+   neither in 19 of 60 tries on GNOME 48.
 
 ## Consequences
 

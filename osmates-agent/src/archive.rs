@@ -614,6 +614,21 @@ fn create(output: &mut impl Write, groups: &[(PathBuf, Vec<String>)]) -> io::Res
     output.write_all(&[0u8; 2 * BLOCK])
 }
 
+#[cfg(unix)]
+fn file_mode(metadata: &fs::Metadata) -> u64 {
+    use std::os::unix::fs::PermissionsExt;
+    if metadata.permissions().mode() & 0o100 == 0 {
+        0o644
+    } else {
+        0o755
+    }
+}
+
+#[cfg(not(unix))]
+fn file_mode(_metadata: &fs::Metadata) -> u64 {
+    0o644
+}
+
 // Junctions, symbolic links and mount points are left out, as the helper's walk does not follow them; OneDrive's
 // placeholders are files.
 fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
@@ -654,7 +669,7 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
     } else if kind.is_file() {
         let size = metadata.len();
         let file = File::open(path).map_err(|error| about(path, error))?;
-        entry(output, name, b'0', size, 0o644, modified)?;
+        entry(output, name, b'0', size, file_mode(&metadata), modified)?;
         let copied = io::copy(&mut crate::files::Reading::new(file).take(size), output)
             .map_err(|error| about(path, error))?;
         if copied != size {
@@ -1196,6 +1211,22 @@ mod tests {
         let mut field = [0u8; 12];
         put_octal(&mut field, 1 << 30);
         assert_eq!(octal(&field).unwrap(), 1 << 30);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_packed_file_stays_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = scratch("executable");
+        for (name, given, packed) in [("run", 0o4755, 0o755), ("read", 0o600, 0o644)] {
+            let file = folder.join(name);
+            fs::write(&file, "a").unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(given)).unwrap();
+            let mut archive = Vec::new();
+            create(&mut archive, &[(folder.clone(), vec![name.into()])]).unwrap();
+            assert_eq!(octal(&archive[100..108]).unwrap(), packed, "{name}");
+        }
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

@@ -404,7 +404,9 @@ date: 2026-11-12
     render server to 30, each context's process with 7 to 40 MiB on the Mac. A Windows 3D driver makes a VIRGL
     context beside each and one for each GDI device's copies to the screen, so the 64 processes the render server runs
     take 128 contexts before any other. The GPU's stop logs the most contexts, contexts in the render server, resource
-    bytes and mapped bytes the guest held at once, and how many requests it refused, on either system.
+    bytes and mapped bytes the guest held at once, how many requests it refused and how many contexts it refused
+    memory, on either system. The first refusal for memory of each context is logged as an error when it happens, as
+    the Windows driver drops what a refused blob was for and the app draws wrong.
   - Direct3D: a Windows guest's device offers capability set 7 after `VENUS` when the renderer fills it, which it does
     where the worker's bundle carries DXMT, `Contents/Frameworks/libdxmt-native.dylib`, and the render server started; a
     Linux guest's device never offers it. The set is the Direct3D renderer of OSMates' virglrenderer fork, which the

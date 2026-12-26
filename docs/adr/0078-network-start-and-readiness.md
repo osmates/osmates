@@ -328,3 +328,6 @@ Mac answers. A `pf` NAT rule fixes it, which needs root.
 - Amended by [ADR-0153](0153-guest-isolation-from-host-loopback.md) point 7 on 2026-11-05: a filtered run's link waits
   for a read of the Mac's addresses, tried three times 100 ms apart. A read that keeps failing is the setup step
   `readHostAddresses` with getifaddrs' errno, and the start fails as a vmnet failure at that bind does.
+- Amended on 2026-12-26: with the firewall and stealth mode both on, decision 5's text says to start the machine again
+  and to restart the Mac only if the network fails the same way. At a load of 161 a create passed its 8 seconds; two
+  minutes later, at a load near 80, it answered in 1.6 seconds without a restart. The limits stay.

@@ -8827,6 +8827,16 @@
         }
       }
     },
+    "A busy Mac can answer late, so start the machine again. If its network fails the same way, restart the Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac đang bận có thể trả lời muộn, vì vậy hãy khởi động lại máy ảo. Nếu mạng vẫn lỗi như vậy, hãy khởi động lại máy Mac."
+          }
+        }
+      }
+    },
     "A camera is named by its name or unique ID: 1 to 256 bytes without control characters, or default." : {
       "localizations" : {
         "vi" : {
@@ -34014,16 +34024,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động lại máy ảo để đăng nhập lại."
-          }
-        }
-      }
-    },
-    "Restart the Mac and start the machine again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động lại máy Mac rồi khởi động lại máy ảo."
           }
         }
       }

@@ -51,7 +51,7 @@ import Testing
         problem.internet = .through(HostRoute(interface: "utun4", isTunnel: true))
         #expect(problem.isFirewallOn == true && problem.isStealthModeOn == true)
         #expect(problem.description.contains("through utun4, a tunnel such as a VPN."))
-        #expect(problem.description.hasSuffix("Restart the Mac and start the machine again."))
+        #expect(problem.description.hasSuffix("If its network fails the same way, restart the Mac."))
         problem.firewall = []
         problem.internet = .noRoute
         #expect(problem.isFirewallOn == nil && problem.isStealthModeOn == nil)
@@ -132,7 +132,7 @@ import Testing
                 HostNetworkProblem(
                     step: .createNetwork, cause: .pending(waitedMilliseconds: 9000),
                     firewall: ["Firewall is enabled. (State = 1)", "Firewall stealth mode is on"]),
-                "Restart the Mac and start the machine again."
+                "A busy Mac can answer late, so start the machine again."
             ),
             (Self.refused(1009), "Turn off Internet Sharing in System Settings > General > Sharing"),
             (Self.refused(1010), "vmnet says OSMates is missing authorization. Restart the Mac"),

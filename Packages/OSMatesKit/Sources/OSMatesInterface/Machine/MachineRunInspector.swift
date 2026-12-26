@@ -128,7 +128,7 @@ struct DiscSection: View {
                     ForEach(facts.items([.insertDisc, .ejectDisc], offers: handlers.offers)) { item in
                         MachineActionButton(
                             item: item, entry: entry,
-                            title: LibraryWords.title(of: item.action, hasDisc: entry.disc != nil))
+                            title: LibraryWords.title(of: item.action, for: entry))
                     }
                 }
                 if let block = facts.discBlock {

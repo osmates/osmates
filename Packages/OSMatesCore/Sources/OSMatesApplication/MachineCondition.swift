@@ -102,6 +102,8 @@ public struct MachineCondition: Hashable, Sendable {
     public var isExporting: Bool
     // While a job moves it to another volume, a machine neither starts nor goes (ADR-0159).
     public var isMoving: Bool
+    // A copy of it that this surface asked for is being made.
+    public var isDuplicating: Bool
     // A start from this surface that waits for the machine to run.
     public var isStartInFlight: Bool
     public var isInstallationPaused: Bool
@@ -134,7 +136,7 @@ public struct MachineCondition: Hashable, Sendable {
         canSuspendNow: Bool = false, suspendKeepsWindow: Bool = false, isSnapshotPending: Bool = false,
         hasDiscDrive: Bool = true, hasDisc: Bool = false, takesDiscsWhileRunning: Bool? = nil,
         isChangingDisc: Bool = false, isCompacting: Bool = false, isExporting: Bool = false, isMoving: Bool = false,
-        isStartInFlight: Bool = false, isInstallationPaused: Bool = false,
+        isDuplicating: Bool = false, isStartInFlight: Bool = false, isInstallationPaused: Bool = false,
         shutdownWait: ShutdownWait? = nil, isShutDownRequested: Bool = false, isShutDownUnanswered: Bool = false,
         isSuspending: Bool = false, isInstallingDrivers: Bool = false, showsBasicDisplay: Bool = false,
         isInRecovery: Bool = false, isVulkanOffUntilRestart: Bool = false, otherBuild: String? = nil,
@@ -162,6 +164,7 @@ public struct MachineCondition: Hashable, Sendable {
         self.isCompacting = isCompacting
         self.isExporting = isExporting
         self.isMoving = isMoving
+        self.isDuplicating = isDuplicating
         self.isStartInFlight = isStartInFlight
         self.isInstallationPaused = isInstallationPaused
         self.shutdownWait = shutdownWait

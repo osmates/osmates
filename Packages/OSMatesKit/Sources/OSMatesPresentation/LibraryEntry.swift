@@ -93,6 +93,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     // A move to another volume, which holds the machine until it ends (ADR-0159).
     public var move: Export? = nil
     public var roam: RoamJob? = nil
+    // A copy of it that this app asked for is being made (ADR-0284).
+    public var isDuplicating = false
     // The name and UUID of its bundle's volume when that isn't the startup volume, and the bundle, which Show in Finder
     // selects.
     public var volume: String? = nil
@@ -290,15 +292,22 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     }
 
     // The words of its row: the name and the host name (ADR-0235), the title or else the system as `systemText` words
-    // it, "Unknown system" for a machine osmatesd does not describe, the state or step as `statusText` gives it, and
-    // the agent that uses it.
+    // it, "Unknown system" for a machine osmatesd does not describe, the state or step as `statusText` gives it, the
+    // agent that uses it, and the machine's tags.
     public func matches(
         _ search: String, statusText: (LibraryEntry) -> String,
         systemText: (GuestOperatingSystem?) -> String? = { $0?.rawValue }
     ) -> Bool {
         let query = SearchQuery(search)
         guard !query.isEmpty else { return true }
-        return query.matches([name, hostName, systemTitle ?? systemText(system), statusText(self), control?.name])
+        return query.matches(
+            [name, hostName, systemTitle ?? systemText(system), statusText(self), control?.name] + tags)
+    }
+
+    public var tags: [String] { configuration?.tags ?? [] }
+
+    public func has(tag: String) -> Bool {
+        tags.contains { MachineTag.key($0) == MachineTag.key(tag) }
     }
 
     // A machine from a spec file shows while it runs.

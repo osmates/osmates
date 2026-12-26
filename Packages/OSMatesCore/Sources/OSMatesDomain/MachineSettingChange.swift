@@ -15,10 +15,12 @@ import Foundation
 // machine's security key while it is stopped, as the worker opens its passkeys at a start (ADR-0199), and nested
 // virtualization while it is stopped, on a Mac whose engine offers it (ADR-0205). A name at any time, which a running
 // machine's worker takes for its windows' titles, and a host name while it is shut down (ADR-0235). Whether a Windows
-// machine's apps get launchers at any time, which a running machine's worker follows (ADR-0249 point 15).
+// machine's apps get launchers at any time, which a running machine's worker follows (ADR-0249 point 15). Tags at any
+// time, on a template too (ADR-0284).
 public enum MachineSettingChange: Codable, Hashable, Sendable {
     // Either or both; nil keeps the one there is.
     case rename(name: String?, hostName: String?)
+    case tags(MachineTagEdit)
     case clipboard(ClipboardSharing)
     // Files dragged across a Windows or macOS guest's window (ADR-0243).
     case dragAndDrop(Bool)
@@ -87,7 +89,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
             .whileStopped
-        case .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .grantCredential, .revokeCredential,
+        case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .grantCredential, .revokeCredential,
             .endCredential:
             .anyTime
         }
@@ -161,7 +163,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         case .watchdog(true):
             guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.watchdog }
-        case .recording, .keepsMacAwake, .startsAtLogin, .watchdog:
+        case .tags, .recording, .keepsMacAwake, .startsAtLogin, .watchdog:
             break
         case .mute, .microphone:
             guard spec.takesSound else { throw SoundError.notOnThisMachine }
@@ -222,6 +224,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rename(let name, let hostName):
             if let name { configuration.name = name }
             if let hostName { configuration.hostName = hostName }
+        case .tags(let edit): configuration.tags = Self.recorded(edit.applied(to: configuration.tags ?? []))
         case .clipboard(let sharing): configuration.clipboard = sharing
         case .dragAndDrop(let on): configuration.dragAndDrop = on ? nil : false
         case .appLaunchers(let on): configuration.appLaunchers = on ? nil : false
@@ -304,8 +307,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         // A running machine with display ports takes it at once (ADR-0226).
         case .displayCount(let count): spec.displayCount = count == 1 ? nil : count
-        case .rename, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin,
-            .watchdog, .rosetta, .acceleratedGraphics, .highDynamicRange, .secureBoot, .securityKey,
+        case .rename, .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording,
+            .startsAtLogin, .watchdog, .rosetta, .acceleratedGraphics, .highDynamicRange, .secureBoot, .securityKey,
             .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential:
             break
         }
@@ -352,6 +355,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     }
 
     // Nor a camera that is off and follows macOS's choice, which is what absent means.
+    private static func recorded(_ tags: [String]) -> [String]? {
+        tags.isEmpty ? nil : tags
+    }
+
     private static func recorded(_ camera: CameraSettings?) -> CameraSettings? {
         camera == .off ? nil : camera
     }
@@ -402,6 +409,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .rename(let name, let hostName):
             [name.map { "name \"\($0)\"" }, hostName.map { "host name \($0)" }].compactMap(\.self).joined(
                 separator: ", ")
+        case .tags(let edit): edit.description
         case .clipboard(let sharing): "clipboard \(sharing.rawValue)"
         case .dragAndDrop(let on): "drag and drop \(on ? "on" : "off")"
         case .appLaunchers(let on): "apps in Applications \(on ? "on" : "off")"
@@ -528,6 +536,7 @@ public enum NetworkInterfaceChoice: Codable, Hashable, Sendable, CustomStringCon
 public protocol ConfigurableMachine: ConfiguredMachine {
     var name: String { get set }
     var hostName: String { get set }
+    var tags: [String]? { get set }
     var clipboard: ClipboardSharing { get set }
     var dragAndDrop: Bool? { get set }
     var appLaunchers: Bool? { get set }

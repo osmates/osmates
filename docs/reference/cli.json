@@ -1812,6 +1812,25 @@
             "abstract": "List virtual machines, and the machines being created with their progress or why they stopped.",
             "arguments": [
               {
+                "abstract": "Only the machines with this tag; repeat for those that have every one.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "tag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "tag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
+              },
+              {
                 "abstract": "Print machine-readable JSON.",
                 "isOptional": true,
                 "isRepeating": false,
@@ -1889,6 +1908,45 @@
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
                 "valueName": "machine"
+              },
+              {
+                "abstract": "A tag to add, such as work; repeat for more.",
+                "discussion": "Tags group machines in the library's search and in `osmates vm list --tag`. A template takes them too. Clones you make keep them; machines from a template don't.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "tag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "tag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
+              },
+              {
+                "abstract": "A tag to take off.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "untag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "untag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
               },
               {
                 "abstract": "How the clipboard meets the Mac's: off, to-guest, to-mac or both.",

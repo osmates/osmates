@@ -257,6 +257,7 @@ public enum AuditDetail {
     public static func settingChange(_ change: MachineSettingChange) -> Detail {
         switch change {
         case .rename(let name, let hostName): ["rename": .object(renamed(name: name, hostName: hostName))]
+        case .tags(let edit): ["tags": .object(["added": .texts(edit.adding), "removed": .texts(edit.removing)])]
         case .clipboard(let sharing): ["clipboard": AuditValue(sharing.rawValue)]
         case .dragAndDrop(let on): ["dragAndDrop": AuditValue(on)]
         case .appLaunchers(let on): ["appLaunchers": AuditValue(on)]

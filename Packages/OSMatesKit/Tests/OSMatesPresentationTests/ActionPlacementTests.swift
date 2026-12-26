@@ -77,25 +77,26 @@ import Testing
         #expect(
             try actions(Self.driving, .libraryContextMenu) == [
                 [.pause, .suspend, .shutDown, .restart, .forceStop], [.showWindow, .openTerminal, .openVSCode],
-                [.takeControl, .endAgentSession], [.takeSnapshot, .openSettings], [.rename, .showInFinder],
+                [.takeControl, .endAgentSession], [.takeSnapshot, .openSettings],
+                [.rename, .duplicate, .tags, .showInFinder],
             ])
         // Move to… is for a shut-down machine only (ADR-0159); Rename… for every library machine (ADR-0235).
         #expect(
             try actions(M(state: .stopped), .libraryContextMenu) == [
-                [.start], [.takeSnapshot, .openSettings], [.rename, .showInFinder, .moveToVolume], [.makeTemplate],
-                [.delete],
+                [.start], [.takeSnapshot, .openSettings],
+                [.rename, .duplicate, .tags, .showInFinder, .moveToVolume], [.makeTemplate], [.delete],
             ])
         #expect(
             try actions(M(state: .stopped, isTemplate: true), .libraryContextMenu) == [
-                [.rename], [.newFromTemplate, .removeTemplate], [.delete],
+                [.rename, .tags], [.newFromTemplate, .removeTemplate], [.delete],
             ])
         #expect(
             try actions(M(state: .suspended), .libraryContextMenu) == [
-                [.resume], [.takeSnapshot, .openSettings], [.rename, .showInFinder], [.delete],
+                [.resume], [.takeSnapshot, .openSettings], [.rename, .duplicate, .tags, .showInFinder], [.delete],
             ])
         #expect(
             try actions(M(state: .starting, waitsInLine: true), .libraryContextMenu) == [
-                [.cancelStart], [.openSettings], [.rename, .showInFinder],
+                [.cancelStart], [.openSettings], [.rename, .tags, .showInFinder],
             ])
         let entry = try creationEntry(.interrupted(.installerStopped))
         #expect(
@@ -118,7 +119,7 @@ import Testing
                 [.checkpoint, .park, .moveHere],
                 [.makeTemplate, .newFromTemplate],
                 [.openSettings, .isolate, .showActivity, .showRecordings, .askAgent],
-                [.rename, .showInFinder, .moveToVolume],
+                [.rename, .duplicate, .tags, .showInFinder, .moveToVolume],
                 [.delete],
             ])
         #expect(

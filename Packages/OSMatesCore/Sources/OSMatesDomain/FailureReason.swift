@@ -14,6 +14,7 @@ public indirect enum FailureReason: Codable, Hashable, Sendable {
     case share(SharedFolderError)
     case servedShare(ShareProblem)
     case shortcuts(ShortcutProfileError)
+    case tag(MachineTag.Problem)
     case sound(SoundError)
     case camera(CameraError)
     case rosetta(RosettaError)
@@ -86,6 +87,7 @@ extension FailureReason {
         case let error as SharedFolderError: self = .share(error)
         case let error as ShareProblem: self = .servedShare(error)
         case let error as ShortcutProfileError: self = .shortcuts(error)
+        case let error as MachineTag.Problem: self = .tag(error)
         case let error as SoundError: self = .sound(error)
         case let error as CameraError: self = .camera(error)
         case let error as RosettaError: self = .rosetta(error)
@@ -127,6 +129,7 @@ extension FailureReason {
         case .share(let reason): reason
         case .servedShare(let reason): reason
         case .shortcuts(let reason): reason
+        case .tag(let reason): reason
         case .sound(let reason): reason
         case .camera(let reason): reason
         case .rosetta(let reason): reason

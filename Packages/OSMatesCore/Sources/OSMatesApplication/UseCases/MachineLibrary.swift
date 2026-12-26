@@ -757,6 +757,13 @@ public actor MachineLibrary {
         }
         let bundle = store.bundle(for: current.id)
         let copied = current.disc.flatMap { bundle.holdsCopiedDisc($0) ? $0 : nil }
+        if case .tags(let edit) = change {
+            do {
+                try edit.validate(for: current.tags ?? [])
+            } catch {
+                throw ServiceError.invalidInput(FailureReason(error))
+            }
+        }
         change.apply(to: &current)
         do {
             try current.validate()
@@ -893,6 +900,8 @@ public actor MachineLibrary {
         clone.clipboard = clipboard ?? source.clipboard
         clone.shares = shares ?? source.shares
         clone.preset = preset
+        // The person's own copy stays in their groups; a machine from a template starts without (ADR-0284).
+        clone.tags = creator == nil && !isEphemeral && !source.isTemplate ? source.tags : nil
         if preset?.takesDragAndDrop == false {
             clone.dragAndDrop = false
         }

@@ -509,3 +509,5 @@ Note of 2026-11-08 (accessibility and keyboard):
   check enforces the visual rules, and the code conventions keep the ones the Human Interface Guidelines leave open.
 - The Agent Question window, the grant editor's scopes and the Access Limit are superseded by
   [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a question shows in a panel over the app in front.
+- Amended by [ADR-0284](0284-duplicate-tags-and-several-machines.md) on 2026-12-26: the sidebar selects several machines, whose page
+  takes Overview's place, the engine has Duplicate and Tags, and the search field takes tags as tokens.

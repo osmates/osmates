@@ -25,6 +25,7 @@ extension MachineCondition {
             canUndoAgentSession: info?.sessionSnapshot != nil, canSuspendNow: entry.workerCanSuspend,
             hasDiscDrive: entry.configuration != nil, hasDisc: entry.disc != nil,
             isCompacting: entry.compaction != nil, isExporting: entry.export != nil, isMoving: entry.move != nil,
+            isDuplicating: entry.isDuplicating,
             isInstallationPaused: entry.installationPause != nil, shutdownWait: entry.shutdownWait,
             isShutDownRequested: entry.shutDownRequest == .asked,
             isShutDownUnanswered: entry.shutDownRequest == .unanswered,

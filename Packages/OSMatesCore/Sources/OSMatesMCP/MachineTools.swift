@@ -27,11 +27,12 @@ extension VirtualMachineToolbox {
             let compaction = listed.compaction.map { ", compacting its disk (job \($0))" } ?? ""
             let template = listed.configuration?.isTemplate == true ? ", a template" : ""
             let roams = listed.configuration.flatMap(Self.roaming).map { ", roams through the store \($0)" } ?? ""
+            let tags = listed.configuration?.tags.map { ", tagged \($0.joined(separator: ", "))" } ?? ""
             let allowed = access[machine.id].map { "; \($0)" } ?? ""
             let hostName = machine.hostName.flatMap { $0 == machine.name ? nil : "host name \($0), " } ?? ""
             return
                 "\(machine.name) (\(hostName)\(machine.id)): \(machine.state.rawValue)\(reason)\(display)\(template)"
-                + "\(roams)\(compaction)\(allowed)"
+                + "\(tags)\(roams)\(compaction)\(allowed)"
         }
         lines += listing.creations.map { GuestData.text(Self.describe($0)) }
         // Every template, stopped as each is, so that the agent knows what vm_clone makes machines from (ADR-0161).
@@ -262,6 +263,9 @@ extension VirtualMachineToolbox {
                     HostText(
                         host: "A template since \(since.formatted(.iso8601)): it never starts or changes, and new "
                             + "machines are clones of it."))
+            }
+            if let tags = machine.tags, !tags.isEmpty {
+                lines.append(HostText(host: "Tags: \(tags.joined(separator: ", "))."))
             }
             if let roaming = machine.roaming, let place = Self.roaming(of: machine) {
                 lines.append(

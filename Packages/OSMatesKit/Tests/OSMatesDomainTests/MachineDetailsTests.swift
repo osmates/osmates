@@ -63,6 +63,7 @@ import Testing
         machine.roaming = MachineRoaming(
             store: "home", roamingID: String(repeating: "ab", count: 16), mac: String(repeating: "cd", count: 16))
         machine.appLaunchers = false
+        machine.tags = ["work"]
         return machine
     }
 

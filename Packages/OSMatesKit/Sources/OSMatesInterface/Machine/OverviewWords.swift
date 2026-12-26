@@ -36,6 +36,7 @@ public enum OverviewWords {
             String(localized: "It is being created.", bundle: .module)
         case .compacting: String(localized: "Its disk is being compacted.", bundle: .module)
         case .moving: String(localized: "It is moving to another volume.", bundle: .module)
+        case .duplicating: String(localized: "A copy of it is being made.", bundle: .module)
         case .phase(.offline): offline(entry.volume)
         case .disc(let reason): disc(reason)
         case .noDisc: String(localized: "Its drive is empty.", bundle: .module)

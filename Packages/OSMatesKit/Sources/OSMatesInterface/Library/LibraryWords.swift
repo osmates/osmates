@@ -121,7 +121,8 @@ public enum LibraryWords {
     }
 
     private static func phase(of entry: LibraryEntry) -> String {
-        entry.roam?.title ?? entry.status.title(system: entry.system)
+        if entry.isDuplicating { return String(localized: "Duplicating…", bundle: .module) }
+        return entry.roam?.title ?? entry.status.title(system: entry.system)
     }
 
     // The words a search matches, as the row and its detail show them.
@@ -171,8 +172,18 @@ public enum LibraryWords {
         }
     }
 
-    // A disc in drive 1 is changed rather than inserted.
-    public static func title(of action: MachineAction, hasDisc: Bool) -> String {
-        action == .insertDisc && hasDisc ? String(localized: "Change Disc…", bundle: .module) : action.title
+    // A disc in drive 1 is changed rather than inserted, and Duplicate asks first where the copy differs from what the
+    // person sees (ADR-0284).
+    public static func title(of action: MachineAction, for entry: LibraryEntry) -> String {
+        switch action {
+        case .insertDisc where entry.disc != nil: String(localized: "Change Disc…", bundle: .module)
+        case .duplicate where DuplicateQuestion(entry) != nil: String(localized: "Duplicate…", bundle: .module)
+        default: action.title
+        }
+    }
+
+    // A copy's name; the number a taken one gets comes after it.
+    public static func copyName(_ name: String) -> String {
+        String(localized: "\(name) copy", bundle: .module, comment: "The name of a machine's duplicate, as Dev copy")
     }
 }

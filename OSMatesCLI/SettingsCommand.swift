@@ -29,13 +29,11 @@ struct RecordingArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { RecordingSetting.allCases.map(\.rawValue) }
 }
 
-// A machine's tag, as --tag takes it (ADR-0284).
-struct TagArgument: ExpressibleByArgument {
-    var tag: String
-
-    init?(argument: String) {
-        tag = MachineTag.normalized(argument)
-        guard MachineTag.problem(of: tag) == nil else { return nil }
+extension MachineTag {
+    static func argument(_ text: String) throws -> String {
+        let tag = normalized(text)
+        if let problem = problem(of: tag) { throw ValidationError(problem.description) }
+        return tag
     }
 }
 
@@ -162,11 +160,12 @@ extension VirtualMachineCommand {
                 discussion: """
                     Tags group machines in the library's search and in `osmates vm list --tag`. A template takes them \
                     too. Clones you make keep them; machines from a template don't.
-                    """))
-        var tag: [TagArgument] = []
+                    """),
+            transform: MachineTag.argument)
+        var tag: [String] = []
 
-        @Option(help: ArgumentHelp("A tag to take off.", valueName: "tag"))
-        var untag: [TagArgument] = []
+        @Option(help: ArgumentHelp("A tag to take off.", valueName: "tag"), transform: MachineTag.argument)
+        var untag: [String] = []
 
         @Option(
             help: ArgumentHelp(
@@ -520,7 +519,7 @@ extension VirtualMachineCommand {
         }
 
         func run() async throws {
-            let tags = MachineTagEdit(adding: tag.map(\.tag), removing: untag.map(\.tag))
+            let tags = MachineTagEdit(adding: tag, removing: untag)
             let changes =
                 (tags == MachineTagEdit() ? [] : [MachineSettingChange.tags(tags)])
                 + unshare.map { MachineSettingChange.unshare(name: $0) }

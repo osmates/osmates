@@ -385,3 +385,5 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
   `scripts/build/build-guest-agent.sh` downloads the installer from the `source` URL of the folder's
   `component.json` into `.build/winfsp`, stops when its SHA-256 differs from the one there, and copies it into the
   app's `WindowsDrivers` as before.
+- Amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: a file in a share that a Linux
+  guest copies reaches the Mac as a copy, not as its path.

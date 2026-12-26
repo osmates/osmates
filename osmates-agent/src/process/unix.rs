@@ -40,7 +40,11 @@ pub fn spawn(params: &StartParams) -> Result<Spawned, RpcError> {
         });
     }
     let program = &params.argv[0];
-    let mut command = Command::new(program);
+    // `osmates-agent` is the agent's own executable, as for the clipboard's archive (ADR-0045 point 5).
+    let own = (cfg!(target_os = "linux") && params.desktop && program == "osmates-agent")
+        .then(|| std::env::current_exe().ok())
+        .flatten();
+    let mut command = Command::new(own.as_deref().unwrap_or(Path::new(program)));
     command
         .args(&params.argv[1..])
         .stdin(if params.stdin {

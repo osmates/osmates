@@ -221,7 +221,7 @@ impl Drags {
         let files = paths
             .into_iter()
             .map(|path| {
-                let (folder, count, bytes) = crate::clipboard::macos::measure(Path::new(&path));
+                let (folder, count, bytes) = crate::clipboard::service::measure(Path::new(&path));
                 Dragged {
                     path,
                     folder,

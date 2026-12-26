@@ -543,8 +543,7 @@ jobs:
             exit 1
           fi
 
-  # The agent's tests that run on Linux alone, the clipboard's and Hyprland's among them, on an arm64 Linux like the
-  # guests'.
+  # The agent's tests that run on Linux alone, Hyprland's among them, on an arm64 Linux like the guests'.
   agent-linux:
     name: Agent on Linux
     needs: changes

@@ -1,8 +1,8 @@
 // `archive extract [--links-as-files] [--owner <account>] <folder>` and `archive create (-C <folder> <name>...)...`,
-// the guest's end of the clipboard's files in Windows and macOS (ADR-0045) and of a workspace's copy in Windows
+// the guest's end of the clipboard's files (ADR-0045) and of a workspace's copy in Windows
 // (ADR-0082). Windows' tar names entries in the ANSI code page, so it cannot unpack or name a file whose name holds an
 // emoji or a letter of most scripts. This writes and reads ustar with the pax records bsdtar uses for such names, and
-// takes names in Windows' wide form; in macOS it keeps them as they are, and unpacks no extended attribute.
+// takes names in Windows' wide form; in macOS and Linux it keeps them as they are, and unpacks no extended attribute.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -13,7 +13,6 @@ const BLOCK: usize = 512;
 const MAX_PAX: u64 = 1 << 20;
 const MAX_OCTAL_SIZE: u64 = 0o77_777_777_777;
 
-#[cfg(any(windows, target_os = "macos"))]
 pub fn run(arguments: &[&str]) -> io::Result<()> {
     match arguments {
         ["extract", rest @ ..] => {
@@ -67,19 +66,18 @@ fn groups(arguments: &[&str]) -> io::Result<Vec<(PathBuf, Vec<String>)>> {
 struct Extraction {
     links_as_files: bool,
     owner: Option<GiveOwner>,
-    // A macOS guest's names as the Mac gives them, where Windows' have : * ? " < > | as _ and are composed.
+    // A macOS or Linux guest's names as the Mac gives them, where Windows' have : * ? " < > | as _ and are composed.
     keeps_names: bool,
-    // A macOS guest's links as the Mac packs them, such as those of an app's frameworks.
+    // A macOS or Linux guest's links as the Mac packs them, such as those of an app's frameworks.
     keeps_links: bool,
 }
 
 type GiveOwner = Box<dyn Fn(&Path) -> io::Result<()>>;
 
-#[cfg(any(windows, target_os = "macos"))]
 fn extraction<'a>(arguments: &[&'a str]) -> io::Result<(Extraction, &'a str)> {
     let mut options = Extraction {
-        keeps_names: cfg!(target_os = "macos"),
-        keeps_links: cfg!(target_os = "macos"),
+        keeps_names: cfg!(unix),
+        keeps_links: cfg!(unix),
         ..Extraction::default()
     };
     let mut arguments = arguments.iter();
@@ -616,6 +614,21 @@ fn create(output: &mut impl Write, groups: &[(PathBuf, Vec<String>)]) -> io::Res
     output.write_all(&[0u8; 2 * BLOCK])
 }
 
+#[cfg(unix)]
+fn file_mode(metadata: &fs::Metadata) -> u64 {
+    use std::os::unix::fs::PermissionsExt;
+    if metadata.permissions().mode() & 0o100 == 0 {
+        0o644
+    } else {
+        0o755
+    }
+}
+
+#[cfg(not(unix))]
+fn file_mode(_metadata: &fs::Metadata) -> u64 {
+    0o644
+}
+
 // Junctions, symbolic links and mount points are left out, as the helper's walk does not follow them; OneDrive's
 // placeholders are files.
 fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
@@ -635,6 +648,17 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
             .and_then(Iterator::collect::<io::Result<Vec<_>>>)
             .map_err(|error| about(path, error))?;
         children.sort_by_key(fs::DirEntry::file_name);
+        if cfg!(target_os = "linux") {
+            let names = children
+                .iter()
+                .filter_map(|child| child.file_name().into_string().ok());
+            if let Some((one, other)) = one_name_on_the_mac(names) {
+                return Err(invalid(format!(
+                    "{one:?} and {other:?} in {} are one name on a Mac, which does not tell case apart; rename one first",
+                    path.display()
+                )));
+            }
+        }
         for child in children {
             let child_name = child
                 .file_name()
@@ -645,7 +669,7 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
     } else if kind.is_file() {
         let size = metadata.len();
         let file = File::open(path).map_err(|error| about(path, error))?;
-        entry(output, name, b'0', size, 0o644, modified)?;
+        entry(output, name, b'0', size, file_mode(&metadata), modified)?;
         let copied = io::copy(&mut crate::files::Reading::new(file).take(size), output)
             .map_err(|error| about(path, error))?;
         if copied != size {
@@ -657,6 +681,17 @@ fn add(output: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
         output.write_all(&[0u8; BLOCK][..padding(size) as usize])?;
     }
     Ok(())
+}
+
+// The first two names that differ only in case.
+fn one_name_on_the_mac(names: impl Iterator<Item = String>) -> Option<(String, String)> {
+    let mut seen = std::collections::HashMap::new();
+    for name in names {
+        if let Some(one) = seen.insert(name.to_lowercase(), name.clone()) {
+            return Some((one, name));
+        }
+    }
+    None
 }
 
 // A pax header before the entry holds a name that is not ASCII or is too long for ustar, and a size past its field.
@@ -1176,6 +1211,33 @@ mod tests {
         let mut field = [0u8; 12];
         put_octal(&mut field, 1 << 30);
         assert_eq!(octal(&field).unwrap(), 1 << 30);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_packed_file_stays_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = scratch("executable");
+        for (name, given, packed) in [("run", 0o4755, 0o755), ("read", 0o600, 0o644)] {
+            let file = folder.join(name);
+            fs::write(&file, "a").unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(given)).unwrap();
+            let mut archive = Vec::new();
+            create(&mut archive, &[(folder.clone(), vec![name.into()])]).unwrap();
+            assert_eq!(octal(&archive[100..108]).unwrap(), packed, "{name}");
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn finds_two_names_that_are_one_on_the_mac() {
+        let find = |names: &[&str]| one_name_on_the_mac(names.iter().map(|name| name.to_string()));
+        assert_eq!(find(&["Makefile", "a", "b"]), None);
+        assert_eq!(
+            find(&["Makefile", "a", "makefile"]),
+            Some(("Makefile".into(), "makefile".into()))
+        );
+        assert_eq!(find(&["Đ", "đ"]), Some(("Đ".into(), "đ".into())));
     }
 
     #[cfg(unix)]

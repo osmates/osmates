@@ -1,5 +1,6 @@
-// Linux's session helper (ADR-0146): the agent's own executable as the user at seat0's screen, since a session bus
-// admits only its owner; it ends when its socket closes, after ten idle minutes, or for another session or user.
+// Linux's session helpers, one for the accessibility tree (ADR-0146) and one for the clipboard (ADR-0290): the agent's
+// own executable as the user at seat0's screen, since a session bus admits only its owner; each ends when its socket
+// closes, after ten idle minutes, or for another session or user.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Read};
@@ -33,6 +34,21 @@ pub fn kind(session_type: SessionType) -> &'static str {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Purpose {
+    Accessibility,
+    Clipboard,
+}
+
+impl Purpose {
+    fn arguments(self, session_type: SessionType) -> Vec<&'static str> {
+        match self {
+            Purpose::Accessibility => vec!["session", kind(session_type)],
+            Purpose::Clipboard => vec!["session", "clipboard", kind(session_type)],
+        }
+    }
+}
+
 // How the root agent starts a helper: its own executable as the screen's user, in the session's environment.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
@@ -45,6 +61,7 @@ pub struct Plan {
 
 pub fn plan(
     program: &str,
+    purpose: Purpose,
     screen: &Screen,
     account: &Account,
     environment: BTreeMap<String, String>,
@@ -52,7 +69,11 @@ pub fn plan(
 ) -> Plan {
     Plan {
         program: program.to_string(),
-        arguments: vec!["session".to_string(), kind(screen.session_type).to_string()],
+        arguments: purpose
+            .arguments(screen.session_type)
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
         account: account.clone(),
         directory: if home_exists {
             account.home.clone()
@@ -184,7 +205,7 @@ impl Helper {
         self.finish();
     }
 
-    fn call(&self, method: &str, params: Value, wait: Duration) -> Outcome {
+    fn call(&self, method: &str, params: Value, data: &[u8], wait: Duration) -> Outcome {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (sender, answer) = mpsc::channel();
         self.waiting().insert(id, sender);
@@ -200,7 +221,7 @@ impl Helper {
                 .writer
                 .lock()
                 .expect("the writer lock is never poisoned");
-            call_frames(id, method, params, &[])
+            call_frames(id, method, params, data)
                 .iter()
                 .try_for_each(|(json, data)| write_frame(&mut writer, json, data))
         };
@@ -227,7 +248,7 @@ impl Helper {
     }
 }
 
-// The agent's helper, one at a time: the screen's session's, started at its first call.
+// The agent's helper of one purpose, one at a time: the screen's session's, started at its first call.
 pub struct Helpers<L: Launch> {
     launch: L,
     current: Mutex<Option<Arc<Helper>>>,
@@ -250,11 +271,22 @@ impl<L: Launch> Helpers<L> {
     // A new session or user at the screen ends the old helper, and its refs with it; a locked screen answers -32008
     // before the helper and keeps it, with its refs.
     pub fn ask(&self, screen: &Screen, method: &str, params: Value, wait: Duration) -> Outcome {
+        self.ask_with(screen, method, params, &[], wait)
+    }
+
+    pub fn ask_with(
+        &self,
+        screen: &Screen,
+        method: &str,
+        params: Value,
+        data: &[u8],
+        wait: Duration,
+    ) -> Outcome {
         self.keep_only(screen);
         if screen.locked {
             return Err(RpcError::screen_locked(&screen.user));
         }
-        self.call(screen, method, params, wait)
+        self.call(screen, method, params, data, wait)
     }
 
     fn keep_only(&self, screen: &Screen) {
@@ -275,7 +307,14 @@ impl<L: Launch> Helpers<L> {
             .is_some_and(|helper| !helper.ended.load(Ordering::SeqCst))
     }
 
-    fn call(&self, screen: &Screen, method: &str, params: Value, wait: Duration) -> Outcome {
+    fn call(
+        &self,
+        screen: &Screen,
+        method: &str,
+        params: Value,
+        data: &[u8],
+        wait: Duration,
+    ) -> Outcome {
         let helper = {
             let mut current = self.current();
             match current.as_ref() {
@@ -290,12 +329,12 @@ impl<L: Launch> Helpers<L> {
                 }
             }
         };
-        helper.call(method, params, wait)
+        helper.call(method, params, data, wait)
     }
 }
 
 #[cfg(target_os = "linux")]
-pub use platform::{helpers, serve_session};
+pub use platform::{Session, helpers, serve_session};
 
 #[cfg(target_os = "linux")]
 mod platform {
@@ -312,20 +351,23 @@ mod platform {
 
     const START_WAIT: Duration = Duration::from_secs(5);
 
-    // Starts `osmates-agent session <kind>` as the screen's user, a process group of its own with one end of a socket
+    // Starts `osmates-agent session [clipboard] <kind>` as the screen's user, a process group of its own with one end of a socket
     // pair as its standard input and output; it stays in the agent's unit.
-    pub struct Session;
+    pub struct Session(pub Purpose);
 
     impl Launch for Session {
         fn launch(&self, screen: &Screen) -> Result<Launched, RpcError> {
             let deadline = Instant::now() + START_WAIT;
             let (account, environment) =
                 crate::desktop::session(screen, &BTreeMap::new(), deadline)?;
-            crate::accessibility::session_bus(&environment)?;
+            if self.0 == Purpose::Accessibility {
+                crate::accessibility::session_bus(&environment)?;
+            }
             let program = std::env::current_exe()
                 .map_err(|error| RpcError::system("cannot find the agent's executable", &error))?;
             let plan = plan(
                 &program.to_string_lossy(),
+                self.0,
                 screen,
                 &account,
                 environment,
@@ -360,7 +402,7 @@ mod platform {
 
     pub fn helpers() -> &'static Helpers<Session> {
         static HELPERS: OnceLock<Helpers<Session>> = OnceLock::new();
-        HELPERS.get_or_init(|| Helpers::new(Session))
+        HELPERS.get_or_init(|| Helpers::new(Session(Purpose::Accessibility)))
     }
 
     // `session x11|wayland`: the helper's process, as the screen's user.

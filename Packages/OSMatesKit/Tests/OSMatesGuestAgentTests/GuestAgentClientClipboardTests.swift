@@ -166,6 +166,33 @@ import Testing
         #expect(!client.isConnected)
     }
 
+    // Each system's own form of an absolute path, and no other's.
+    @Test(arguments: [
+        ("windows", "C:\\a.txt", true), ("windows", "/home/me/a", false), ("linux", "/home/me/a", true),
+        ("linux", "C:\\a.txt", false), ("macos", "/Users/me/a", true), ("macos", "a", false),
+    ])
+    func readsPathsInTheGuestsForm(system: String, path: String, isRead: Bool) async throws {
+        let list = Data(path.utf8)
+        let hello: ScriptedAgent.Greeter = { id, _ in
+            ScriptedAgent.result(
+                id, ["version": 2, "identity": ScriptedAgent.identity.merging(["os": system]) { $1 }])
+        }
+        let agent = try ScriptedAgent(hello: hello) { id, _, _, _ in
+            .send([ScriptedAgent.result(id, ["total": list.count, "sha256": Self.sha256(list)], data: list)])
+        }
+        let client = try await agent.connect()
+        let state = GuestClipboardState(
+            sequence: 4, origin: .guest, user: "me", folder: "/tmp",
+            files: .init(count: 1, bytes: 1, digest: Self.sha256(list)))
+
+        if isRead {
+            #expect(try await client.readClipboard(.files, of: state).files == [path])
+        } else {
+            await #expect(throws: ServiceError.self) { _ = try await client.readClipboard(.files, of: state) }
+        }
+        #expect(client.isConnected == isRead)
+    }
+
     @Test func refusesAStateThatCouldNotBeTheAgents() async throws {
         let agent = try ScriptedAgent { id, _, _, _ in
             .send([ScriptedAgent.result(id, Self.state(extra: ["origin": "elsewhere"]))])

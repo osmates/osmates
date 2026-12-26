@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -11,56 +11,15 @@ use crate::process::deadline::{Kill, stop};
 use crate::protocol::RpcError;
 use crate::users::Account;
 
-const MAX_DIAGNOSTIC: usize = 4096;
+const MAX_OUTPUT: usize = 1 << 20;
 
-enum Pipe {
-    Output,
-    Diagnostic,
-    Input,
-}
-
-pub struct Output {
-    pub status: ExitStatus,
-    pub bytes: Vec<u8>,
-    pub oversized: bool,
-    pub diagnostic: Vec<u8>,
-}
-
-pub fn run(
+pub fn text(
     account: &Account,
     environment: &BTreeMap<String, String>,
     argv: &[&str],
-    input: Option<&[u8]>,
-    limit: usize,
     deadline: Instant,
-) -> Result<Output, RpcError> {
-    run_inner(account, environment, argv, input, limit, deadline, false)
-}
-
-pub fn read_with_diagnostics(
-    account: &Account,
-    environment: &BTreeMap<String, String>,
-    argv: &[&str],
-    limit: usize,
-    deadline: Instant,
-) -> Result<Output, RpcError> {
-    run_inner(account, environment, argv, None, limit, deadline, true)
-}
-
-fn run_inner(
-    account: &Account,
-    environment: &BTreeMap<String, String>,
-    argv: &[&str],
-    input: Option<&[u8]>,
-    limit: usize,
-    deadline: Instant,
-    diagnostics: bool,
-) -> Result<Output, RpcError> {
+) -> Result<String, RpcError> {
     let program = argv[0];
-    let timeout = || RpcError::failed(format!("{program} did not answer in time"));
-    if Instant::now() >= deadline {
-        return Err(timeout());
-    }
     let mut command = Command::new(program);
     command
         .args(&argv[1..])
@@ -72,21 +31,9 @@ fn run_inner(
             "/"
         })
         .process_group(0)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(if limit > 0 {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stderr(if diagnostics {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        });
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     crate::process::unix::drop_to(&mut command, account)?;
     let mut child = command.spawn().map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
@@ -97,121 +44,50 @@ fn run_inner(
             RpcError::system(&format!("cannot run {program}"), &error)
         }
     })?;
-    let (send, receive) = mpsc::channel();
-    if let Some(mut stdout) = child.stdout.take() {
-        let send = send.clone();
-        thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let result = (&mut stdout)
-                .take(limit as u64 + 1)
-                .read_to_end(&mut bytes)
-                .map(|_| bytes);
-            let _ = send.send((Pipe::Output, result));
-        });
-    }
-    if let Some(mut stderr) = child.stderr.take() {
-        let send = send.clone();
-        thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let result = (&mut stderr)
-                .take(MAX_DIAGNOSTIC as u64 + 1)
-                .read_to_end(&mut bytes)
-                .map(|_| bytes);
-            let _ = send.send((Pipe::Diagnostic, result));
-        });
-    }
-    if let Some(bytes) = input {
-        let bytes = bytes.to_vec();
-        let mut stdin = child.stdin.take().expect("stdin is piped");
-        thread::spawn(move || {
-            let result = stdin.write_all(&bytes).map(|_| Vec::new());
-            drop(stdin);
-            let _ = send.send((Pipe::Input, result));
-        });
-    }
-    let result = (|| {
-        let mut bytes = Vec::new();
-        let mut diagnostic = Vec::new();
-        let mut pending =
-            usize::from(limit > 0) + usize::from(input.is_some()) + usize::from(diagnostics);
-        let mut status = None;
-        loop {
-            while let Ok((output, result)) = receive.try_recv() {
-                let data = result.map_err(|error| RpcError::system(program, &error))?;
-                if matches!(output, Pipe::Output) {
-                    if data.len() > limit {
-                        stop(&mut child, Kill::Group);
-                        let status = child
-                            .wait()
-                            .map_err(|error| RpcError::system(program, &error))?;
-                        return Ok(Output {
-                            status,
-                            bytes: data,
-                            oversized: true,
-                            diagnostic,
-                        });
-                    }
-                    bytes = data;
-                } else if matches!(output, Pipe::Diagnostic) {
-                    if data.len() > MAX_DIAGNOSTIC {
-                        return Err(RpcError::failed(format!(
-                            "{program} returned too much diagnostic output"
-                        )));
-                    }
-                    diagnostic = data;
-                }
-                pending -= 1;
-            }
-            if status.is_none() {
-                status = child
-                    .try_wait()
-                    .map_err(|error| RpcError::system(program, &error))?;
-            }
-            if let Some(status) = status
-                && pending == 0
-            {
-                return Ok(Output {
-                    status,
-                    bytes,
-                    oversized: false,
-                    diagnostic,
-                });
-            }
-            if Instant::now() >= deadline {
-                return Err(timeout());
-            }
-            thread::sleep(
-                Duration::from_millis(5).min(deadline.saturating_duration_since(Instant::now())),
-            );
-        }
-    })();
+    let result = output(&mut child, program, deadline);
     if result.is_err() {
-        // The group, with any processes still holding its pipes.
+        // The group, with any processes still holding its pipe.
         stop(&mut child, Kill::Group);
         let _ = child.wait();
     }
     result
 }
 
-pub fn text(
-    account: &Account,
-    environment: &BTreeMap<String, String>,
-    argv: &[&str],
-    deadline: Instant,
-) -> Result<String, RpcError> {
-    let output = run(account, environment, argv, None, 1 << 20, deadline)?;
-    if output.oversized {
+fn output(child: &mut Child, program: &str, deadline: Instant) -> Result<String, RpcError> {
+    let timeout = || RpcError::failed(format!("{program} did not answer in time"));
+    let mut stdout = child.stdout.take().expect("the output is piped");
+    let (send, receive) = mpsc::channel();
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let result = (&mut stdout)
+            .take(MAX_OUTPUT as u64 + 1)
+            .read_to_end(&mut bytes);
+        let _ = send.send(result.map(|_| bytes));
+    });
+    let bytes = receive
+        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .map_err(|_| timeout())?
+        .map_err(|error| RpcError::system(program, &error))?;
+    if bytes.len() > MAX_OUTPUT {
         return Err(RpcError::failed(format!(
-            "{} returned too much output",
-            argv[0]
+            "{program} returned too much output"
         )));
     }
-    if !output.status.success() {
-        return Err(RpcError::failed(format!(
-            "{} failed: {}",
-            argv[0], output.status
-        )));
+    let status = loop {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|error| RpcError::system(program, &error))?
+        {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            return Err(timeout());
+        }
+        thread::sleep(Duration::from_millis(5));
+    };
+    if !status.success() {
+        return Err(RpcError::failed(format!("{program} failed: {status}")));
     }
-    String::from_utf8(output.bytes)
-        .map_err(|_| RpcError::failed(format!("{} returned invalid UTF-8", argv[0])))
+    String::from_utf8(bytes)
+        .map_err(|_| RpcError::failed(format!("{program} returned invalid UTF-8")))
 }

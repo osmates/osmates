@@ -42,15 +42,15 @@ public struct LinuxDesktop: Codable, Hashable, Sendable, Identifiable {
     // recommends, which locks through LightDM's greeter.
     public static let xfce = LinuxDesktop(
         id: .xfce, title: "Xfce", session: "xfce",
-        packages: ["xfce4", "xfce4-terminal", "lightdm", "at-spi2-core", "dbus-user-session", "firefox-esr", "xclip"],
+        packages: ["xfce4", "xfce4-terminal", "lightdm", "at-spi2-core", "dbus-user-session", "firefox-esr"],
         withoutPackages: ["xfce4-screensaver", "xscreensaver", "mate-screensaver"],
         packagesDownload: 331_225_732, setUpTime: .milliseconds(537_000))
 
-    // Ubuntu Desktop's default selection on Wayland under GDM, with Firefox from its snap as Ubuntu ships it, and
-    // wl-clipboard for the agent's clipboard. GNOME's first-login set-up would ask for what the seed set. The download
-    // is 611,882,730 bytes of packages and 1,123,799,040 of snaps (ADR-0234).
+    // Ubuntu Desktop's default selection on Wayland under GDM, with Firefox from its snap as Ubuntu ships it.
+    // GNOME's first-login set-up would ask for what the seed set. The download is 611,882,730 bytes of packages and
+    // 1,123,799,040 of snaps (ADR-0234).
     public static let gnome = LinuxDesktop(
-        id: .gnome, title: "GNOME", session: "ubuntu", packages: ["ubuntu-desktop-minimal", "wl-clipboard"],
+        id: .gnome, title: "GNOME", session: "ubuntu", packages: ["ubuntu-desktop-minimal"],
         withoutPackages: ["gnome-initial-setup"], packagesDownload: 1_735_681_770, setUpTime: .milliseconds(1_283_000))
 
     public static let marker = "/var/lib/osmates/desktop-installed"

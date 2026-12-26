@@ -81,3 +81,17 @@ path = "fuzz_targets/agent_display_layout.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "agent_clipboard_files"
+path = "fuzz_targets/agent_clipboard_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "agent_clipboard_png"
+path = "fuzz_targets/agent_clipboard_png.rs"
+test = false
+doc = false
+bench = false

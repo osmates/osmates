@@ -139,7 +139,7 @@ struct MachineTemplateTests {
 
         let gnome = LinuxDesktop.gnome
         #expect(gnome.id == .gnome && gnome.title == "GNOME" && gnome.session == "ubuntu")
-        #expect(gnome.packages == ["ubuntu-desktop-minimal", "wl-clipboard"])
+        #expect(gnome.packages == ["ubuntu-desktop-minimal"])
         #expect(gnome.withoutPackages == ["gnome-initial-setup"])
         #expect(gnome.packagesDownload == 1_735_681_770 && gnome.setUpTime == .milliseconds(1_283_000))
     }

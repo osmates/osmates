@@ -68,8 +68,8 @@ date: 2026-12-06
    name `ubuntu`. `GuestImage.defaultID` stays `debian-13`. The `ubuntu-26.04` image's download figure becomes the
    measured 885 MiB.
 2. **The desktop.** `LinuxDesktop` names its desktop by `Kind`, `xfce` or `gnome`, which picks its sign-in files and
-   its steps after the packages. `LinuxDesktop.gnome` installs `ubuntu-desktop-minimal` and `wl-clipboard`, for the
-   guest agent's clipboard on Wayland, with Ubuntu's recommends. The APT pin keeps out `gnome-initial-setup`, which
+   its steps after the packages. `LinuxDesktop.gnome` installs `ubuntu-desktop-minimal` with Ubuntu's
+   recommends. The APT pin keeps out `gnome-initial-setup`, which
    would ask for what the seed set.
 3. **Seed.** OSMates' part of the seed writes the pin, `/etc/gdm3/custom.conf` with `AutomaticLoginEnable=true` and
    `AutomaticLogin` set to the account, `/etc/dconf/profile/user` (`user-db:user`, `system-db:local`),
@@ -146,3 +146,8 @@ date: 2026-12-06
   triggers it, and Fedora Workstation already sets them through dconf.
 - **cloud-init's `packages` module**, as the fixture did: no progress, no pin, and a run after the person's `runcmd` and
   any reboot it asks for (ADR-0136 Alternatives).
+
+## Amendments
+
+- Point 2 is amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: `wl-clipboard` is no
+  longer installed. The measured download still counts it.

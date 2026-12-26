@@ -1,10 +1,10 @@
 {
   "name": "ANGLE",
   "supplier": "Organization: Google LLC",
-  "version": "751417514a521b2e92d6928260c62122138824d3",
+  "version": "a7c669049dfa4981aa817c3132148d7e765645e2",
   "homepage": "https://chromium.googlesource.com/angle/angle",
   "source": {
-    "url": "https://chromium.googlesource.com/angle/angle/+/751417514a521b2e92d6928260c62122138824d3"
+    "url": "https://chromium.googlesource.com/angle/angle/+/a7c669049dfa4981aa817c3132148d7e765645e2"
   },
   "files": {
     "LICENSE": "bf4da21bd20bcfb5b60b7ecc67fa864a79be049e21d6178076887f178dd6c71a",

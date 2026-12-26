@@ -323,3 +323,5 @@ Platform facts:
   wait. A machine that failed on its way down boots again for it. The person's and a guest's restarts keep no bound.
 - Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a machine grant allows a
   machine's programs what scope `snapshots` did.
+- Amended by [ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md) on 2026-12-26: `open` asks the person to open a Windows file on the Mac. The account at
+  the screen may ask it without being an administrator, and the worker answers it without `osmatesd` or a grant.

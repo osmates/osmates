@@ -274,8 +274,8 @@ fn local_sockets() {
 // the accessibility tree, and `session <pipe> logon` as LocalSystem on the Winlogon desktop for what has the login
 // screen's keyboard and for the display's mode while that desktop has the input (ADR-0145, ADR-0190); the host runs
 // `archive` on the desktop for the clipboard's files and for a workspace's copy, and `workspace` for its changes;
-// programs run `host` to ask OSMates for the machine's snapshots, reverts and restarts (ADR-0131). Without an argument
-// it serves from the console.
+// programs run `host` to ask OSMates for the machine's snapshots, reverts and restarts (ADR-0131), and Explorer's Open
+// on Mac runs `open` (ADR-0283). Without an argument it serves from the console.
 #[cfg(windows)]
 fn main() -> ExitCode {
     #[cfg(feature = "build-variant")]
@@ -294,6 +294,7 @@ fn main() -> ExitCode {
         ["archive", rest @ ..] => archive::run(rest),
         ["workspace", rest @ ..] => workspace::run(rest),
         ["host", rest @ ..] => return host::command::run(rest),
+        ["open", file] => return host::open::run(file),
         ["service"] => service::dispatch(),
         ["session", pipe, mode @ ..] if matches!(mode, [] | ["resident"] | ["logon"]) => {
             let served = match mode {
@@ -310,7 +311,7 @@ fn main() -> ExitCode {
         [] => serial::run(update::this_agent()),
         _ => {
             eprintln!(
-                "usage: osmates-agent [install | service | display [--scale 1|2] | session <pipe> [resident | logon] | archive ... | workspace changes <root> | host <status | list | snapshot | revert | restart>]"
+                "usage: osmates-agent [install | service | display [--scale 1|2] | session <pipe> [resident | logon] | archive ... | workspace changes <root> | open <file> | host <status | list | snapshot | revert | restart>]"
             );
             return ExitCode::from(64);
         }

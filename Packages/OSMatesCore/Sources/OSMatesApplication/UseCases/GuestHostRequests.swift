@@ -50,6 +50,9 @@ public actor GuestHostRequests {
         guard await supervisor.isCurrentWorker(worker, of: id) else {
             throw ServiceError.invalidInput("Only the machine's current worker relays its programs' requests.")
         }
+        if case .open = call.action {
+            throw ServiceError.invalidInput("The machine's worker answers Open on Mac itself.")
+        }
         let machine = await library.machine(id: id)
         let allowed: Bool
         if let machine, !machine.isEphemeral {
@@ -134,7 +137,7 @@ public actor GuestHostRequests {
             if let holder = await supervisor.leaseHolder(of: machine.id) {
                 return .refused(GuestHostWords.leaseHeld(machine.name, by: holder))
             }
-        case .status, .list, .snapshot:
+        case .status, .list, .snapshot, .open:
             break
         }
         if await supervisor.isRestartingForGuest(machine.id) {
@@ -172,7 +175,7 @@ public actor GuestHostRequests {
                 } failed: {
                     "its start failed: \($0)"
                 }
-            case .status, .list:
+            case .status, .list, .open:
                 return nil
             }
         } catch {
@@ -268,7 +271,7 @@ public actor GuestHostRequests {
             }
         case .revert(let snapshot):
             detail["snapshot"] = AuditValue(snapshot)
-        case .status, .list, .restart:
+        case .status, .list, .restart, .open:
             break
         }
         return AuditCall(

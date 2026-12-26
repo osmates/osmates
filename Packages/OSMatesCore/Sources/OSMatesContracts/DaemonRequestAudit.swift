@@ -138,7 +138,7 @@ extension DaemonRequest {
             .guestAsks(_, _, let id), .credentialRoutes(_, _, let id), .admitCredentialFlow(_, _, _, let id),
             .startRenderServer(_, let id), .tpmKey(_, let id), .diskChanges(_, let id),
             .remoteViewEnded(_, _, _, let id),
-            .launcherApps(let id, _, _),
+            .launcherApps(let id, _),
             .launcherIcon(let id, _, _),
             .openLauncher(let id, _):
             AuditMachine(id: id)

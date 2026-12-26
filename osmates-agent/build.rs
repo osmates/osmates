@@ -9,6 +9,7 @@ use std::process::Command;
 // repository's .build folder.
 fn main() {
     println!("cargo::rerun-if-changed=windows/osmates-agent.rc");
+    println!("cargo::rerun-if-changed=windows/osmates-agent.manifest");
     println!("cargo::rerun-if-changed=../Configs/Shared.xcconfig");
     println!("cargo::rerun-if-env-changed=OSMATES_PIPEWIRE_HELPER");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {

@@ -132,9 +132,17 @@ extension ConfirmationWords {
                 OSMates starts a temporary copy of it. When the copy stops, it is deleted with everything done in it, \
                 and “\(machine)” is as it was.
                 """, bundle: .module)
-        let stays = String(
-            localized: "Changes to files in shared folders stay, and so does what was sent over the network.",
-            bundle: .module)
+        // A Mac's file opened with the copy's own launcher is written as with the machine's (ADR-0283).
+        let stays =
+            system == .windows
+            ? String(
+                localized: """
+                    Changes to files in shared folders, and to this Mac’s files opened in the copy, stay, and so does \
+                    what was sent over the network.
+                    """, bundle: .module)
+            : String(
+                localized: "Changes to files in shared folders stay, and so does what was sent over the network.",
+                bundle: .module)
         let activation =
             system == .windows
             ? String(localized: "Windows may ask you to activate it in the copy.", bundle: .module) : nil

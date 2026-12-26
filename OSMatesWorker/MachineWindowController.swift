@@ -524,6 +524,11 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         machineWindows.first { $0.isKeyWindow }
     }
 
+    // Whether the person is in the machine now, in its window or an app window of it.
+    var isInFront: Bool {
+        keyMachineWindow != nil || appsOnly?.hasKeyWindow == true
+    }
+
     // Display 0's, for Full Screen on All Displays.
     var displaySizer: DisplayWindowSizer {
         sizer
@@ -611,7 +616,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     private func followMachineKey() {
-        let isKey = keyMachineWindow != nil || appsOnly?.hasKeyWindow == true
+        let isKey = isInFront
         applyPresentation()
         guard isKey != machineIsKey else { return }
         machineIsKey = isKey
@@ -1682,10 +1687,15 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
+    // The window for a sheet, when it shows and has none.
+    var openForSheet: NSWindow? {
+        machineWindow.isVisible && machineWindow.attachedSheet == nil ? machineWindow : nil
+    }
+
     // A sheet when the window shows and has none, else on its own.
     private func show(_ alert: NSAlert, then respond: @escaping (NSApplication.ModalResponse) -> Void = { _ in }) {
-        if machineWindow.isVisible, machineWindow.attachedSheet == nil {
-            alert.beginSheetModal(for: machineWindow, completionHandler: respond)
+        if let window = openForSheet {
+            alert.beginSheetModal(for: window, completionHandler: respond)
         } else {
             respond(alert.runModal())
         }

@@ -79,6 +79,15 @@ import Testing
         await #expect(throws: ServiceError.self) { try await ask(.status, worker: 8, on: machine) }
     }
 
+    // The worker answers it at its own window (ADR-0283); one that reaches osmatesd is no worker of this build.
+    @Test func openOnMacIsNotForOsmatesd() async throws {
+        _ = await requests()
+        let machine = try await running()
+        try await allow()
+        await #expect(throws: ServiceError.self) { try await ask(.open(.home("a.txt")), on: machine) }
+        #expect(audit.entries.isEmpty)
+    }
+
     @Test func statusWithTheSwitchOffAnswersAllowedFalseWithTheStrippedNoticeAndRecordsNothing() async throws {
         _ = await requests()
         let machine = try await running()

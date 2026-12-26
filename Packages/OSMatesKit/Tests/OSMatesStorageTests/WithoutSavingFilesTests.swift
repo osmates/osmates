@@ -101,4 +101,19 @@ import Testing
         #expect(try contents(of: machine) == before)
         #expect(try await store.machines().map(\.id) == [machine.id])
     }
+
+    // With the records, the copy's saves would go into the Mac's files the machine has open (ADR-0283).
+    @Test func theCopyHasNoRecordsOfFilesOpenOnTheMac() async throws {
+        let machine = try await machine()
+        let opened = store.bundle(for: machine.id).openedFiles
+        try FileManager.default.createDirectory(at: opened, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: opened.appending(path: "records.json"))
+        let before = try contents(of: machine)
+        let supervisor = supervisor()
+
+        let started = try await supervisor.startMachine(named: "win", options: StartOptions(discardsChanges: true))
+
+        #expect(!FileManager.default.fileExists(atPath: store.bundle(for: started.id).openedFiles.path))
+        #expect(try contents(of: machine) == before)
+    }
 }

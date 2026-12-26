@@ -12,7 +12,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::{ImpersonateLoggedOnUser, RevertToSelf};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_SYSTEM, GetDiskFreeSpaceExW,
-    MoveFileExW, SetFileAttributesW,
+    MoveFileExW, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW, SetFileAttributesW,
 };
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::{
@@ -264,6 +264,26 @@ impl Folder<'_> {
             Some(ERROR_ALREADY_EXISTS | ERROR_FILE_EXISTS) => Ok(false),
             _ => Err(error.into()),
         }
+    }
+
+    // The part's content under the file's name, attributes, streams and permissions.
+    pub fn replace(&self, part: &str, file: &Path) -> Result<(), Failure> {
+        let (from, to) = (wide(&self.path.join(part)), wide(file));
+        // SAFETY: both paths are NUL-terminated, and no backup is asked for.
+        if unsafe {
+            ReplaceFileW(
+                to.as_ptr(),
+                from.as_ptr(),
+                ptr::null(),
+                REPLACEFILE_IGNORE_MERGE_ERRORS,
+                ptr::null(),
+                ptr::null(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error().into());
+        }
+        Ok(())
     }
 
     pub fn remove(&self, part: &str) -> Result<(), Failure> {

@@ -22,9 +22,16 @@ public protocol SeamlessHostTransport: AnyObject {
     func start(
         receiving receive: @escaping @MainActor (WorkerDelivery) -> Void,
         ended: @escaping @MainActor (String?) -> Void) throws
-    // Throws for a message out of the wire's bounds, which is dropped; a session that failed ends instead.
-    func send(_ message: HostMessage) throws
+    // Throws for a message out of the wire's bounds, which is dropped; a session that failed ends instead. `files` go
+    // with `open` alone.
+    func send(_ message: HostMessage, files: [FileHandle]) throws
     func cancel()
+}
+
+extension SeamlessHostTransport {
+    public func send(_ message: HostMessage) throws {
+        try send(message, files: [])
+    }
 }
 
 // A launcher's session with the worker, from the endpoint osmatesd handed it. A message out of bounds ends it.
@@ -74,8 +81,8 @@ public final class XPCSeamlessTransport: SeamlessHostTransport {
         self.session = session
     }
 
-    public func send(_ message: HostMessage) throws {
-        let dictionary = try message.encoded()
+    public func send(_ message: HostMessage, files: [FileHandle]) throws {
+        let dictionary = try message.encoded(files: files)
         guard let session else { return }
         do {
             try session.send(message: dictionary)
@@ -127,9 +134,10 @@ public final class DirectSeamlessTransport: SeamlessHostTransport {
         drain()
     }
 
-    public func send(_ message: HostMessage) throws {
+    // The worker's own windows are no app the person opens files with.
+    public func send(_ message: HostMessage, files: [FileHandle]) throws {
         try message.validate()
-        guard !isOver else { return }
+        guard !isOver, files.isEmpty else { return }
         toWorker(message)
     }
 

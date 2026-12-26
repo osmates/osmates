@@ -79,7 +79,9 @@ import Testing
         .startRenderServer(worker: 7, machine: id), .tpmKey(worker: 7, machine: id),
         .diskChanges(worker: 7, machine: id), .reportSetUp(MacOSLocale.NotSet(), worker: 7, machine: id),
         .launcherApps(
-            machine: id, apps: [GuestApp(id: "a", name: "A", icon: String(repeating: "a", count: 64))], digest: "d"),
+            machine: id,
+            list: GuestAppList(
+                digest: "d", apps: [GuestApp(id: "a", name: "A", icon: String(repeating: "a", count: 64))])),
         .launcherIcon(machine: id, icon: String(repeating: "a", count: 64), pixels: Data(count: 4)),
         .openLauncher(machine: id, app: "a"),
         .openAgentSession(AgentSessionHello(processIdentifier: 500, kind: .mcp(profile: .full, reportedName: nil))),

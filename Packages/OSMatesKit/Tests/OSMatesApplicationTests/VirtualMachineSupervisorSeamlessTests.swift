@@ -35,7 +35,7 @@ extension VirtualMachineSupervisorTests {
         let state = try await supervisor.setSeamless(machine: "win", on: true)
 
         #expect(state.on && state.windows == 2)
-        #expect(control.seamlessRequests.withLock { $0.map { "\($0.on) \($0.opening ?? "-")" } } == ["true -"])
+        #expect(control.seamlessRequests.withLock { $0.map(\.opening) } == [nil])
         #expect(try await supervisor.info(of: "win").seamless?.on == true)
     }
 
@@ -67,7 +67,8 @@ extension VirtualMachineSupervisorTests {
         let started = launcher.launched.count
         let connect = Task {
             try await supervisor.seamlessEndpoint(
-                forLauncherOf: machine.id, app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", opened: true)
+                forLauncherOf: machine.id, app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",
+                opening: .files(app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"))
         }
         try await eventually(timeout: .seconds(30), every: .milliseconds(10)) { launcher.launched.count > started }
         _ = try await supervisor.checkIn(machine.id, worker: 12, control: control)
@@ -77,9 +78,10 @@ extension VirtualMachineSupervisorTests {
 
         #expect(endpoint.value as? String == "worker")
         #expect(
-            control.seamlessRequests.withLock { $0.map { "\($0.on) \($0.opening ?? "-")" } } == [
-                "true Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"
+            control.seamlessRequests.withLock { $0.map(\.opening) } == [
+                .files(app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App")
             ])
+        #expect(control.seamlessRequests.withLock { $0.map(\.on) } == [true])
         #expect(
             control.seamlessEndpoints.withLock { $0.map { "\($0.app ?? "-") \($0.opened)" } } == [
                 "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App true"
@@ -94,7 +96,7 @@ extension VirtualMachineSupervisorTests {
         try await supervisor.stop(machine.id)
 
         await #expect {
-            _ = try await supervisor.seamlessEndpoint(forLauncherOf: machine.id, app: "a", opened: true)
+            _ = try await supervisor.seamlessEndpoint(forLauncherOf: machine.id, app: "a", opening: .app("a"))
         } throws: { error in
             (error as? ServiceError)?.description == "win is stopping."
         }
@@ -108,7 +110,7 @@ extension VirtualMachineSupervisorTests {
         control.seamlessRefusal.withLock { $0 = "Nobody is signed in." }
 
         await #expect(throws: ServiceError.guestFeatureUnavailable("Nobody is signed in.")) {
-            _ = try await supervisor.seamlessEndpoint(forLauncherOf: machine.id, app: "a", opened: false)
+            _ = try await supervisor.seamlessEndpoint(forLauncherOf: machine.id, app: "a", opening: nil)
         }
         #expect(control.seamlessEndpoints.withLock { $0 }.isEmpty)
     }

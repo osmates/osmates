@@ -372,7 +372,8 @@ public final class GuestAgentClient: GuestAgent {
         do {
             return try GuestHostCall(
                 wireID: call.id, action: call.action, name: call.params?.name, memory: call.params?.memory,
-                snapshot: call.params?.snapshot, account: call.caller.account, accountID: call.caller.accountId,
+                snapshot: call.params?.snapshot, file: call.params?.file, account: call.caller.account,
+                accountID: call.caller.accountId,
                 processID: call.caller.process.pid, image: call.caller.process.image,
                 isAdministrator: call.caller.administrator)
         } catch {
@@ -1014,11 +1015,11 @@ public final class GuestAgentClient: GuestAgent {
         return icon
     }
 
-    public func openApp(_ id: String) async throws {
+    public func openApp(_ id: String, file: GuestAppFile?) async throws {
         guard GuestApp.isID(id) else {
             throw ServiceError.invalidGuestRequest("An app's id is 1 to 512 UTF-16 units.")
         }
-        let _: Empty = try await channel.call("apps/open", AppIDParams(id: id))
+        let _: Empty = try await channel.call("apps/open", AppOpenParams(id: id, file: file.map(AppOpenFile.init)))
     }
 
     // MARK: - Tunnels (ADR-0084)
@@ -1167,8 +1168,21 @@ private struct IconAnswer: Decodable {
     let icon: String
 }
 
-private struct AppIDParams: Encodable {
+private struct AppOpenParams: Encodable {
     let id: String
+    let file: AppOpenFile?
+}
+
+private struct AppOpenFile: Encodable {
+    var place: HomePlaceParams?
+    var path: String?
+
+    init(_ file: GuestAppFile) {
+        switch file {
+        case .place(let place): self.place = HomePlaceParams(place)
+        case .path(let path): self.path = path
+        }
+    }
 }
 
 private struct TunnelOpenParams: Encodable {
@@ -1772,6 +1786,12 @@ private struct HostNextReply: Decodable {
             let name: String?
             let memory: Bool?
             let snapshot: String?
+            let home: String?
+            let path: String?
+
+            var file: GuestFileReference? {
+                home.map(GuestFileReference.home) ?? path.map(GuestFileReference.path)
+            }
         }
 
         struct Caller: Decodable {

@@ -181,8 +181,9 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "Drag files between this Mac and a Windows or macOS machine's window.",
                 discussion: """
-                    It's on for new machines. --no-drag-and-drop refuses a drop on the window and carries nothing \
-                    dragged out of it, at once. `osmates vm isolate` turns it off too.
+                    It's on for new machines, and also lets files on this Mac open with a Windows machine's apps and \
+                    its files open with Mac apps. --no-drag-and-drop stops all of it at once. `osmates vm isolate` \
+                    turns it off too.
                     """))
         var dragAndDrop: Bool?
 

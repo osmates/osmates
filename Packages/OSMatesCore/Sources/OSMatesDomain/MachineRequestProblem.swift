@@ -602,6 +602,8 @@ extension MachineRequest {
             problems.append(MachineRequestProblem(.engine, .engineNotForTemplate(engine)))
         }
         let template = self.template(from: template)
+        // First, as the version decides whether a password is asked for.
+        problems += macOSVersionProblems(template: template, restoreImage: known, host: host.macOS)
         if acceleratedGraphics == true, template.system == .linux {
             if !template.engine.has(.acceleratedGraphics, for: template.system) {
                 problems.append(MachineRequestProblem(.engine, .engineLacks(.acceleratedGraphics)))
@@ -692,7 +694,6 @@ extension MachineRequest {
         }
         guard template.source != .otherApp else { return problems }
         problems += imageProblems(template: template)
-        problems += macOSVersionProblems(template: template, restoreImage: known, host: host.macOS)
         problems += windowsProblems(template: template, media: media)
         problems += localeProblems(
             template: template, restoreImage: restoreImage, keyboardLayouts: keyboardLayouts, host: host.macOS)

@@ -360,14 +360,22 @@ public actor MacOSUpdates: MachineEventSink {
             // The restart took softwareupdate with it.
         }
         await progress(.waitingForMacOSRestart(machine: machine.name))
-        do {
-            try await supervisor.waitForGuest(machine.id, rule: timing.installWait)
-        } catch {
-            if await supervisor.state(of: machine.id)?.state != .running { return .shutDown }
-            return .notBack
+        var info: GuestInfo?
+        while info == nil {
+            do {
+                try await supervisor.waitForGuest(machine.id, rule: timing.installWait)
+            } catch {
+                if await supervisor.state(of: machine.id)?.state != .running { return .shutDown }
+                return .notBack
+            }
+            do {
+                info = try await supervisor.guestInfo(of: machine.id)
+            } catch ServiceError.guestAgentUnavailable {
+                // An update can restart the machine more than once.
+                try await Task.sleep(for: timing.poll)
+            }
         }
-        let info = try await supervisor.guestInfo(of: machine.id)
-        guard let after = MacOSVersion(operatingSystem: info.operatingSystem), after != version else {
+        guard let info, let after = MacOSVersion(operatingSystem: info.operatingSystem), after != version else {
             return .unchanged
         }
         return .updated(to: after)

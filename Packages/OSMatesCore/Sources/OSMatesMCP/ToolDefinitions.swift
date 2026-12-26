@@ -200,7 +200,7 @@ extension VirtualMachineToolbox {
                         "type": "string", "maxLength": .number(Double(GuestUserData.maximumSize)),
                         "description": .string(
                             "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config "
-                                + "document, applied at the first boot with the account and agent OSMates sets up."),
+                                + "document, applied at the first boot beside OSMates' own."),
                     ],
                     "password": string(
                         "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for "
@@ -208,11 +208,10 @@ extension VirtualMachineToolbox {
                             + " linux: hashed, never kept; required for a desktop, optional for a server; "
                             + "SSH takes keys only."),
                     "installation_media": string(
-                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its "
-                            + "copy. macos: an IPSW file instead of the newest macOS. With resume: the file again."),
+                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
+                            + "file instead of a download. With resume: the file again."),
                     "macos_version": string(
-                        "macos: an official release instead of the newest, such as 26.6.2; a wrong one's error lists "
-                            + "them."),
+                        "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(
                         "windows: pro (default), home, home-single-language, pro-workstations, pro-education, "
                             + "education or enterprise; the last four install Pro and upgrade at its first sign-in."),
@@ -260,7 +259,7 @@ extension VirtualMachineToolbox {
                         [
                             "mode": string("Default open.", EgressMode.allCases.map(\.rawValue)),
                             "allow": strings("allowlist's rules, such as \"example.com\" or \"preset:packages\"."),
-                        ], required: ["mode"], description: "Its network access from its first boot."),
+                        ], required: ["mode"], description: "Its network access."),
                     "idle_suspend_minutes": idleSuspend,
                     "time_limit_hours": timeLimit,
                     "wait_seconds": waitSeconds,

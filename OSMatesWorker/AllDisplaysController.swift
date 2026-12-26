@@ -19,6 +19,7 @@ final class AllDisplaysController {
 
     private(set) var state = AllDisplaysFullScreen()
     private let screens: any HostScreens
+    private let chosen = FullScreenScreens()
     private let model: MachineWindowModel
     // Why the machine shows one display, nil when it shows up to 4.
     private let oneDisplay: OneDisplayReason?
@@ -59,21 +60,45 @@ final class AllDisplaysController {
 
     var help: String {
         guard !state.isOn else { return MachineWindowWords.exitFullScreenOnAllDisplaysHelp }
-        switch AllDisplaysFullScreen.unavailable(oneDisplay: oneDisplay, screens: screens.screens.count) {
+        let screens = screens.screens
+        switch AllDisplaysFullScreen.unavailable(oneDisplay: oneDisplay, screens: chosen.used(of: screens).count) {
         case .oneDisplay(let reason)?: return reason.description(in: .app)
+        case .oneScreen? where screens.count > 1: return MachineWindowWords.allDisplaysNeedsScreensOn
         case .oneScreen?: return MachineWindowWords.allDisplaysNeedsScreens
         case nil: return MachineWindowWords.enterFullScreenOnAllDisplaysHelp
         }
     }
 
     var isEnabled: Bool {
-        state.isOn || AllDisplaysFullScreen.unavailable(oneDisplay: oneDisplay, screens: screens.screens.count) == nil
+        state.isOn
+            || AllDisplaysFullScreen.unavailable(
+                oneDisplay: oneDisplay, screens: chosen.used(of: screens.screens).count) == nil
+    }
+
+    // View > Displays for Full Screen, all dimmed for a machine that shows one display (ADR-0288).
+    var screenItems: [FullScreenScreens.Item] {
+        let items = chosen.items(for: screens.screens) { screen in
+            let real = NSScreen.screens.first { SystemHostScreens.uuid(of: $0) == screen.id }
+            return real?.localizedName ?? screen.id
+        }
+        guard oneDisplay != nil else { return items }
+        return items.map { item in
+            var item = item
+            item.isEnabled = false
+            return item
+        }
+    }
+
+    func toggleScreen(_ id: String) {
+        chosen.toggle(id)
+        screensSettled()
     }
 
     func choose() {
         perform(
             state.choose(
-                screens: screens.screens, separateSpaces: screens.haveSeparateSpaces, oneDisplay: oneDisplay))
+                screens: chosen.used(of: screens.screens), separateSpaces: screens.haveSeparateSpaces,
+                oneDisplay: oneDisplay))
     }
 
     func windowShown(_ display: Int) {
@@ -125,7 +150,7 @@ final class AllDisplaysController {
 
     private func screensSettled() {
         guard state.isOn else { return }
-        perform(state.screensChanged(to: screens.screens))
+        perform(state.screensChanged(to: chosen.used(of: screens.screens)))
     }
 
     private func perform(_ actions: [AllDisplaysFullScreen.Action]) {

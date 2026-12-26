@@ -16774,6 +16774,16 @@
         }
       }
     },
+    "Displays for Full Screen" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình dùng cho toàn màn hình"
+          }
+        }
+      }
+    },
     "Do not start the machine in its app again, then import it." : {
       "localizations" : {
         "vi" : {
@@ -28850,6 +28860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Một tệp lưu trữ văn bản trên máy Mac này để đính kèm vào issue trên GitHub."
+          }
+        }
+      }
+    },
+    "One screen is on in View > Displays for Full Screen. Turn on another to use this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ một màn hình đang bật trong Xem > Màn hình dùng cho toàn màn hình. Bật thêm một màn hình để dùng tính năng này."
           }
         }
       }

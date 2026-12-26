@@ -537,6 +537,25 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         allDisplays?.choose()
     }
 
+    @objc func toggleScreenForFullScreen(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        allDisplays?.toggleScreen(id)
+    }
+
+    private func fillScreens(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for screen in allDisplays?.screenItems ?? [] {
+            let item = NSMenuItem(
+                title: screen.title, action: #selector(toggleScreenForFullScreen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = screen.id
+            item.state = screen.isOn ? .on : .off
+            item.setAccessibilityValue(item.state == .on ? 1 : 0)
+            item.isEnabled = screen.isEnabled
+            menu.addItem(item)
+        }
+    }
+
     // MARK: - Float on Top (ADR-0288)
 
     @objc func toggleFloatOnTop(_ sender: Any?) {
@@ -1525,6 +1544,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             MachineMenus.fillCamera(menu, report: model.camera, target: self)
         case MainMenu.usbMenu:
             MachineMenus.fillUSB(menu, listing: model.usb, target: self)
+        case MainMenu.screensMenu:
+            fillScreens(menu)
         default:
             break
         }

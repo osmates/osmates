@@ -169,6 +169,17 @@ public enum MachineWindowWords {
             bundle: .module)
     }
 
+    public static var allDisplaysNeedsScreensOn: String {
+        String(
+            localized: "One screen is on in View > Displays for Full Screen. Turn on another to use this.",
+            bundle: .module)
+    }
+
+    // View > Displays for Full Screen, a submenu of the Mac's screens (ADR-0288).
+    public static var displaysForFullScreen: String {
+        String(localized: "Displays for Full Screen", bundle: .module)
+    }
+
     // Asked when "Displays have separate Spaces" is off, as one full-screen window then covers every screen.
     public static var separateSpacesTitle: String {
         String(

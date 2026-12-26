@@ -39,10 +39,12 @@ mod logon;
 mod network;
 #[cfg(target_os = "macos")]
 mod objc;
+mod ports;
 mod power;
 #[cfg(windows)]
 mod privilege;
 mod process;
+mod program;
 mod rosetta;
 #[cfg(windows)]
 mod serial;

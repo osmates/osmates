@@ -141,8 +141,11 @@ impl Server {
                 self.windows.insert(request.wid, client);
                 self.watched.push((request.wid, client));
             }
+            // A client hears of a window once, however often it asks.
             Request::ChangeWindowAttributes(request) => {
-                self.watched.push((request.window, client));
+                if !self.watched.contains(&(request.window, client)) {
+                    self.watched.push((request.window, client));
+                }
             }
             Request::DestroyWindow(request) => {
                 self.windows.remove(&request.window);

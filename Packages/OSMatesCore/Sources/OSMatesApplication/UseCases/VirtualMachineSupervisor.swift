@@ -367,6 +367,8 @@ public actor VirtualMachineSupervisor {
     var creationsStarting: [UUID: StartingCreation] = [:]
     var reverting: Set<VirtualMachineID> = []
     var deleting: Set<VirtualMachineID> = []
+    // Temporary machines being kept now, which their stop does not delete meanwhile (ADR-0286).
+    var keeping: Set<VirtualMachineID> = []
     // Machines that become templates now, which neither revert nor compact meanwhile (ADR-0161).
     var templating: Set<VirtualMachineID> = []
     // Reverts that restore memory of a run that recorded the Mac's microphone, which no lease waits out (ADR-0144).
@@ -941,13 +943,14 @@ public actor VirtualMachineSupervisor {
             append(.workspaceKept(reason: reason), for: id, name: machine.name)
             return
         }
-        try? await remove(machine)
+        try? await remove(machine, onlyIfEphemeral: true)
     }
 
     // The machine takes no other work from here: a stop under way ends first, forced past ADR-0049's old bound as any
     // stop that throws the disk away (ADR-0060), then its worker, and it goes only if nothing started it meanwhile. A
-    // cancelled job's delete stops waiting for the stop and leaves the machine.
-    func remove(_ machine: MachineConfiguration) async throws {
+    // cancelled job's delete stops waiting for the stop and leaves the machine. `onlyIfEphemeral`: one kept since
+    // `machine` was read stays (ADR-0286).
+    func remove(_ machine: MachineConfiguration, onlyIfEphemeral: Bool = false) async throws {
         await endStartWait(of: machine.id, because: .cancelled)
         let isStopping = records[machine.id]?.status.state == .stopping
         if isActive(machine.id), !isStopping {
@@ -958,8 +961,10 @@ public actor VirtualMachineSupervisor {
         }
         try refuseWhileBusy(machine.id, name: machine.name)
         try refuseDuringWorkspaceWork(machine)
+        if onlyIfEphemeral, keeping.contains(machine.id) { return }
         deleting.insert(machine.id)
         defer { deleting.remove(machine.id) }
+        if onlyIfEphemeral, await library.machine(id: machine.id)?.isEphemeral != true { return }
         if isStopping {
             let stopped = try await forceUnlessStopped(machine.id)
             guard stopped else { throw ServiceError.controlFailed(.machine(.didNotStop(machine.name))) }
@@ -1269,7 +1274,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     private func forceUnlessStoppedLater(_ id: VirtualMachineID) {
-        Task { _ = try? await self.forceUnlessStopped(id) }
+        Task {
+            guard (try? await waitUntilFinal(id, timeout: timing.stopTimeout)) == false else { return }
+            // One kept meanwhile runs on (ADR-0286).
+            guard await library.machine(id: id)?.isEphemeral == true else { return }
+            try? await forceStop(id)
+        }
     }
 
     // In the machine's turn, so that a start reads the suspension either before the discard or after it.
@@ -3054,9 +3064,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             keepReasons[machine.id] = .diffFailed(FailureReason(error))
             if isActive(machine.id) {
                 try? await requestStop(machine.id)
-                if machine.isEphemeral {
-                    Task { _ = try? await self.forceUnlessStopped(machine.id) }
-                }
+                if machine.isEphemeral { forceUnlessStoppedLater(machine.id) }
             }
             throw error
         }

@@ -290,3 +290,4 @@ and 0137 to 0140 were never used.
 | 0281 | [The iPhone and iPad app goes to App Store Connect by hand from GitHub Actions, and a release signs CloudKit](0281-app-store-release-of-the-mobile-app.md) | proposed |
 | 0282 | [One yes for each machine, and after it only what crosses into the Mac or can't be undone asks](0282-one-yes-for-each-machine.md) | accepted |
 | 0284 | [The library duplicates a machine, tags machines, and acts on several at once](0284-duplicate-tags-and-several-machines.md) | proposed |
+| 0286 | [A start without saving changes runs a temporary copy, and several snapshots are deleted at once](0286-a-start-without-saving-changes.md) | proposed |

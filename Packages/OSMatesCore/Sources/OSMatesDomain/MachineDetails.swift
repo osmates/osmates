@@ -154,6 +154,9 @@ public protocol ConfiguredMachine {
     var source: ImageSource? { get }
     var engine: VirtualMachineEngineKind { get }
     var isEphemeral: Bool { get }
+    var owner: MachineOwner? { get }
+    var ownedByRun: Bool? { get }
+    var preset: MachinePreset? { get }
     var origin: MachineOrigin? { get }
     var processor: ProcessorModel? { get }
     var snapshotPolicy: SnapshotPolicy { get }
@@ -169,6 +172,11 @@ public protocol ConfiguredMachine {
 extension ConfiguredMachine {
     public var isTemplate: Bool {
         templateSince != nil
+    }
+
+    // Ends with a program, a run or an agent's sandbox, so a person can't keep it (ADR-0286).
+    public var goesWithItsOwner: Bool {
+        owner != nil || ownedByRun == true || preset != nil
     }
 
     public var takesRosetta: Bool {

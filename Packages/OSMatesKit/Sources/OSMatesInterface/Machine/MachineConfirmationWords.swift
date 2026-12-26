@@ -4,7 +4,7 @@ import OSMatesDomain
 import OSMatesPresentation
 
 // What the library asks before it deletes a machine, compacts its disk, undoes an agent's session, starts it from its
-// disk or stops its creation.
+// disk, starts a copy of it whose changes go, or stops its creation.
 extension ConfirmationWords {
     // A deleted machine takes its disk, its snapshots and its saved password; a deleted creation what it made so far.
     // `snapshots` nil: osmatesd did not say how many.
@@ -123,6 +123,25 @@ extension ConfirmationWords {
             agent: snapshot.session?.clientName ?? String(localized: "the agent", bundle: .module), machine: machine,
             returnsTo: snapshot.createdAt, isRunning: info.map { !$0.status.state.isFinal },
             savedFirst: info.flatMap(SnapshotsModel.savedFirst(by:)))
+    }
+
+    // What goes with the copy and what doesn't (ADR-0286).
+    public static func startWithoutSaving(machine: String, system: GuestOperatingSystem?) -> ConfirmationWords {
+        let copy = String(
+            localized: """
+                OSMates starts a temporary copy of it. When the copy stops, it is deleted with everything done in it, \
+                and “\(machine)” is as it was.
+                """, bundle: .module)
+        let stays = String(
+            localized: "Changes to files in shared folders stay, and so does what was sent over the network.",
+            bundle: .module)
+        let activation =
+            system == .windows
+            ? String(localized: "Windows may ask you to activate it in the copy.", bundle: .module) : nil
+        return ConfirmationWords(
+            title: String(localized: "Start “\(machine)” without saving changes?", bundle: .module),
+            message: [copy, stays, activation].compactMap(\.self).joined(separator: "\n\n"),
+            action: String(localized: "Start Without Saving", bundle: .module))
     }
 
     // A start from the disk discards the saved memory, with what was open in the guest (ADR-0104), also one in macOS

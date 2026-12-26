@@ -110,6 +110,11 @@ enum Confirmation {
         }
     }
 
+    static func startWithoutSaving(_ item: LibraryEntry, in model: LibraryModel) async {
+        guard await ask(.startWithoutSaving(machine: item.name, system: item.system), style: .ordinary) else { return }
+        await model.startWithoutSaving(item)
+    }
+
     static func startFromDisk(_ item: LibraryEntry, inRecovery: Bool = false, in model: LibraryModel) async {
         guard await ask(.startFromDisk(machine: item.name, inRecovery: inRecovery)) else { return }
         await model.perform(.startFromDisk(machine: item.name, inRecovery: inRecovery), onMachine: item.id)

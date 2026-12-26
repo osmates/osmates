@@ -765,6 +765,9 @@ public actor MachineLibrary {
             }
         }
         change.apply(to: &current)
+        if case .keep = change {
+            _ = recordsBuild(in: &current)
+        }
         do {
             try current.validate()
         } catch {

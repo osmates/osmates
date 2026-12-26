@@ -52,6 +52,8 @@ public final class LibraryModel {
 
     public enum Action: Hashable, Sendable {
         case start, shutDown, forceStop, delete, cancel, resume, create, compact
+        // A temporary copy started in the machine's place, and one kept (ADR-0286).
+        case startWithoutSaving, keep
         // Moving a machine to another volume, and opening a bundle from Finder (ADR-0159).
         case move, open
         // A disk written into a file of the person's (ADR-0147 point 8).
@@ -116,10 +118,15 @@ public final class LibraryModel {
         }
 
         public func recoverable(title: String) -> RecoverableFailure {
-            RecoverableFailure(
-                title: title, error: error,
-                performing: action == .duplicate
-                    ? LibraryEntry.libraryActions.union([.goAheadWhileRunning]) : LibraryEntry.libraryActions)
+            let library = LibraryEntry.libraryActions
+            let actions =
+                switch action {
+                case .duplicate: library.union([.goAheadWhileRunning])
+                // Its Start would start the machine itself, whose changes stay.
+                case .startWithoutSaving: library.subtracting([.start, .startFromDisk, .delete])
+                default: library
+                }
+            return RecoverableFailure(title: title, error: error, performing: actions)
         }
     }
 
@@ -794,6 +801,46 @@ public final class LibraryModel {
     public func startInRecovery(_ item: LibraryEntry) async {
         guard item.canStartInRecovery else { return }
         await start(item, options: StartOptions(inRecovery: true))
+    }
+
+    // Followed as a job: a copy that didn't start is deleted, and only the job tells why (ADR-0286).
+    public func startWithoutSaving(_ item: LibraryEntry) async {
+        guard item.canStartWithoutSaving else { return }
+        do {
+            let job = try await jobs.startJob(
+                .startMachine(
+                    name: item.id.description, readiness: .running, options: StartOptions(discardsChanges: true)))
+            let ended = try await end(of: job)
+            if let failure = ended.failure { throw failure }
+            guard case .started(let copy, _, _)? = ended.result else { return }
+            if item.hasDisplay {
+                windowsToShow.insert(copy.id)
+            }
+            try await reloadListing()
+            if selection == item.id, self.item(copy.id) != nil {
+                selection = copy.id
+            }
+        } catch {
+            fail(.startWithoutSaving, item, error)
+        }
+    }
+
+    private func end(of started: JobStatus) async throws -> JobStatus {
+        var status = started
+        while !status.state.isFinal {
+            status = try await jobs.job(started.id, waiting: timing.creationPoll)
+        }
+        return status
+    }
+
+    public func keep(_ item: LibraryEntry) async {
+        guard item.canKeep else { return }
+        do {
+            _ = try await service.change(.keep, of: item.id.description)
+            try await reloadListing()
+        } catch {
+            fail(.keep, item, error)
+        }
     }
 
     // A start that waits in line opens its window in the background, when its turn comes (ADR-0074, ADR-0104). By ID:

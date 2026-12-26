@@ -224,6 +224,10 @@ extension VirtualMachineSupervisor {
             try await tag(configuration, edit)
             return nil
         }
+        if case .keep = change {
+            try await keep(configuration)
+            return nil
+        }
         if let configuration {
             try await refuseTemplate(configuration)
         }

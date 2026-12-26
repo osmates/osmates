@@ -19,7 +19,7 @@ struct MachineStatusWordsTests {
         .basicDisplay, .recovery, .vulkanOffUntilRestart, .network(.off), .network(.detached),
         .network(.restricted(mode: .blocked)),
         .network(.noAddress), .agent(name: "Claude Code", isPaused: false), .agent(name: "Claude Code", isPaused: true),
-        .recorded, .microphone,
+        .recorded, .microphone, .roamsHere, .temporary,
     ]
 
     @Test(arguments: phases)

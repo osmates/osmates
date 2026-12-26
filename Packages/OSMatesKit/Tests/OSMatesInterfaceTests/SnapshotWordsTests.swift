@@ -111,6 +111,40 @@ struct SnapshotWordsTests {
         #expect(known.message.hasSuffix(unknown.message))
     }
 
+    static func several(_ count: Int, reclaimable: UInt64? = 1 << 30) -> [SnapshotDetails] {
+        (1...count).map {
+            SnapshotDetails(record: record("s\($0)"), reclaimableBytes: reclaimable, hasScreen: false)
+        }
+    }
+
+    // ADR-0286: what goes is read by name, with what comes back at least.
+    @Test func deletingSeveralNamesThemAndWhatTheyFree() {
+        let two = SnapshotWords.delete(Self.several(2))
+        #expect(two.title.contains("2") && two.message.contains("“s1”") && two.message.contains("“s2”"))
+        #expect(two.message.contains(Formats.fileSize(2 << 30)) && two.action.contains("2"))
+        let unknown = SnapshotWords.delete(Self.several(1, reclaimable: nil) + Self.several(2))
+        #expect(!unknown.message.contains(Formats.fileSize(2 << 30)), "a part that isn't known gives no figure")
+        let many = SnapshotWords.delete(Self.several(8))
+        #expect(many.message.contains("“s5”") && !many.message.contains("“s6”") && many.message.contains("3 more"))
+        #expect(SnapshotWords.delete(Self.several(1)) == SnapshotWords.delete(Self.several(1)[0]))
+    }
+
+    @Test func aFailureOfSeveralNamesEachWithItsReason() {
+        let refusals = (1...7).map {
+            SnapshotsModel.Together.Refusal(name: "s\($0)", error: ServiceError.noSuchSnapshot("s\($0)"))
+        }
+        let failure = SnapshotsModel.Failure(
+            action: .delete, error: refusals[0].error, together: .init(total: 9, refused: refusals))
+        let title = SnapshotWords.failureTitle(failure, machine: "dev")
+        #expect(title.contains("7") && title.contains("9"))
+        let message = SnapshotWords.failureMessage(failure)
+        #expect(message.contains("s1: ") && message.contains("s5: ") && !message.contains("s6"))
+        #expect(message.contains("2"))
+        let one = SnapshotsModel.Failure(
+            action: .delete, error: refusals[0].error, together: .init(total: 1, refused: [refusals[0]]))
+        #expect(SnapshotWords.failureTitle(one, machine: "dev") == SnapshotWords.failureTitle(.delete, machine: "dev"))
+    }
+
     @Test func theInspectorSaysWhatARevertDoes() {
         #expect(Set([.resumes, .restarts, .staysStopped].map(SnapshotWords.revertNote)).count == 3)
     }

@@ -511,3 +511,5 @@ Note of 2026-11-08 (accessibility and keyboard):
   [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a question shows in a panel over the app in front.
 - Amended by [ADR-0284](0284-duplicate-tags-and-several-machines.md) on 2026-12-26: the sidebar selects several machines, whose page
   takes Overview's place, the engine has Duplicate and Tags, and the search field takes tags as tokens.
+- Point 10 is amended by [ADR-0286](0286-a-start-without-saving-changes.md) on 2026-12-26: the Snapshots view selects
+  several snapshots and deletes them after one confirmation.

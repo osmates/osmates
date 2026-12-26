@@ -60,6 +60,22 @@ public enum MachineName {
         }
     }
 
+    // "dev copy", then "dev copy 2", within a name's length; a copy of "dev copy" goes on counting.
+    public static func copy(of name: String, avoiding taken: MachineNameIndex) -> String {
+        var base = Substring(name)
+        if let match = base.wholeMatch(of: /(.+) copy(?: [0-9]+)?/) {
+            base = match.output.1
+        }
+        var number = 1
+        while true {
+            let suffix = number == 1 ? " copy" : " copy \(number)"
+            let scalars = base.unicodeScalars.prefix(maximumLength - suffix.unicodeScalars.count)
+            let candidate = normalized(String(scalars) + suffix)
+            if !taken.isTaken(candidate) { return candidate }
+            number += 1
+        }
+    }
+
     // What two names compare by: case folded and joiners and variation selectors left out, so two names that look
     // the same are one; accents, widths and scripts kept.
     public static func key(_ name: String) -> String {

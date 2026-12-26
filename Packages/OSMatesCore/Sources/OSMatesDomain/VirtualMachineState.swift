@@ -228,10 +228,12 @@ public struct StartOptions: Codable, Hashable, Sendable {
     public var installsDrivers: Bool
     // A shut-down macOS machine starts in macOS Recovery, where its guest agent doesn't run (ADR-0237).
     public var inRecovery: Bool
+    // The run is a temporary copy's, deleted when it stops; the machine's own files are only read (ADR-0286).
+    public var discardsChanges: Bool
 
     public init(
         opensWindow: Bool = true, withoutNetwork: Bool = false, queue: Bool = false, basicDisplay: Bool = false,
-        installsDrivers: Bool = false, inRecovery: Bool = false
+        installsDrivers: Bool = false, inRecovery: Bool = false, discardsChanges: Bool = false
     ) {
         self.opensWindow = opensWindow
         self.withoutNetwork = withoutNetwork
@@ -239,6 +241,7 @@ public struct StartOptions: Codable, Hashable, Sendable {
         self.basicDisplay = basicDisplay
         self.installsDrivers = installsDrivers
         self.inRecovery = inRecovery
+        self.discardsChanges = discardsChanges
     }
 }
 

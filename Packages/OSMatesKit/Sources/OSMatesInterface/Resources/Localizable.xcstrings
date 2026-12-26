@@ -356,6 +356,26 @@
         }
       }
     },
+    "%@ are deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sẽ bị xóa."
+          }
+        }
+      }
+    },
+    "%@ belongs to the agent or program that started it, and is deleted with its work." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” thuộc về agent hoặc chương trình đã khởi động máy ảo và bị xóa khi công việc đó kết thúc."
+          }
+        }
+      }
+    },
     "%@ Downloads go to %@ until it's back." : {
       "localizations" : {
         "en" : {
@@ -368,6 +388,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ Các mục tải về được lưu vào %2$@ cho đến khi thư mục này có lại."
+          }
+        }
+      }
+    },
+    "%@ is already temporary: it is deleted when it stops." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã là máy ảo tạm thời: máy ảo bị xóa khi dừng."
+          }
+        }
+      }
+    },
+    "%@ is not temporary, so it is kept already." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không phải là máy ảo tạm thời nên vốn đã được giữ lại."
+          }
+        }
+      }
+    },
+    "%@ is suspended. Resume it and shut it down first: a start without saving changes begins from the disk." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đang ngủ đông. Hãy tiếp tục rồi tắt máy ảo trước: khi khởi động không lưu thay đổi, máy ảo bắt đầu từ ổ đĩa."
           }
         }
       }
@@ -7092,6 +7142,22 @@
         }
       }
     },
+    "%lld of %lld snapshots weren’t deleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld snapshots weren’t deleted"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xóa %1$lld trên %2$lld snapshot"
+          }
+        }
+      }
+    },
     "%lld Problems Found" : {
       "localizations" : {
         "en" : {
@@ -7668,6 +7734,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld snapshot trước trạng thái hiện tại"
+          }
+        }
+      }
+    },
+    "%lld Snapshots Selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Snapshot Selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Snapshots Selected"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Đã chọn %lld snapshot"
+                }
+              }
+            }
           }
         }
       }
@@ -10019,6 +10119,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Một năm kể từ OSMates %@"
+          }
+        }
+      }
+    },
+    "And %lld more snapshots." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "And %lld more snapshot."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "And %lld more snapshots."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Và %lld snapshot khác."
+                }
+              }
+            }
           }
         }
       }
@@ -12924,6 +13058,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tích hợp trong phần mềm hỗ trợ cho macOS"
+          }
+        }
+      }
+    },
+    "Changes to files in shared folders stay, and so does what was sent over the network." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi đối với tệp trong thư mục dùng chung và những gì đã gửi qua mạng thì vẫn còn."
           }
         }
       }
@@ -16231,6 +16375,128 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tùy chỉnh…"
+          }
+        }
+      }
+    },
+    "Delete %lld Snapshots" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshots"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld snapshots?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld snapshot?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld snapshots?"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld Snapshots…" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshot…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Snapshots…"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Xóa %lld snapshot…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deleted When It Stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bị xóa khi dừng"
+          }
+        }
+      }
+    },
+    "Deleting them frees at least %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi xóa, ít nhất %@ dung lượng được giải phóng."
           }
         }
       }
@@ -21217,6 +21483,16 @@
         }
       }
     },
+    "It goes with the agent or program that started it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo này bị xóa cùng agent hoặc chương trình đã khởi động máy ảo."
+          }
+        }
+      }
+    },
     "It has %lld files to read, more than the %lld OSMates takes." : {
       "localizations" : {
         "en" : {
@@ -23138,6 +23414,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tham gia “%@” bằng khóa khôi phục của kho…"
+          }
+        }
+      }
+    },
+    "Keep the temporary machine when it stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại máy ảo tạm thời khi máy ảo dừng"
+          }
+        }
+      }
+    },
+    "Keep This Machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại máy ảo này"
           }
         }
       }
@@ -27903,6 +28199,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates Remote"
+          }
+        }
+      }
+    },
+    "OSMates starts a temporary copy of it. When the copy stops, it is deleted with everything done in it, and “%@” is as it was." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates khởi động một bản sao tạm thời. Khi dừng, bản sao bị xóa cùng mọi thứ đã làm trong đó, còn “%@” vẫn như cũ."
           }
         }
       }
@@ -36827,6 +37133,16 @@
         }
       }
     },
+    "Start a temporary copy, which is deleted with its changes when it stops" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động một bản sao tạm thời, bản sao này bị xóa cùng các thay đổi khi dừng"
+          }
+        }
+      }
+    },
     "Start Again" : {
       "localizations" : {
         "vi" : {
@@ -37218,6 +37534,26 @@
         }
       }
     },
+    "Start Without Saving" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động không lưu"
+          }
+        }
+      }
+    },
+    "Start Without Saving Changes…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động không lưu thay đổi…"
+          }
+        }
+      }
+    },
     "Start “%@” from its disk?" : {
       "localizations" : {
         "vi" : {
@@ -37234,6 +37570,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động “%@” vào chế độ khôi phục macOS từ ổ đĩa?"
+          }
+        }
+      }
+    },
+    "Start “%@” without saving changes?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động “%@” mà không lưu thay đổi?"
           }
         }
       }
@@ -37995,6 +38341,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TCP và UDP"
+          }
+        }
+      }
+    },
+    "The snapshots could not be read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc danh sách snapshot"
           }
         }
       }
@@ -47288,6 +47644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vulkan tắt đến khi khởi động lại"
+          }
+        }
+      }
+    },
+    "Windows may ask you to activate it in the copy." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows có thể yêu cầu bạn kích hoạt lại trong bản sao."
           }
         }
       }

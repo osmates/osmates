@@ -233,7 +233,41 @@ public enum SnapshotWords {
             message: lines.joined(separator: " "), action: String(localized: "Revert", bundle: .module))
     }
 
-    public static func delete(_ details: SnapshotDetails) -> ConfirmationWords {
+    public static func selected(_ count: Int) -> String {
+        String(localized: "\(count) Snapshots Selected", bundle: .module)
+    }
+
+    public static func deleteTitle(_ count: Int) -> String {
+        String(localized: "Delete \(count) Snapshots…", bundle: .module)
+    }
+
+    public static func freed(by snapshots: [SnapshotDetails]) -> String? {
+        SnapshotsModel.reclaimableBytes(of: snapshots).map {
+            String(localized: "Deleting them frees at least \(Formats.fileSize($0)).", bundle: .module)
+        }
+    }
+
+    // An alert has no scroll view, so it names the first ones.
+    static let mostNames = 5
+
+    // One's own words, or every one's name.
+    public static func delete(_ snapshots: [SnapshotDetails]) -> ConfirmationWords {
+        if snapshots.count == 1 { return delete(snapshots[0]) }
+        var names = snapshots.prefix(mostNames).map { "“\($0.record.shownName)”" }
+        if snapshots.count > mostNames {
+            names.append(String(localized: "\(snapshots.count - mostNames) more", bundle: .module))
+        }
+        let message = [
+            String(localized: "\(names.formatted(.list(type: .and))) are deleted.", bundle: .module),
+            freed(by: snapshots), String(localized: "You can’t undo this action.", bundle: .module),
+        ]
+        return ConfirmationWords(
+            title: String(localized: "Delete \(snapshots.count) snapshots?", bundle: .module),
+            message: message.compactMap(\.self).joined(separator: " "),
+            action: String(localized: "Delete \(snapshots.count) Snapshots", bundle: .module))
+    }
+
+    static func delete(_ details: SnapshotDetails) -> ConfirmationWords {
         let message =
             if let bytes = details.reclaimableBytes {
                 String(
@@ -247,7 +281,30 @@ public enum SnapshotWords {
             action: String(localized: "Delete", bundle: .module))
     }
 
-    public static func failureTitle(_ action: SnapshotsModel.Action, machine: String) -> String {
+    public static func failureTitle(_ failure: SnapshotsModel.Failure, machine: String) -> String {
+        if let deletion = failure.together, deletion.total > 1 {
+            let left = deletion.refused.count + deletion.waiting.count
+            // Only the list could not be read again.
+            guard left > 0 else { return String(localized: "The snapshots could not be read", bundle: .module) }
+            return String(localized: "\(left) of \(deletion.total) snapshots weren’t deleted", bundle: .module)
+        }
+        return failureTitle(failure.action, machine: machine)
+    }
+
+    public static func failureMessage(_ failure: SnapshotsModel.Failure) -> String {
+        guard let deletion = failure.together, deletion.total > 1, deletion.waiting.isEmpty, !deletion.refused.isEmpty
+        else { return Explanation(failure.error).shown.description }
+        var lines = deletion.refused.prefix(mostNames).map { refusal in
+            "\(refusal.name): \(Explanation(refusal.error).explanation(in: .app).problem.description)"
+        }
+        if deletion.refused.count > mostNames {
+            lines.append(
+                String(localized: "And \(deletion.refused.count - mostNames) more snapshots.", bundle: .module))
+        }
+        return lines.joined(separator: "\n\n")
+    }
+
+    static func failureTitle(_ action: SnapshotsModel.Action, machine: String) -> String {
         switch action {
         case .preview: String(localized: "The snapshot’s screen could not be shown", bundle: .module)
         case .take: String(localized: "The snapshot of “\(machine)” was not taken", bundle: .module)

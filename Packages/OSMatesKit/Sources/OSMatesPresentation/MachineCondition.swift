@@ -19,7 +19,8 @@ extension MachineCondition {
             }
         self.init(
             phase: phase, pauseReason: entry.pauseReason, origin: origin, isListed: true,
-            engine: entry.configuration?.engine, system: entry.system, hasDisplay: entry.hasDisplay,
+            goesWithItsOwner: entry.configuration?.goesWithItsOwner == true, engine: entry.configuration?.engine,
+            system: entry.system, hasDisplay: entry.hasDisplay,
             hasWorker: entry.worker != nil,
             agent: entry.control.map { Agent(name: $0.name, isPaused: $0.isPaused) },
             canUndoAgentSession: info?.sessionSnapshot != nil, canSuspendNow: entry.workerCanSuspend,
@@ -43,11 +44,12 @@ extension MachineCondition {
             case .library(isEphemeral: true)?: .temporary
             case .specFile?: .specFile
             case .installation?: .installation
-            case nil: nil
+            case nil: report.isTemporary ? .temporary : nil
             }
         self.init(
-            phase: Phase(report.state), pauseReason: report.pauseReason, origin: origin, engine: traits?.engine,
-            system: traits?.system, hasDisplay: report.display != nil, hasWorker: true,
+            phase: Phase(report.state), pauseReason: report.pauseReason, origin: origin,
+            goesWithItsOwner: traits?.goesWithItsOwner == true, engine: traits?.engine, system: traits?.system,
+            hasDisplay: report.display != nil, hasWorker: true,
             agent: report.control.map { Agent(name: $0.lease.holder.name, isPaused: $0.isPaused) },
             canUndoAgentSession: report.control?.canUndo ?? false, isRecorded: report.control?.recorded ?? false,
             canSuspendNow: report.canSuspend, suspendKeepsWindow: true, isSnapshotPending: report.isTakingSnapshot,

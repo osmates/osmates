@@ -452,6 +452,10 @@ extension VirtualMachineSupervisor {
         assignment.canUndo = await canUndo(library.machine(id: assignment.spec.id))
         assignment.keptForThePerson = keptForThePerson.contains(assignment.spec.id)
         assignment.guestNotice = await guestNotice(for: assignment.spec.id)
+        assignment.isTemporary = await library.machine(id: assignment.spec.id)?.isEphemeral == true
+        if assignment.isTemporary {
+            watchWorker(of: assignment.spec.id)
+        }
         return assignment
     }
 

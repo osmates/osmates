@@ -175,6 +175,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
 
     public var canStartWithBasicDisplay: Bool { actions.allows(.startWithBasicDisplay) }
     public var canStartInRecovery: Bool { actions.allows(.startInRecovery) }
+    public var canStartWithoutSaving: Bool { actions.allows(.startWithoutSaving) }
+    public var canKeep: Bool { actions.allows(.keep) }
     public var canCompact: Bool { actions.allows(.compactDisk) }
     public var canExport: Bool { actions.allows(.exportDisk) }
     public var canMove: Bool { actions.allows(.moveToVolume) }

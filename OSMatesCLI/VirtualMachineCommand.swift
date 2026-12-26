@@ -45,10 +45,15 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 --recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run \
                 there, and its next start boots macOS.
 
+                --discard-changes starts a temporary copy in the machine's place. It is deleted when it stops, with \
+                everything done in it, and the machine is as it was. Files in shared folders are the Mac's own, so \
+                changes to them stay. osmates vm set --keep keeps the copy.
+
                 Start, stop and suspend: https://osmates.com/docs/power
 
                 Examples:
                 $ osmates vm start dev --wait agent
+                $ osmates vm start dev --discard-changes
                 $ osmates vm start win --no-window
                 $ osmates vm start mac --recovery
                 """)
@@ -97,7 +102,16 @@ struct VirtualMachineCommand: AsyncParsableCommand {
         @Flag(help: "Start a shut-down macOS machine once in macOS Recovery.")
         var recovery = false
 
+        @Flag(help: "Start a temporary copy, which is deleted with its changes when it stops.")
+        var discardChanges = false
+
         func validate() throws {
+            if discardChanges, queue {
+                throw ValidationError("A start without saving changes doesn't wait in line.")
+            }
+            if discardChanges, installDrivers {
+                throw ValidationError("A start without saving changes installs no drivers.")
+            }
             if basicDisplay, installDrivers {
                 throw ValidationError("A start on the basic display installs no drivers.")
             }
@@ -118,6 +132,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 throw ValidationError(
                     "--recovery starts a library machine; set the spec file's macOS boot startsInRecovery instead.")
             }
+            if discardChanges {
+                throw ValidationError("--discard-changes starts a library machine's copy.")
+            }
             if noWindow {
                 throw ValidationError("--no-window starts a machine by its name.")
             }
@@ -137,7 +154,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             let service = makeService()
             let options = StartOptions(
                 opensWindow: !noWindow, withoutNetwork: noNetwork, queue: queue, basicDisplay: basicDisplay,
-                installsDrivers: installDrivers, inRecovery: recovery)
+                installsDrivers: installDrivers, inRecovery: recovery, discardsChanges: discardChanges)
             if machine.hasSuffix(".json") {
                 let spec = try JSONDecoder().decode(
                     VirtualMachineSpec.self, from: Data(contentsOf: URL(filePath: machine)))
@@ -145,9 +162,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 printNow("Starting \(started.name) (\(started.id)).")
                 return
             }
-            // osmatesd refuses a suspended machine's start in macOS Recovery.
+            // osmatesd refuses a suspended machine's start in macOS Recovery or without saving changes.
             let suspended = try await service.virtualMachines().first {
-                $0.state == .suspended && !recovery && MachineReference(machine).names($0)
+                $0.state == .suspended && !recovery && !discardChanges && MachineReference(machine).names($0)
             }
             let starting = suspended.map { status in
                 "Resuming \(status.name) from memory " + (status.suspension.map { "\($0.summary)" } ?? "saved") + "."
@@ -171,6 +188,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 return
             }
             printNow("\(status.name) is \(VirtualMachineToolbox.state(of: status))\(inRecovery).")
+            if discardChanges {
+                printNow("It is deleted with its changes when it stops.")
+            }
             if let guest {
                 printNow("Its agent answers: \(guest.operatingSystem), \(addresses(of: guest)).")
             }

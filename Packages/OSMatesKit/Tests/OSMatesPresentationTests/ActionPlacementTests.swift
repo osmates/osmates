@@ -82,7 +82,8 @@ import Testing
         // Move to… is for a shut-down machine only (ADR-0159); Rename… for every library machine (ADR-0235).
         #expect(
             try actions(M(state: .stopped), .libraryContextMenu) == [
-                [.start], [.takeSnapshot, .openSettings], [.rename, .showInFinder, .moveToVolume], [.makeTemplate],
+                [.start, .startWithoutSaving], [.takeSnapshot, .openSettings],
+                [.rename, .showInFinder, .moveToVolume], [.makeTemplate],
                 [.delete],
             ])
         #expect(
@@ -108,21 +109,33 @@ import Testing
         #expect(!(try actions(M(state: .stopped, system: .macOS), .libraryContextMenu).joined().contains(.updateMacOS)))
     }
 
+    // Keep This Machine is where a temporary machine is found, and its window (ADR-0286).
+    @Test func aTemporaryMachineIsKeptFromEveryMenu() throws {
+        let copy = M(state: .running, origin: MachineActionsParityTests.temporary)
+        for placement in [ActionPlacement.libraryContextMenu, .machineMenu, .machineWindowMenu] {
+            #expect(try enabled(copy, placement).contains(.keep), "\(placement)")
+            #expect(try !enabled(M(state: .running), placement).contains(.keep), "\(placement)")
+        }
+        #expect(try enabled(copy, .machineWindowMenu, library: false).contains(.keep))
+    }
+
     @Test func theAppsMachineMenuDisablesWhatIsOff() throws {
         let menu = try actions(M(state: .stopped), .machineMenu)
         #expect(
             menu == [
-                [.start, .pause, .suspend, .shutDown, .restart, .forceStop], [.showWindow, .openTerminal, .openVSCode],
+                [.start, .startWithoutSaving, .pause, .suspend, .shutDown, .restart, .forceStop],
+                [.showWindow, .openTerminal, .openVSCode],
                 [.takeControl, .endAgentSession, .undoAgentSession],
                 [.takeSnapshot, .updateMacOS, .insertDisc, .ejectDisc, .compactDisk, .exportDisk],
                 [.checkpoint, .park, .moveHere],
-                [.makeTemplate, .newFromTemplate],
+                [.makeTemplate, .newFromTemplate, .keep],
                 [.openSettings, .isolate, .showActivity, .showRecordings, .askAgent],
                 [.rename, .showInFinder, .moveToVolume],
                 [.delete],
             ])
         #expect(
-            try actions(M(state: .stopped, isTemplate: true), .machineMenu)[5] == [.removeTemplate, .newFromTemplate])
+            try actions(M(state: .stopped, isTemplate: true), .machineMenu)[5]
+                == [.removeTemplate, .newFromTemplate, .keep])
         #expect(try actions(M(state: .suspended), .machineMenu).first?.first == .resume)
         #expect(try actions(M(state: .paused, pause: .person), .machineMenu).first?.first == .resume)
         #expect(try actions(M(state: .running, agent: .paused), .machineMenu)[2].first == .resumeAgent)

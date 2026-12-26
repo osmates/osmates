@@ -78,6 +78,8 @@ public struct MachineCondition: Hashable, Sendable {
     public var origin: Origin?
     // The library lists it now, so a temporary one is not deleted yet.
     public var isListed: Bool
+    // A temporary machine that ends with a program, a run or an agent's sandbox (ADR-0286).
+    public var goesWithItsOwner: Bool
     public var engine: VirtualMachineEngineKind?
     public var system: GuestOperatingSystem?
     public var hasDisplay: Bool
@@ -129,6 +131,7 @@ public struct MachineCondition: Hashable, Sendable {
 
     public init(
         phase: Phase, pauseReason: PauseReason? = nil, origin: Origin? = .library, isListed: Bool = false,
+        goesWithItsOwner: Bool = false,
         engine: VirtualMachineEngineKind? = nil, system: GuestOperatingSystem? = nil, hasDisplay: Bool = true,
         hasWorker: Bool = false, agent: Agent? = nil, canUndoAgentSession: Bool = false, isRecorded: Bool = false,
         canSuspendNow: Bool = false, suspendKeepsWindow: Bool = false, isSnapshotPending: Bool = false,
@@ -145,6 +148,7 @@ public struct MachineCondition: Hashable, Sendable {
         self.pauseReason = pauseReason
         self.origin = origin
         self.isListed = isListed
+        self.goesWithItsOwner = goesWithItsOwner
         self.engine = engine
         self.system = system
         self.hasDisplay = hasDisplay

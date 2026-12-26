@@ -1798,10 +1798,29 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "recovery"
+              },
+              {
+                "abstract": "Start a temporary copy, which is deleted with its changes when it stops.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "discard-changes"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "discard-changes"
+                },
+                "shouldDisplay": true,
+                "valueName": "discard-changes"
               }
             ],
             "commandName": "start",
-            "discussion": "A macOS machine is refused while two macOS machines run, Apple's limit. The command then exits 75, unless --queue makes it wait.\n\nA machine whose network doesn't start stops and says why. --no-network starts it once without its network device.\n\nA cold start of Windows installs the app's Windows drivers once per set, after a snapshot, before its agent serves.\n\n--recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run there, and its next start boots macOS.\n\nStart, stop and suspend: https://osmates.com/docs/power\n\nExamples:\n$ osmates vm start dev --wait agent\n$ osmates vm start win --no-window\n$ osmates vm start mac --recovery",
+            "discussion": "A macOS machine is refused while two macOS machines run, Apple's limit. The command then exits 75, unless --queue makes it wait.\n\nA machine whose network doesn't start stops and says why. --no-network starts it once without its network device.\n\nA cold start of Windows installs the app's Windows drivers once per set, after a snapshot, before its agent serves.\n\n--recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run there, and its next start boots macOS.\n\n--discard-changes starts a temporary copy in the machine's place. It is deleted when it stops, with everything done in it, and the machine is as it was. Files in shared folders are the Mac's own, so changes to them stay. osmates vm set --keep keeps the copy.\n\nStart, stop and suspend: https://osmates.com/docs/power\n\nExamples:\n$ osmates vm start dev --wait agent\n$ osmates vm start dev --discard-changes\n$ osmates vm start win --no-window\n$ osmates vm start mac --recovery",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -2820,6 +2839,26 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "no-hdr"
+              },
+              {
+                "abstract": "Keep a temporary machine when it stops.",
+                "discussion": "It becomes a machine of the library, with snapshots and suspend from its next start. One that a program, a run or an agent's sandbox started goes with it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "keep"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "keep"
+                },
+                "shouldDisplay": true,
+                "valueName": "keep"
               },
               {
                 "abstract": "Print machine-readable JSON.",
@@ -6107,7 +6146,7 @@
             ]
           },
           {
-            "abstract": "Delete a snapshot.",
+            "abstract": "Delete one or more snapshots.",
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
@@ -6119,13 +6158,13 @@
                 "valueName": "machine"
               },
               {
-                "abstract": "The snapshot's name or identifier.",
+                "abstract": "The snapshots' names or identifiers.",
                 "isOptional": false,
-                "isRepeating": false,
+                "isRepeating": true,
                 "kind": "positional",
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
-                "valueName": "snapshot"
+                "valueName": "snapshots"
               },
               {
                 "abstract": "Go ahead while Windows runs on a disk image in many pieces.",
@@ -6149,6 +6188,7 @@
               }
             ],
             "commandName": "delete",
+            "discussion": "No snapshot needs another, so the rest stay whole. A name the machine has no snapshot of deletes none. The command exits 1 when one of several could not be deleted.\n\nExamples:\n$ osmates snapshot delete dev before-update\n$ osmates snapshot delete dev before-update clean",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

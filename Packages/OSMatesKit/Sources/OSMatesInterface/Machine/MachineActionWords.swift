@@ -9,6 +9,8 @@ extension MachineAction {
         case .start: String(localized: "Start", bundle: .module)
         case .startWithBasicDisplay: String(localized: "Start with Basic Display", bundle: .module)
         case .startInRecovery: String(localized: "Start in Recovery", bundle: .module)
+        case .startWithoutSaving: String(localized: "Start Without Saving Changes…", bundle: .module)
+        case .keep: String(localized: "Keep This Machine", bundle: .module)
         case .resume: String(localized: "Resume", bundle: .module)
         case .pause: String(localized: "Pause", bundle: .module)
         case .suspend: String(localized: "Suspend", bundle: .module)
@@ -59,6 +61,10 @@ extension MachineAction {
                 localized: "Start once with the firmware’s display, without Windows’ display driver", bundle: .module)
         case .startInRecovery:
             String(localized: "Start once in macOS Recovery, to repair the disk or reinstall macOS", bundle: .module)
+        case .startWithoutSaving:
+            String(
+                localized: "Start a temporary copy, which is deleted with its changes when it stops", bundle: .module)
+        case .keep: String(localized: "Keep the temporary machine when it stops", bundle: .module)
         case .resume: String(localized: "Continue where the machine was", bundle: .module)
         case .pause: String(localized: "Stop the machine’s processors until you resume it", bundle: .module)
         case .suspend: String(localized: "Save the machine’s memory on this Mac and turn it off", bundle: .module)

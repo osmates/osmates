@@ -34,6 +34,10 @@ public indirect enum MachineFailure: Codable, Hashable, Sendable, Worded {
     case sizeOfBasicDisplay(String)
     case parkedTPM(String)
     case tpmKeysFromStore(String)
+    case alreadyTemporary(String)
+    case suspendedBeforeDiscarding(String)
+    case notTemporary(String)
+    case goesWithItsOwner(String)
     case copyingInWorkspace(String)
     case takingWorkspaceDiff(String)
 
@@ -154,6 +158,18 @@ public indirect enum MachineFailure: Codable, Hashable, Sendable, Worded {
                 """
                 \(machine) roams: its TPM's keys come from its store, not from a recovery key or a new TPM.
                 """)
+        case .alreadyTemporary(let machine):
+            words("\(machine) is already temporary: it is deleted when it stops.")
+        case .suspendedBeforeDiscarding(let machine):
+            words(
+                """
+                \(machine) is suspended. Resume it and shut it down first: a start without saving changes begins from \
+                the disk.
+                """)
+        case .notTemporary(let machine):
+            words("\(machine) is not temporary, so it is kept already.")
+        case .goesWithItsOwner(let machine):
+            words("\(machine) belongs to the agent or program that started it, and is deleted with its work.")
         case .copyingInWorkspace(let machine):
             words("\(machine) is copying in a workspace; cancel that job first.")
         case .takingWorkspaceDiff(let machine):

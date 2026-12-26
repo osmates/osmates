@@ -219,6 +219,10 @@ extension VirtualMachineSupervisor {
             try await rename(configuration, name: newName, hostName: hostName)
             return nil
         }
+        if case .keep = change {
+            try await keep(configuration)
+            return nil
+        }
         if let configuration {
             try await refuseTemplate(configuration)
         }

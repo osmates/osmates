@@ -160,6 +160,37 @@ import Testing
         await run.value
     }
 
+    // ADR-0286: kept from its window, a temporary machine is the library's from then on.
+    @Test func aKeptMachineIsTheLibrarys() async throws {
+        _ = try await supervisor.createMachine(
+            MachineRequest(name: "base", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        let copy = try await supervisor.cloneMachine(CloneRequest(source: "base", name: "copy", isEphemeral: true))
+        _ = try await supervisor.startMachine(named: "copy")
+        let spec = VirtualMachineSpec(
+            id: copy.id, name: "copy", cpuCount: 2, memorySize: 2 << 30,
+            boot: .uefi(UEFIBoot(variableStore: URL(filePath: "/copy/nvram.bin"))), guestSystem: .linux)
+        var assignment = MachineAssignment(spec: spec)
+        assignment.isTemporary = true
+        let runner = VirtualMachineRunner(
+            id: spec.id, worker: 7, coordinator: FakeWorkerCoordinator(assignment: assignment), engine: engine,
+            hostNetwork: FakeHostNetwork(), guestAgents: .success(FakeGuestAgent.packages))
+        _ = try await supervisor.checkIn(spec.id, worker: 7, control: runner)
+        try await supervisor.report(.running, detail: nil, for: spec.id)
+        let model = MachineWindowModel(spec: spec, runner: runner, service: supervisor, worker: 7)
+        Task { await model.follow() }
+        let run = Task { await runner.run(assignment) }
+        try await observing { model.report.state == .running && model.report.isTemporary }
+        try await model.learnTraits()
+        #expect(model.condition.origin == .temporary && model.commands.actions.allows(.keep))
+
+        try await model.keep()
+
+        try await observing { !model.report.isTemporary }
+        #expect(model.traits.origin == .library(isEphemeral: false) && !model.commands.actions.allows(.keep))
+        try #require(engine.machines.first).finish(with: .stopped)
+        await run.value
+    }
+
     // Its menus keep the clipboard off and the network limited (ADR-0082 point 12).
     @Test func learnsThatItIsAnAgentSandbox() async throws {
         _ = try await supervisor.createMachine(

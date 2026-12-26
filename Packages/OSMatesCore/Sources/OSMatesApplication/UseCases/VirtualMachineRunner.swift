@@ -640,6 +640,7 @@ public actor VirtualMachineRunner {
             $0.shortcuts = ShortcutProfile.effective(assignment.spec.shortcuts, for: assignment.spec.system)
             $0.isBasicDisplay = assignment.spec.basicDisplay == true
             $0.isInRecovery = assignment.spec.startsInRecovery
+            $0.isTemporary = assignment.isTemporary
         }
         await startClipboard(assignment.spec.clipboard ?? .off)
         defer { finishReports() }
@@ -1017,6 +1018,7 @@ public actor VirtualMachineRunner {
                     }
                 }
                 takeRenewed(renewed)
+                publish { $0.isTemporary = renewed.isTemporary }
                 await askCredentialRoutesAgain()
                 if installation == nil {
                     await recordCanSuspend()
@@ -2755,6 +2757,9 @@ extension VirtualMachineRunner: MachineControl {
         // The window's title; Virtualization.framework's label keeps the name the run started with (ADR-0235).
         case .rename(let name, _):
             if let name { publish { $0.name = name } }
+        case .keep:
+            assignment?.isTemporary = false
+            publish { $0.isTemporary = false }
         case .clipboard(let sharing): await clipboardSync()?.apply(sharing)
         case .share, .unshare, .shareReadOnly:
             try await applyShares(change, to: current.spec.shares ?? [], outside: current.protectedFolders)

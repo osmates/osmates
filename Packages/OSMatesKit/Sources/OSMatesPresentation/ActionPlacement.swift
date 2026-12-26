@@ -93,21 +93,21 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
         case .libraryContextMenu:
             [
                 hidden(
-                    .startOrResume, .action(.pause), .action(.suspend), .action(.shutDown), .action(.restart),
-                    .action(.forceStop), .action(.cancelStart)),
+                    .startOrResume, .action(.startWithoutSaving), .action(.pause), .action(.suspend),
+                    .action(.shutDown), .action(.restart), .action(.forceStop), .action(.cancelStart)),
                 hidden(.action(.showWindow), .action(.openTerminal), .action(.openVSCode)),
                 hidden(.control, .action(.endAgentSession)),
                 hidden(.action(.takeSnapshot), .action(.updateMacOS), .action(.openSettings)),
                 hidden(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 hidden(.action(.rename), .action(.showInFinder), .action(.moveToVolume)),
-                hidden(.action(.newFromTemplate), .template),
+                hidden(.action(.keep)), hidden(.action(.newFromTemplate), .template),
                 hidden(.action(.stopCreating), .action(.resumeCreation)), hidden(.action(.delete)),
             ]
         case .machineMenu:
             [
                 shown(
-                    .startOrResume, .action(.pause), .action(.suspend), .action(.shutDown), .action(.restart),
-                    .action(.forceStop)),
+                    .startOrResume, .action(.startWithoutSaving), .action(.pause), .action(.suspend),
+                    .action(.shutDown), .action(.restart), .action(.forceStop)),
                 shown(.action(.showWindow), .action(.openTerminal), .action(.openVSCode)),
                 shown(.control, .action(.endAgentSession), .action(.undoAgentSession)),
                 shown(
@@ -115,7 +115,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                     .action(.compactDisk), .action(.exportDisk)),
                 // Roaming's moves beside the snapshots, away from Move to…, which moves the bundle to another drive.
                 shown(.action(.checkpoint), .action(.park), .action(.moveHere)),
-                shown(.template, .action(.newFromTemplate)),
+                shown(.template, .action(.newFromTemplate), .action(.keep)),
                 shown(
                     .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
                     .action(.askAgent)),
@@ -135,7 +135,7 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
         case .machineWindowMenu:
             [
                 shown(.primary, .action(.suspend), .action(.shutDown), .action(.restart), .action(.forceStop)),
-                shown(.action(.takeSnapshot), .action(.showSnapshots)),
+                shown(.action(.takeSnapshot), .action(.showSnapshots), .action(.keep)),
                 shown(.action(.openSettings), .action(.isolate)),
                 shown(.action(.showInLibrary), .action(.showActivity), .action(.showRecordings), .action(.askAgent)),
                 shown(

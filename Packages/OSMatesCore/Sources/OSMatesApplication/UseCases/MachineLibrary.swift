@@ -758,6 +758,9 @@ public actor MachineLibrary {
         let bundle = store.bundle(for: current.id)
         let copied = current.disc.flatMap { bundle.holdsCopiedDisc($0) ? $0 : nil }
         change.apply(to: &current)
+        if case .keep = change {
+            _ = recordsBuild(in: &current)
+        }
         do {
             try current.validate()
         } catch {

@@ -289,6 +289,7 @@ public enum AuditDetail {
         case .secureBoot(let on): ["secureBoot": AuditValue(on)]
         case .securityKey(let on): ["securityKey": AuditValue(on)]
         case .nestedVirtualization(let on): ["nestedVirtualization": AuditValue(on)]
+        case .keep: ["keep": AuditValue(true)]
         case .egress(let edit): ["egress": AuditValue(edit.description)]
         // By the disc's name, not its path (ADR-0152).
         case .disc(let change): ["disc": .object(disc(change))]
@@ -421,6 +422,7 @@ public enum AuditDetail {
         if options.basicDisplay { detail["basicDisplay"] = AuditValue(true) }
         if options.installsDrivers { detail["installsDrivers"] = AuditValue(true) }
         if options.inRecovery { detail["inRecovery"] = AuditValue(true) }
+        if options.discardsChanges { detail["discardsChanges"] = AuditValue(true) }
         return detail
     }
 

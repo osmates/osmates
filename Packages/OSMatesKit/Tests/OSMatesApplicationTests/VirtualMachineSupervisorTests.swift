@@ -1130,7 +1130,8 @@ extension VirtualMachineSupervisorTests {
         try await run(clone, in: supervisor, worker: 8)
 
         try await supervisor.report(.stopped, detail: nil, for: clone.id)
-        try await eventually { launcher.exitWaits == 1 }
+        // The delete's, beside osmatesd's own watch of a temporary machine's worker (ADR-0286).
+        try await eventually { launcher.exitWaits == 2 }
         #expect(await store.configurations[clone.id] != nil, "the worker still runs")
 
         launcher.exit(8)
@@ -1225,7 +1226,8 @@ extension VirtualMachineSupervisorTests {
         let clone = try await supervisor.clone(CloneRequest(source: "dev", name: "scratch", isEphemeral: true))
         try await run(clone, in: supervisor, worker: 8)
         try await supervisor.report(.stopped, detail: nil, for: clone.id)
-        try await eventually { launcher.exitWaits == 1 }
+        // The delete's, beside osmatesd's own watch of a temporary machine's worker (ADR-0286).
+        try await eventually { launcher.exitWaits == 2 }
 
         await #expect(throws: ServiceError.machineBeingDeleted("scratch")) {
             try await supervisor.startMachine(named: "scratch")

@@ -472,7 +472,9 @@ import Testing
         try await world.allowUse(for: .always)
         let gate = world.gate(try await world.session())
 
-        for options in [StartOptions(basicDisplay: true), StartOptions(installsDrivers: true)] {
+        for options in [
+            StartOptions(basicDisplay: true), StartOptions(installsDrivers: true), StartOptions(discardsChanges: true),
+        ] {
             for asJob in [false, true] {
                 do {
                     if asJob {

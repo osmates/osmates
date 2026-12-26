@@ -125,6 +125,8 @@ extension MachineAction {
         case .start, .resume, .resumeCreation: "play.fill"
         case .startWithBasicDisplay: "play"
         case .startInRecovery: "lifepreserver"
+        case .startWithoutSaving: "hourglass"
+        case .keep: "pin"
         case .pause: "pause.fill"
         case .suspend: "moon.zzz"
         case .shutDown: "power"

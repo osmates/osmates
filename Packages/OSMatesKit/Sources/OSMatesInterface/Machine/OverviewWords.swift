@@ -43,6 +43,8 @@ public enum OverviewWords {
             String(localized: "A template never changes. Turn it back into a machine first.", bundle: .module)
         case .roaming(let place): away(place)
         case .roams: String(localized: "A machine that roams can’t be a template.", bundle: .module)
+        case .goesWithItsOwner:
+            String(localized: "It goes with the agent or program that started it.", bundle: .module)
         case .roamJob: String(localized: "Its checkpoint or move isn’t done yet.", bundle: .module)
         default: nil
         }

@@ -9,6 +9,8 @@ extension MachineAction {
         case .start: String(localized: "Start", bundle: .module)
         case .startWithBasicDisplay: String(localized: "Start with Basic Display", bundle: .module)
         case .startInRecovery: String(localized: "Start in Recovery", bundle: .module)
+        case .startWithoutSaving: String(localized: "Start Without Saving Changes…", bundle: .module)
+        case .keep: String(localized: "Keep This Machine", bundle: .module)
         case .resume: String(localized: "Resume", bundle: .module)
         case .pause: String(localized: "Pause", bundle: .module)
         case .suspend: String(localized: "Suspend", bundle: .module)
@@ -35,6 +37,8 @@ extension MachineAction {
         case .moveToVolume: String(localized: "Move to…", bundle: .module)
         case .showInFinder: String(localized: "Show in Finder", bundle: .module)
         case .rename: String(localized: "Rename…", bundle: .module)
+        case .duplicate: String(localized: "Duplicate", bundle: .module)
+        case .tags: String(localized: "Tags", bundle: .module)
         case .stopCreating: String(localized: "Stop Creating…", bundle: .module)
         case .resumeCreation: String(localized: "Resume", bundle: .module)
         case .delete: String(localized: "Delete Machine…", bundle: .module)
@@ -60,6 +64,10 @@ extension MachineAction {
                 localized: "Start once with the firmware’s display, without Windows’ display driver", bundle: .module)
         case .startInRecovery:
             String(localized: "Start once in macOS Recovery, to repair the disk or reinstall macOS", bundle: .module)
+        case .startWithoutSaving:
+            String(
+                localized: "Start a temporary copy, which is deleted with its changes when it stops", bundle: .module)
+        case .keep: String(localized: "Keep the temporary machine when it stops", bundle: .module)
         case .resume: String(localized: "Continue where the machine was", bundle: .module)
         case .pause: String(localized: "Stop the machine’s processors until you resume it", bundle: .module)
         case .suspend: String(localized: "Save the machine’s memory on this Mac and turn it off", bundle: .module)
@@ -92,6 +100,8 @@ extension MachineAction {
         case .moveToVolume: String(localized: "Move the machine to another volume", bundle: .module)
         case .showInFinder: String(localized: "Show the machine’s file in Finder", bundle: .module)
         case .rename: String(localized: "Give the machine a new name", bundle: .module)
+        case .duplicate: String(localized: "Make a new machine with a copy of its disk", bundle: .module)
+        case .tags: String(localized: "Group the machine with others by a word", bundle: .module)
         case .stopCreating: String(localized: "Stop creating the machine", bundle: .module)
         case .resumeCreation: String(localized: "Go on creating the machine", bundle: .module)
         case .delete: String(localized: "Delete the machine and its snapshots", bundle: .module)

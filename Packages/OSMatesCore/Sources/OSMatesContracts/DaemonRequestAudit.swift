@@ -44,7 +44,7 @@ extension DaemonRequest {
             switch request {
             case .startProcess, .signalProcess, .writeFile, .stageClipboard, .setClipboard, .elementAction: .change
             case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
-                .readClipboard, .accessibilityTree:
+                .readClipboard, .accessibilityTree, .listeningPorts:
                 .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
             case .homeFiles(let request): request.isWrite ? .change : .read
@@ -138,7 +138,7 @@ extension DaemonRequest {
             .guestAsks(_, _, let id), .credentialRoutes(_, _, let id), .admitCredentialFlow(_, _, _, let id),
             .startRenderServer(_, let id), .tpmKey(_, let id), .diskChanges(_, let id),
             .remoteViewEnded(_, _, _, let id),
-            .launcherApps(let id, _, _),
+            .launcherApps(let id, _),
             .launcherIcon(let id, _, _),
             .openLauncher(let id, _):
             AuditMachine(id: id)
@@ -497,6 +497,7 @@ extension DaemonReply {
         case .clipboardSequence(let sequence): ["sequence": AuditValue(sequence)]
         case .accessibilityTree(let read): ["read": AuditValue(read.id)]
         case .loginFocus(let focus): ["focus": AuditValue(focus.rawValue)]
+        case .listeningPorts(let listening): ["ports": AuditValue(listening.ports.count)]
         case .homeFiles(.chunk(let chunk)): ["bytes": AuditValue(chunk.data.count)]
         case .homeFiles(.refused(let refusal)): ["refused": AuditValue(refusal.rawValue)]
         case .elementAction, .info, .session, .clipboardState, .homeFiles, .done: [:]

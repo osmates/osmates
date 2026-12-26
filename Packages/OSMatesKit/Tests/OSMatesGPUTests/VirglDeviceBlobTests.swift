@@ -109,6 +109,24 @@ import Testing
         #expect(renderer.current.blobs.count == 1 && noViolations)
     }
 
+    // Windows' 3D driver retries a refused blob 100 times.
+    @Test func countsAContextShortOfMemoryOnce() {
+        let device = makeDevice(
+            limits: GPULimits(
+                resources: 8, resourceBytes: 1 << 16, contexts: 2, backingEntries: 2, requestBytes: 4096))
+        send(device, R.contextCreate(1, contextInit: 2))
+        send(device, R.contextCreate(2, contextInit: 2))
+        for _ in 0..<100 {
+            #expect(type(device, R.createBlob(1, size: 1 << 17, context: 1)) == 0x1201)
+        }
+        #expect(device.counters.refused == 100 && device.counters.contextsShortOfMemory == 1)
+        #expect(type(device, R.createBlob(1, size: 1 << 17, context: 2)) == 0x1201)
+        #expect(device.counters.contextsShortOfMemory == 2)
+        #expect(type(device, R.createBlob(1, size: 0)) == 0x1205)
+        #expect(device.counters.contextsShortOfMemory == 2, "only a refusal for memory counts")
+        #expect(noViolations)
+    }
+
     // MARK: - Alignment
 
     // On a region of the Mac's 16 KiB pages, as Virtualization.framework's or a Linux VM's on the engine, a driver that

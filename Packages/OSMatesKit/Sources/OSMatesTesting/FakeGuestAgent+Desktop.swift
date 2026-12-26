@@ -24,6 +24,7 @@ public final class FakeGuestDesktop: Sendable {
         var arrangements: [[UInt64]] = []
         var actions: [(window: UInt64, action: GuestWindowAction)] = []
         var opened: [String] = []
+        var openedFiles: [GuestAppFile] = []
         var iconReads: [String] = []
         var waiters: [Int: CheckedContinuation<Void, Never>] = [:]
         var lastWaiter = 0
@@ -67,6 +68,7 @@ public final class FakeGuestDesktop: Sendable {
     public var arrangements: [[UInt64]] { state.withLock { $0.arrangements } }
     public var actions: [(window: UInt64, action: GuestWindowAction)] { state.withLock { $0.actions } }
     public var opened: [String] { state.withLock { $0.opened } }
+    public var openedFiles: [GuestAppFile] { state.withLock { $0.openedFiles } }
     public var iconReads: [String] { state.withLock { $0.iconReads } }
 
     // Changes the windows as the guest would on its own, under the next generation.
@@ -166,9 +168,10 @@ public final class FakeGuestDesktop: Sendable {
         }
     }
 
-    func open(_ id: String) throws {
+    func open(_ id: String, file: GuestAppFile?) throws {
         try state.withLock { state throws(ServiceError) in
             state.opened.append(id)
+            if let file { state.openedFiles.append(file) }
             if let failure = state.failure { throw failure }
             guard state.apps?.apps.contains(where: { $0.id == id }) == true else {
                 throw .guestRequestFailed("no app \(id) in the apps folder")
@@ -331,8 +334,8 @@ extension FakeGuestAgent {
         return try desktop.icon(of: id)
     }
 
-    public func openApp(_ id: String) async throws {
+    public func openApp(_ id: String, file: GuestAppFile?) async throws {
         try await answer("apps/open")
-        try desktop.open(id)
+        try desktop.open(id, file: file)
     }
 }

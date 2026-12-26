@@ -59,6 +59,8 @@ public enum GuestFields {
         + under("agent.locale", locale)
         + under("configuration", configuration) + under("snapshots.*", snapshot)
 
+    public static let listeningPorts: [GuestPath] = ["ports.*.program"]
+
     public static let event: [GuestPath] = [
         "kind.agentConnected.agent", "kind.agentUpdating.from", "kind.agentUpdateFailed.reason",
         "kind.signedIn.user", "kind.partitionGrown.volume", "kind.partitionGrowthWaits.reason",

@@ -37,6 +37,8 @@ public struct MachineStatus: Hashable, Sendable {
         // A run without the 4 KiB pages its Linux guest's 3D driver needs for Vulkan on the Mac's GPU (ADR-0193).
         case vulkanOffUntilRestart
         case network(GuestNetwork)
+        // osmatesd deletes it once it stops (ADR-0286).
+        case temporary
         case agent(name: String, isPaused: Bool)
         case recorded
         case microphone
@@ -107,6 +109,9 @@ public struct MachineStatus: Hashable, Sendable {
         }
         if runs, let network = condition.network, network.warns || network == .off {
             overlays.append(.network(network))
+        }
+        if runs, condition.origin == .temporary {
+            overlays.append(.temporary)
         }
         if let agent = condition.agent {
             overlays.append(.agent(name: agent.name, isPaused: agent.isPaused))

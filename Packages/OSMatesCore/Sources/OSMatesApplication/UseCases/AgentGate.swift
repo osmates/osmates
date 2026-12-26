@@ -68,6 +68,10 @@ public struct AgentGate: Sendable {
         if options.installsDrivers {
             throw personOnly("Installing the app's Windows drivers")
         }
+        // An agent makes its own temporary machine, within what it may clone (ADR-0286).
+        if options.discardsChanges {
+            throw personOnly("Starting a machine without saving its changes; an agent clones it with ephemeral")
+        }
     }
 
     private static func personOnly(_ what: String) -> ServiceError {
@@ -707,6 +711,10 @@ extension AgentGate: JobService {
             // A share is the person's to give, at creation as later (ADR-0201).
             if machine.shares?.isEmpty == false {
                 throw Self.personOnly("Sharing a folder of this Mac with a new machine")
+            }
+            // Nor its forwards, which `vm_forward` asks for, its network or its hypervisors (ADR-0287).
+            if !machine.settings.isEmpty {
+                throw Self.personOnly("Choosing a new machine's port forwards, network or nested virtualization")
             }
             machine.creator = session.client.key
             return .createMachine(machine)

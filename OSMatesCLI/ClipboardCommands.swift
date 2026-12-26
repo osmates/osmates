@@ -18,7 +18,7 @@ extension VirtualMachineCommand {
             static let configuration = CommandConfiguration(
                 abstract: "Print the text on the guest's clipboard, or save its image or copy its files.")
 
-            @Argument(help: MachineArgument.help)
+            @Argument(help: MachineArgument.help, completion: .names(.machines))
             var machine: String
 
             @Option(help: "Save the image as a PNG file.")
@@ -73,7 +73,7 @@ extension VirtualMachineCommand {
                 abstract: "Put text, a PNG image or files on the guest's clipboard; text from standard input otherwise."
             )
 
-            @Argument(help: MachineArgument.help)
+            @Argument(help: MachineArgument.help, completion: .names(.machines))
             var machine: String
 
             @Option(help: "The text to put there.")

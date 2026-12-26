@@ -466,7 +466,7 @@ extension RoamCommand {
                 kept. A stopped enable goes on from what the store has when you run it again.
                 """)
 
-        @Argument(help: "The machine.")
+        @Argument(help: "The machine.", completion: .names(.machines))
         var machine: String
 
         @Argument(help: "The store, as `osmates roam store add` named it.")
@@ -487,7 +487,7 @@ extension RoamCommand {
                 what the store has when you run it again.
                 """)
 
-        @Argument(help: "The machine.")
+        @Argument(help: "The machine.", completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<RoamingMachineStatus>
@@ -505,7 +505,7 @@ extension RoamCommand {
                 takes as its seed. Until then this Mac refuses to start, change or snapshot it.
                 """)
 
-        @Argument(help: "The machine.")
+        @Argument(help: "The machine.", completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<RoamingMachineStatus>
@@ -635,7 +635,7 @@ extension RoamCommand {
                 one, and that Mac's from the last checkpoint. Without --yes, it asks first.
                 """)
 
-        @Argument(help: "The machine.")
+        @Argument(help: "The machine.", completion: .names(.machines))
         var machine: String
 
         @Flag(help: "Stop roaming on this Mac alone, without the store.")

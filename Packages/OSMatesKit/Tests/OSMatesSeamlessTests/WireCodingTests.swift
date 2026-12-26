@@ -69,7 +69,7 @@ import XPC
             .leave,
         ]
         for message in messages {
-            #expect(try HostMessage(message.encoded()) == message, "\(message)")
+            #expect(try HostMessage.decoded(from: message.encoded()).message == message, "\(message)")
         }
     }
 
@@ -127,14 +127,14 @@ import XPC
     @Test func aMessageOverItsKindsLimitIsRefusedBeforeItIsDecoded() throws {
         let hello = #"{"hello":{"build":"b","opened":true}}"#
         #expect(throws: WireError.tooLarge(bytes: WireLimits.message + 1, limit: WireLimits.message)) {
-            try HostMessage(Self.raw(hello, padding: WireLimits.message + 1 - hello.utf8.count))
+            try HostMessage.decoded(from: Self.raw(hello, padding: WireLimits.message + 1 - hello.utf8.count))
         }
         let paste = #"{"paste":{"_0":{"files":[],"concealed":false}}}"#
         #expect(throws: WireError.tooLarge(bytes: WireLimits.pasteMessage + 1, limit: WireLimits.pasteMessage)) {
-            try HostMessage(Self.raw(paste, padding: WireLimits.pasteMessage + 1 - paste.utf8.count))
+            try HostMessage.decoded(from: Self.raw(paste, padding: WireLimits.pasteMessage + 1 - paste.utf8.count))
         }
         #expect(throws: Never.self) {
-            try HostMessage(Self.raw(paste, padding: WireLimits.message))
+            try HostMessage.decoded(from: Self.raw(paste, padding: WireLimits.message))
         }
         let beep = #"{"beep":{}}"#
         #expect(throws: WireError.tooLarge(bytes: WireLimits.message + 1, limit: WireLimits.message)) {
@@ -149,12 +149,12 @@ import XPC
     }
 
     @Test func aMessageThatIsNoneIsRefused() {
-        #expect(throws: WireError.self) { try HostMessage(XPCDictionary()) }
+        #expect(throws: WireError.self) { try HostMessage.decoded(from: XPCDictionary()) }
         var text = XPCDictionary()
         text[WireKeys.message] = #"{"leave":{}}"#
-        #expect(throws: WireError.self) { try HostMessage(text) }
-        #expect(throws: WireError.self) { try HostMessage(Self.raw(#"{"leave":{}"#)) }
-        #expect(throws: WireError.self) { try HostMessage(Self.raw(#"{"fly":{}}"#)) }
+        #expect(throws: WireError.self) { try HostMessage.decoded(from: text) }
+        #expect(throws: WireError.self) { try HostMessage.decoded(from: Self.raw(#"{"leave":{}"#)) }
+        #expect(throws: WireError.self) { try HostMessage.decoded(from: Self.raw(#"{"fly":{}}"#)) }
     }
 
     @Test func aCursorIsAtMost256PixelsWithExactlyItsBytes() throws {
@@ -210,6 +210,59 @@ import XPC
         let notASurface = Self.raw(
             #"{"surface":{"slot":0,"width":64,"height":48}}"#, extra: [WireKeys.surface: xpc_string_create("s")])
         #expect(throws: WireError.self) { try WorkerMessage.decoded(from: notASurface) }
+    }
+
+    // A launcher's files cross as descriptors of their own beside the message that counts them (ADR-0283).
+    @Test func filesRideBesideTheirMessageAlone() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "a.txt")
+        try Data("hello".utf8).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        let message = HostMessage.open([WireOpenedFile(isWritable: false)])
+
+        let decoded = try HostMessage.decoded(from: message.encoded(files: [handle]))
+        #expect(decoded.message == message)
+        let crossed = try #require(decoded.files.first)
+        #expect(decoded.files.count == 1 && crossed.fileDescriptor != handle.fileDescriptor)
+        #expect(try crossed.readToEnd() == Data("hello".utf8))
+
+        #expect(throws: WireError.self) { try message.encoded() }
+        #expect(throws: WireError.self) { try message.encoded(files: [handle, handle]) }
+        #expect(throws: WireError.self) { try HostMessage.leave.encoded(files: [handle]) }
+        #expect(throws: WireError.self) { try HostMessage.open([]).encoded() }
+        let many = WireLimits.openedFiles + 1
+        #expect(throws: WireError.self) {
+            try HostMessage.open(Array(repeating: WireOpenedFile(isWritable: true), count: many))
+                .encoded(files: Array(repeating: handle, count: many))
+        }
+        let open = #"{"open":{"_0":[{"isWritable":false}]}}"#
+        let descriptor = try #require(xpc_fd_create(handle.fileDescriptor))
+        let one = xpc_array_create(nil, 0)
+        xpc_array_append_value(one, descriptor)
+        #expect(throws: Never.self) { try HostMessage.decoded(from: Self.raw(open, extra: [WireKeys.files: one])) }
+        #expect(throws: WireError.self) { try HostMessage.decoded(from: Self.raw(open)) }
+        #expect(throws: WireError.self) {
+            try HostMessage.decoded(from: Self.raw(#"{"leave":{}}"#, extra: [WireKeys.files: one]))
+        }
+        let words = xpc_array_create(nil, 0)
+        xpc_array_append_value(words, xpc_string_create("/etc/passwd"))
+        for wrong in [descriptor, words, xpc_string_create("a")] {
+            #expect(throws: WireError.self) {
+                try HostMessage.decoded(from: Self.raw(open, extra: [WireKeys.files: wrong]))
+            }
+        }
+        #expect(throws: WireError.self) {
+            try WorkerMessage.decoded(from: Self.raw(#"{"beep":{}}"#, extra: [WireKeys.files: one]))
+        }
+    }
+
+    // A launcher a release before this one wrote says nothing of files.
+    @Test func aRequestWithoutFilesIsReadAsBefore() throws {
+        let old = #"{"m":"{\"connect\":{\"machine\":\"m\",\"app\":\"a\",\"build\":\"b\",\"opened\":true}}"}"#
+        let message = try JSONDecoder().decode(LauncherMessage.self, from: Data(old.utf8))
+        #expect(try message.request() == .connect(machine: "m", app: "a", build: "b", opened: true, files: nil))
     }
 
     @Test func anEndpointComesWithItsAnswerAlone() throws {

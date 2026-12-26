@@ -49,13 +49,39 @@ import Testing
         source.log = "one\n"
         let model = source.model()
         await model.refresh()
-        source.failure = ServiceError.noSuchMachine("dev")
+        source.failure = ServiceError.workerNotReady("dev")
         await model.refresh()
-        #expect(model.state == .failed(Explanation(ServiceError.noSuchMachine("dev"))))
+        #expect(model.state == .failed(Explanation(ServiceError.workerNotReady("dev"))) && !model.isGone)
 
         source.failure = nil
         await model.refresh()
         #expect(text(model) == "one")
+    }
+
+    @Test func keepsWhatATemporaryMachineWroteLast() async {
+        let source = Source()
+        source.log = "panic\n"
+        let model = source.model()
+        await model.refresh()
+        // The deletion takes the log, then the machine.
+        source.log = ""
+        await model.refresh()
+        source.failure = ServiceError.noSuchMachine("dev copy")
+        await model.follow(every: .milliseconds(1))
+        #expect(model.isGone && text(model) == "panic")
+    }
+
+    @Test func aNewRunsEmptyLogIsNotTheOldOneOnceDeleted() async {
+        let source = Source()
+        source.log = "old\n"
+        let model = source.model()
+        await model.refresh()
+        source.log = ""
+        await model.refresh()
+        await model.refresh()
+        source.failure = ServiceError.noSuchMachine("dev")
+        await model.refresh()
+        #expect(model.state == .failed(Explanation(ServiceError.noSuchMachine("dev"))) && model.isGone)
     }
 
     @Test func readsAgainUntilItsWindowCloses() async {

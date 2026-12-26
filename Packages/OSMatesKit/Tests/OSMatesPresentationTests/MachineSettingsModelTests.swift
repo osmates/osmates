@@ -61,7 +61,8 @@ import Testing
     ) async throws -> MachineSettingsModel {
         let model = MachineSettingsModel(
             machine: machine.id, service: service, jobs: jobs,
-            timing: MachineSettingsModel.Timing(eventWait: .milliseconds(100), retry: .milliseconds(20)),
+            timing: MachineSettingsModel.Timing(
+                eventWait: .milliseconds(100), retry: .milliseconds(20), ports: .milliseconds(20)),
             registration: registration)
         #expect(await model.load())
         return model
@@ -287,6 +288,83 @@ import Testing
         control.forwardStatuses = served
         try await run(machine)
         try await observing { model.forwards == served }
+    }
+
+    @Test func addsChangesAndRemovesForwards() async throws {
+        let machine = try await machine()
+        let model = try await model(machine)
+        let web = PortForward(hostPort: 18_080, guestPort: 80)
+        let moved = PortForward(hostPort: 18_090, guestPort: 81)
+
+        #expect(await model.setForward(web))
+        #expect(model.forwards == [ForwardStatus(forward: web, state: .stopped)])
+        #expect(await model.setForward(moved, replacing: web.key))
+        #expect(try await library.machine(named: "dev").forwards == [moved])
+        await model.removeForwards([moved.key, web.key])
+        #expect(model.forwards.isEmpty && model.error(of: .forwards) == nil)
+    }
+
+    // The sheet stays open over it, and the forward it was to move stays.
+    @Test func aTakenMacPortSaysSo() async throws {
+        let machine = try await machine()
+        let model = try await model(machine)
+        let web = PortForward(hostPort: 18_080, guestPort: 80)
+        #expect(await model.setForward(web))
+        try await run(machine)
+        let busy = PortForward(hostPort: 18_090, guestPort: 80)
+        control.busyPorts = [busy.key]
+
+        #expect(await !model.setForward(busy, replacing: web.key))
+
+        guard case ServiceError.forwardUnavailable? = model.error(of: .forward) as? ServiceError else {
+            Issue.record("\(String(describing: model.error(of: .forward)))")
+            return
+        }
+        #expect(try await library.machine(named: "dev").forwards == [web])
+    }
+
+    @Test func checksAForwardAsItIsTyped() async throws {
+        let model = try await model(try await machine())
+        let web = PortForward(hostPort: 18_080, guestPort: 80)
+        #expect(await model.setForward(web))
+        func check(_ hostPort: String, _ guestPort: String, _ guest: String = "") -> ForwardCheck {
+            var draft = ForwardDraft(hostPort: hostPort, guestPort: guestPort)
+            draft.guest = guest
+            return model.checkForward(draft)
+        }
+
+        #expect(check("", "80") == .blank && check("8080", "") == .blank)
+        #expect(check("8080", "80") == .forward(PortForward(hostPort: 8080, guestPort: 80)))
+        #expect(check("8080", "80", "localhost") == check("8080", "80"))
+        #expect(check("80", "80") == .refused(.privilegedPort(80)))
+        #expect(check("8080", "70000") == .refused(.invalidPort("70000")))
+        #expect(check("8080", "80", "example.com") == .refused(.notAGuestAddress("example.com")))
+        #expect(check("18080", "81") == .refused(.duplicate(web.key)), "it would replace the other")
+        #expect(model.checkForward(ForwardDraft(web), replacing: web.key) == .forward(web))
+    }
+
+    // Read only while the guest answers, and a port forwards only once the person asks (ADR-0285).
+    @Test(.timeLimit(.minutes(1))) func readsTheListeningPortsOfARunningGuest() async throws {
+        let machine = try await machine()
+        let model = try await model(machine)
+        #expect(!model.readsListeningPorts)
+        await model.followListeningPorts()
+        #expect(model.listening == nil && service.calls("guest") == 0)
+
+        let web = ListeningPort(port: 80, program: "nginx")
+        control.guest.listeningPortsAnswer = ListeningPorts(ports: [web])
+        try await run(machine)
+        #expect(await model.load())
+        #expect(model.readsListeningPorts)
+        let following = Task { await model.followListeningPorts() }
+        try await observing { model.listening?.ports == [web] }
+        #expect(model.forward(to: web) == nil && control.appliedChanges.isEmpty)
+        #expect(model.draft(for: web) == ForwardDraft(hostPort: "8080", guestPort: "80"))
+
+        control.guest.listeningPortsFailure = .guestAgentUnavailable("gone")
+        try await observing { model.listeningProblem != nil && model.listening == nil }
+        following.cancel()
+        await following.value
     }
 
     @Test func clipboardForWindowsAndLinux() async throws {

@@ -11,12 +11,38 @@
         }
       }
     },
+    "%@ could not open the file" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ không thể mở tệp"
+          }
+        }
+      }
+    },
     "%@ is part of OSMates" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ thuộc OSMates"
+          }
+        }
+      }
+    },
+    "%@ opens up to %lld files at a time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ opens up to %2$lld files at a time."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ mở tối đa %2$lld tệp mỗi lần."
           }
         }
       }
@@ -134,16 +160,6 @@
         }
       }
     },
-    "Open OSMates, then open this app again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mở OSMates rồi mở lại ứng dụng này."
-          }
-        }
-      }
-    },
     "OSMates did not answer" : {
       "localizations" : {
         "vi" : {
@@ -170,6 +186,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSMates tạo một ứng dụng như thế này cho mỗi ứng dụng Windows, trong thư mục OSMates của thư mục Ứng dụng."
+          }
+        }
+      }
+    },
+    "Open OSMates, then open this app again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở OSMates rồi mở lại ứng dụng này."
           }
         }
       }
@@ -225,6 +251,16 @@
         }
       }
     },
+    "Too many files at once" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá nhiều tệp cùng lúc"
+          }
+        }
+      }
+    },
     "View" : {
       "comment" : "A menu bar item's menu",
       "localizations" : {
@@ -263,6 +299,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể bắt buộc “%@” thoát"
+          }
+        }
+      }
+    },
+    "macOS did not let it read %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS không cho ứng dụng đọc %@."
           }
         }
       }

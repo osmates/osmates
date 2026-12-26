@@ -371,11 +371,7 @@ impl System for Native {
     }
 
     fn path_of(&mut self, pid: i32) -> Option<String> {
-        let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
-        // SAFETY: the buffer holds its length.
-        let length =
-            unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer.len() as u32) };
-        (length > 0).then(|| String::from_utf8_lossy(&buffer[..length as usize]).into_owned())
+        crate::program::path(pid as u32)
     }
 }
 

@@ -152,6 +152,8 @@ extension IntegrationTests.Windows {
         let latency = report["latency"] as? [String: Any] ?? [:]
         #expect((latency["count"] as? Int ?? 0) > 0, "inputs showed in frames: \(latency)")
 
+        try await opensAMacFile(with: "Notepad", name: name, folder: folder, environment: environment)
+
         if let explorerHandle = explorer["handle"] as? Int {
             try await check.send("close \(explorerHandle)")
         }
@@ -159,5 +161,31 @@ extension IntegrationTests.Windows {
             SeamlessState.self,
             from: Data(try environment.run(environment.cli, "vm", "apps-only", name, "off", "--json").utf8))
         #expect(!off.on)
+    }
+
+    // Open With of a launcher copies the file into the guest, and a save there reaches the Mac's file (ADR-0283).
+    private func opensAMacFile(
+        with app: String, name: String, folder: URL, environment: IntegrationEnvironment
+    ) async throws {
+        let file = folder.appending(path: "from the mac.txt")
+        try Data("written on the mac".utf8).write(to: file)
+        let launcher = FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Applications/OSMates/\(name)/\(app).app")
+        try environment.run(
+            URL(filePath: "/usr/bin/open"), "-a", launcher.path(percentEncoded: false), file.path(percentEncoded: false)
+        )
+        let copy = #"(Get-Item 'C:\Users\*\Opened from Mac\from the mac.txt').FullName"#
+        func inGuest(_ script: String) throws -> String {
+            try environment.guestOutput(name, "powershell.exe", "-NoProfile", "-Command", script)
+        }
+        #expect(
+            try await environment.eventually(timeout: .seconds(30)) {
+                (try? inGuest("Get-Content -Raw \(copy)"))?.contains("written on the mac") == true
+            }, "the copy in Windows")
+        _ = try inGuest("Set-Content -NoNewline \(copy) 'saved in windows'")
+        #expect(
+            try await environment.eventually(timeout: .seconds(30)) {
+                try String(contentsOf: file, encoding: .utf8) == "saved in windows"
+            }, "the Mac's file has what Windows saved")
     }
 }

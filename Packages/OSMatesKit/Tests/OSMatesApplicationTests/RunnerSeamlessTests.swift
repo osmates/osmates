@@ -28,7 +28,7 @@ import Testing
         let spec = Fixtures.spec()
         let windows = SeamlessWindows(
             set: { on, opening in
-                asked.withLock { $0.append("\(on) \(opening ?? "")") }
+                asked.withLock { $0.append("\(on) \(opening == .app("Paint"))") }
                 return SeamlessState(machine: "Windows", on: on, windows: 2, apps: 1)
             },
             state: {
@@ -40,9 +40,9 @@ import Testing
             engine: FakeEngine(), hostNetwork: FakeHostNetwork([]), guestAgents: .success(FakeGuestAgent.packages),
             seamless: windows)
         #expect(
-            try await runner.setSeamless(true, opening: "Paint")
+            try await runner.setSeamless(true, opening: .app("Paint"))
                 == SeamlessState(machine: "Windows", on: true, windows: 2, apps: 1))
-        #expect(asked.value == ["true Paint"])
+        #expect(asked.value == ["true true"])
         #expect(try await runner.seamlessState().reason == "Nobody is signed in.")
         await #expect { _ = try await runner.seamlessEndpoint(app: "Paint", opened: true) } throws: {
             Self.isUnavailable($0)
@@ -136,6 +136,7 @@ import Testing
 final class FakeLauncherCatalog: LauncherCatalog {
     let answers: Locked<[LauncherIconsWanted]>
     let lists = Locked<[String]>([])
+    let types = Locked<[[GuestFileType]?]>([])
     let icons = Locked<[(hash: String, pixels: Data)]>([])
     let opened = Locked<[String]>([])
 
@@ -143,10 +144,9 @@ final class FakeLauncherCatalog: LauncherCatalog {
         self.answers = Locked(answers)
     }
 
-    func launcherApps(_ apps: [GuestApp], digest: String, of machine: VirtualMachineID) async throws
-        -> LauncherIconsWanted
-    {
-        lists.withLock { $0.append(digest) }
+    func launcherApps(_ list: GuestAppList, of machine: VirtualMachineID) async throws -> LauncherIconsWanted {
+        lists.withLock { $0.append(list.digest) }
+        types.withLock { $0.append(list.types) }
         return answers.withLock { $0.isEmpty ? LauncherIconsWanted(wanted: [], launchers: []) : $0.removeFirst() }
     }
 

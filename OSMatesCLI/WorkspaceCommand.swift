@@ -24,7 +24,7 @@ struct WorkspaceCommand: AsyncParsableCommand {
                 has one workspace; --replace forgets the one it had, whose copy stays in the guest.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Argument(help: "The folder on the Mac.", completion: .directory)
@@ -71,7 +71,7 @@ struct WorkspaceCommand: AsyncParsableCommand {
                 after its stop starts without a window for it, and an ephemeral one is deleted after.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Option(

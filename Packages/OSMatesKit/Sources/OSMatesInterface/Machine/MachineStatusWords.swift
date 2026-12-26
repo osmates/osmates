@@ -133,6 +133,7 @@ extension MachineStatus.Overlay {
         case .recovery: String(localized: "macOS Recovery", bundle: .module)
         case .vulkanOffUntilRestart: String(localized: "Vulkan Off Until Restart", bundle: .module)
         case .network(let network): Self.title(of: network)
+        case .temporary: String(localized: "Deleted When It Stops", bundle: .module)
         case .agent(let name, isPaused: false): String(localized: "\(name) is using it", bundle: .module)
         case .agent(let name, isPaused: true): String(localized: "\(name) is paused", bundle: .module)
         case .recorded: String(localized: "Recorded", bundle: .module)
@@ -155,6 +156,7 @@ extension MachineStatus.Overlay {
         case .recovery: "lifepreserver"
         case .vulkanOffUntilRestart: "cube.transparent"
         case .network: "network.slash"
+        case .temporary: "hourglass"
         case .agent: "cursorarrow.rays"
         case .recorded: "record.circle"
         case .microphone: "mic"
@@ -163,10 +165,11 @@ extension MachineStatus.Overlay {
     }
 
     // What the machine's window names in its subtitle in place of the phase: what the machine is busy with, and a
-    // network it lacks. The agent, the recording and the microphone have places of their own there.
+    // network it lacks. The agent, the recording, the microphone and a temporary machine's end have places of their own
+    // there.
     var qualifiesThePhase: Bool {
         switch self {
-        case .agent, .recorded, .microphone, .installationPaused, .roamsHere: false
+        case .agent, .recorded, .microphone, .installationPaused, .roamsHere, .temporary: false
         default: true
         }
     }

@@ -10,6 +10,8 @@ struct ConsoleWindow: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.daemon) private var daemon
     @State private var model: ConsoleModel?
+    // Kept once the machine is gone.
+    @State private var name = ""
 
     var body: some View {
         Group {
@@ -23,9 +25,12 @@ struct ConsoleWindow: View {
             guard let daemon else { return }
             model = ConsoleModel(machine: machine, service: daemon.service)
         }
+        .onChange(of: listedName, initial: true) {
+            if let listedName { name = listedName }
+        }
     }
 
-    private var name: String {
-        library.items.first { $0.id == machine }?.name ?? ""
+    private var listedName: String? {
+        library.items.first { $0.id == machine }?.name
     }
 }

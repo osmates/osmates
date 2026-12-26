@@ -86,7 +86,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
             throw ServiceError.roaming(.tpmNotSealed(machine: configuration.name))
         }
         do {
-            checkpoint.files[RoamingFileName.configuration] = try configuration.forImage().encoded()
+            checkpoint.files[RoamingFileName.configuration] = try configuration.forCheckpoint().encoded()
         } catch {
             await checkpoint.discard()
             throw ServiceError.storageFailed(FailureReason(error))
@@ -148,6 +148,7 @@ public struct LibraryRoamingBundles: RoamingBundles {
             }
             arrived.roaming = arrival.roaming
             arrived.sealedTPM = arrived.hasTPM ? true : nil
+            if arrived.tags?.isEmpty == true { arrived.tags = nil }
             let made = arrived
             try await supervisor.arriveParked(made) {
                 try await files.createBundle(made, disks: disks, volume: arrival.volume)

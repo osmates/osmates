@@ -43,7 +43,7 @@ struct LibraryView: View {
 
     var body: some View {
         LibraryShell(
-            selection: Bindable(navigation).selection, machineView: Bindable(navigation).machineView,
+            selection: Bindable(navigation).selectedItems, machineView: Bindable(navigation).machineView,
             isInspectorShown: Bindable(navigation).isInspectorShown, columns: $columns,
             sections: LibrarySections(
                 entries: model.visibleItems,
@@ -52,7 +52,8 @@ struct LibraryView: View {
             detail: navigation.detail(
                 updatePending: update.showsPending, serviceRegistered: registration.isEnabled,
                 remoteMacs: remoteMacs.macs),
-            search: search, unavailable: unavailable,
+            search: search, searchTags: Bindable(model).searchTags, suggestedTags: model.suggestedTags,
+            unavailable: unavailable,
             destination: { LibraryDestination(detail: $0) },
             updatePending: { UpdatePendingView() }
         )
@@ -91,6 +92,15 @@ struct LibraryView: View {
                 UpdateMacOSSheet(
                     model: UpdateMacOSModel(machine: entry.name, service: daemon.service, jobs: daemon.jobs),
                     account: entry.configuration?.account.user)
+            }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { !model.newTagMachines.isEmpty }, set: { if !$0 { model.newTagMachines = [] } })
+        ) {
+            let entries = model.newTagMachines.compactMap(model.item)
+            NewTagSheet(entries: entries) { tag in
+                Task { await model.change(MachineTagEdit(adding: [tag]), of: entries) }
             }
         }
         .sheet(isPresented: Binding(get: { diagnostics != nil }, set: { if !$0 { diagnostics = nil } })) {
@@ -220,7 +230,12 @@ struct LibraryView: View {
             renaming: model.renaming.map { LibraryRenaming(machine: $0, refusal: model.renameRefusal) },
             rename: { entry, text in Task { await model.rename(entry, to: text) } },
             cancelRename: { model.cancelRenaming() },
-            dismissRenameRefusal: { model.renameRefusal = nil })
+            dismissRenameRefusal: { model.renameRefusal = nil },
+            tags: model.tags,
+            changeTags: { edit, entries in Task { await model.change(edit, of: entries) } },
+            newTag: { model.newTagMachines = $0.map(\.id) },
+            performTogether: { performer.perform($0, on: $1) },
+            togetherProgress: model.togetherProgress)
     }
 
     private var search: Binding<String> {
@@ -324,7 +339,7 @@ struct LibraryView: View {
                     "“\(url.lastPathComponent)” is a copy of a machine, and OSMates keeps copies out of the library."
             ),
             suggestion: String(
-                localized: "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder."),
+                localized: "To run a copy of a machine, duplicate it in OSMates. You can delete this copy in Finder."),
             kind: .wrongInput)
         model.report(
             .open, machine: url.deletingPathExtension().lastPathComponent, error: ServiceFailure(explanation: copy))

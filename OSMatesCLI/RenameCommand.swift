@@ -35,7 +35,7 @@ extension VirtualMachineCommand {
                 $ osmates vm rename "Build Server" --host-name build
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Argument(help: "The new name.")

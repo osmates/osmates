@@ -146,5 +146,8 @@ copy into the guest ran at 4 MB/s, and often stopped.
 - [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `windows/watch` lists every window of the person's desktop for the apps-only view, and the
   Windows agent adds `windows/arrange`, `windows/act`, `apps/list`, `apps/icon` (with its pixels beside the JSON) and
   `apps/open`; the Linux and macOS agents answer them with -32007.
+- [ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md) adds `home/folder`, `home/remove` and `home/replace` on 2026-12-26, `file` to `apps/open`, `types`
+  to `apps/list` and the action `open` to `host/next`; the Linux and macOS agents answer the three methods with -32007.
+- [ADR-0285](0285-listening-ports-of-a-guest.md) adds `ports/listening`, the TCP ports programs in the guest listen on.
 - [ADR-0288](0288-console-float-screens-and-force-quit.md) on 2026-12-26: `windows/act` takes the action `end` with the `process` the
   list named, and ends that window's program.

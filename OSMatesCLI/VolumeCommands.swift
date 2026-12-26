@@ -19,7 +19,7 @@ extension VirtualMachineCommand {
                 `osmates vm volumes` lists the volumes.
                 """)
 
-        @Argument(help: "The machine, shut down.")
+        @Argument(help: "The machine, shut down.", completion: .names(.machinesAndTemplates))
         var machine: String
 
         @Argument(help: "The volume's name, or its UUID from `osmates vm volumes`.")

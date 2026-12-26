@@ -47,10 +47,57 @@ import Testing
             try entry("Máy ảo của tôi").matches("may-ao", statusText: words.status, systemText: words.system))
     }
 
-    @Test func aDiscInTheDriveIsChanged() {
-        #expect(LibraryWords.title(of: .insertDisc, hasDisc: false) == MachineAction.insertDisc.title)
-        #expect(LibraryWords.title(of: .insertDisc, hasDisc: true) != MachineAction.insertDisc.title)
-        #expect(LibraryWords.title(of: .delete, hasDisc: true) == MachineAction.delete.title)
+    @Test func aDiscInTheDriveIsChanged() throws {
+        var ubuntu = try entry("Ubuntu")
+        ubuntu.configuration?.disc = nil
+        #expect(LibraryWords.title(of: .insertDisc, for: ubuntu) == MachineAction.insertDisc.title)
+        ubuntu.configuration?.disc = URL(filePath: "/Users/ana/tools.iso")
+        #expect(LibraryWords.title(of: .insertDisc, for: ubuntu) != MachineAction.insertDisc.title)
+        #expect(LibraryWords.title(of: .delete, for: ubuntu) == MachineAction.delete.title)
+    }
+
+    // An ellipsis only where it asks first (ADR-0284).
+    @Test func duplicateSaysWhetherItAsks() throws {
+        var ubuntu = try entry("Ubuntu")
+        #expect(LibraryWords.title(of: .duplicate, for: ubuntu) == "Duplicate…", "it runs")
+        ubuntu.state = .stopped
+        #expect(LibraryWords.title(of: .duplicate, for: ubuntu) == "Duplicate")
+        #expect(LibraryWords.title(of: .duplicate, for: try entry("Windows 11")) == "Duplicate…")
+        #expect(LibraryWords.copyName("Dev") == "Dev copy")
+        ubuntu.isDuplicating = true
+        #expect(LibraryWords.status(of: ubuntu) == "Duplicating…")
+    }
+
+    @Test func duplicateSaysWhatTheCopyGets() throws {
+        let ubuntu = ConfirmationWords.duplicate(
+            machine: "Ubuntu", try #require(DuplicateQuestion(try entry("Ubuntu"))))
+        #expect(ubuntu.action == "Duplicate" && ubuntu.alternative == nil)
+        #expect(ubuntu.message.contains("starts from off"))
+        let windows = ConfirmationWords.duplicate(
+            machine: "Windows 11", try #require(DuplicateQuestion(try entry("Windows 11"))))
+        #expect(windows.action == "Copy the TPM" && windows.alternative == "New TPM")
+        #expect(windows.message.contains("license"))
+    }
+
+    @Test func severalMachinesSayHowMany() {
+        #expect(SeveralWords.title(of: .start, machines: 2) == "Start 2 Machines")
+        #expect(SeveralWords.title(of: .start, machines: 1) == "Start 1 Machine")
+        #expect(SeveralWords.title(of: .start, machines: 0) == MachineAction.start.title)
+        #expect(SeveralWords.title(of: .takeSnapshot, machines: 1) == "Take 1 Snapshot")
+        let progress = TogetherProgress(action: .shutDown, number: 2, total: 3)
+        #expect(SeveralWords.progress(progress) == "Shutting down 2 of 3…")
+        let words = ConfirmationWords.delete(machines: ["dev", "web"])
+        #expect(words.title == "Delete 2 machines?" && words.action == "Delete 2 Machines")
+        #expect(words.message.contains("“dev” and “web”"))
+    }
+
+    @Test func aFailureOfSeveralNamesTheFirstFive() {
+        let failure = TogetherFailure(
+            action: .start, total: 9,
+            machines: (1...7).map { .init(name: "m\($0)", error: ServiceError.noSuchMachine("m\($0)")) })
+        #expect(SeveralWords.title(of: failure) == "7 of 9 machines didn’t start")
+        let message = SeveralWords.message(of: failure)
+        #expect(message.contains("m5: ") && !message.contains("m6: ") && message.hasSuffix("And 2 more."))
     }
 
     // While osmatesd does not answer, the Machine menu keeps every item, disabled.

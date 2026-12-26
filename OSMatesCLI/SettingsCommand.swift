@@ -29,6 +29,14 @@ struct RecordingArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { RecordingSetting.allCases.map(\.rawValue) }
 }
 
+extension MachineTag {
+    static func argument(_ text: String) throws -> String {
+        let tag = normalized(text)
+        if let problem = problem(of: tag) { throw ValidationError(problem.description) }
+        return tag
+    }
+}
+
 struct PresetArgument: ExpressibleByArgument {
     var preset: MachinePreset
 
@@ -143,8 +151,21 @@ extension VirtualMachineCommand {
                 $ osmates vm set dev --clipboard off
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
+
+        @Option(
+            help: ArgumentHelp(
+                "A tag to add, such as work; repeat for more.",
+                discussion: """
+                    Tags group machines in the library's search and in `osmates vm list --tag`. A template takes them \
+                    too. Clones you make keep them; machines from a template don't.
+                    """),
+            transform: MachineTag.argument)
+        var tag: [String] = []
+
+        @Option(help: ArgumentHelp("A tag to take off.", valueName: "tag"), transform: MachineTag.argument)
+        var untag: [String] = []
 
         @Option(
             help: ArgumentHelp(
@@ -160,8 +181,9 @@ extension VirtualMachineCommand {
             help: ArgumentHelp(
                 "Drag files between this Mac and a Windows or macOS machine's window.",
                 discussion: """
-                    It's on for new machines. --no-drag-and-drop refuses a drop on the window and carries nothing \
-                    dragged out of it, at once. `osmates vm isolate` turns it off too.
+                    It's on for new machines, and also lets files on this Mac open with a Windows machine's apps and \
+                    its files open with Mac apps. --no-drag-and-drop stops all of it at once. `osmates vm isolate` \
+                    turns it off too.
                     """))
         var dragAndDrop: Bool?
 
@@ -186,22 +208,7 @@ extension VirtualMachineCommand {
                     """))
         var shortcuts: ShortcutsArgument?
 
-        @Option(
-            help: ArgumentHelp(
-                "A share's name and its folder on the Mac.",
-                discussion: """
-                    Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in \
-                    /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. A share of the same \
-                    name is replaced, which is how --read-only goes on or off for one.
-                    """,
-                valueName: "name=folder"))
-        var share: [ShareArgument] = []
-
-        @Flag(help: "The guest only reads the shares this command gives.")
-        var readOnly = false
-
-        @Flag(help: "The Mac's changes to the shares this command gives don't reach the guest's file watchers.")
-        var noEvents = false
+        @OptionGroup var sharing: ShareOptions
 
         @Option(help: ArgumentHelp("The name of a share to take away.", valueName: "name"))
         var unshare: [String] = []
@@ -473,11 +480,21 @@ extension VirtualMachineCommand {
                     """))
         var hdr: Bool?
 
+        @Flag(
+            help: ArgumentHelp(
+                "Keep a temporary machine when it stops.",
+                discussion: """
+                    It becomes a machine of the library, with snapshots and suspend from its next start. One that a \
+                    program, a run or an agent's sandbox started goes with it.
+                    """))
+        var keep = false
+
         @OptionGroup var output: OutputOptions<MachineInfo>
 
         func validate() throws {
             guard
-                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil || !share.isEmpty
+                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil
+                    || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
                     || memory != nil || network != nil || processorName != nil || !forward.isEmpty
@@ -485,24 +502,22 @@ extension VirtualMachineCommand {
                     || camera != nil || cameraDevice != nil
                     || keepAwake != nil || startAtLogin != nil || watchdog != nil || rosetta != nil
                     || graphics3D != nil || secureBoot != nil || securityKey != nil || displays != nil
-                    || nestedVirtualization != nil || hdr != nil
+                    || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty || keep
             else { throw ValidationError("Name a setting to change, such as --cpus, --clipboard or --forward.") }
-            guard !readOnly || !share.isEmpty else { throw ValidationError("--read-only goes with --share.") }
             if address != nil, network?.choice.network == nil {
                 throw ValidationError("--address goes with --network shared:<name> or host-only:<name>.")
             }
             if interface != nil, network?.choice.network?.mode != .shared {
                 throw ValidationError("--interface goes with --network shared:<name>.")
             }
-            guard !noEvents || !share.isEmpty else { throw ValidationError("--no-events goes with --share.") }
         }
 
         func run() async throws {
+            let tags = MachineTagEdit(adding: tag, removing: untag)
             let changes =
-                unshare.map { MachineSettingChange.unshare(name: $0) }
-                + share.map {
-                    .share(SharedFolder(name: $0.name, folder: $0.folder, readOnly: readOnly, events: !noEvents))
-                }
+                (tags == MachineTagEdit() ? [] : [MachineSettingChange.tags(tags)])
+                + unshare.map { MachineSettingChange.unshare(name: $0) }
+                + sharing.folders.map { .share($0) }
                 + [
                     clipboard.map { MachineSettingChange.clipboard($0.sharing) },
                     dragAndDrop.map { MachineSettingChange.dragAndDrop($0) },
@@ -530,6 +545,7 @@ extension VirtualMachineCommand {
                     displays.map { MachineSettingChange.displayCount($0) },
                     nestedVirtualization.map { MachineSettingChange.nestedVirtualization($0) },
                     hdr.map { MachineSettingChange.highDynamicRange($0) },
+                    keep ? .keep : nil,
                 ].compactMap(\.self)
             let service = makeService()
             if let disk {
@@ -569,6 +585,10 @@ extension VirtualMachineCommand {
                 info.forwards = forwards
             }
             var lines: [String] = []
+            if tags != MachineTagEdit() {
+                let left = info.configuration?.tags ?? []
+                lines.append(left.isEmpty ? "Tags: none." : "Tags: \(left.joined(separator: ", ")).")
+            }
             if clipboard != nil, let status = info.clipboard {
                 lines.append(VirtualMachineToolbox.describe(status).description)
             }
@@ -583,12 +603,12 @@ extension VirtualMachineCommand {
             if let shortcuts {
                 lines.append("Shortcuts: \(VirtualMachineToolbox.describe(shortcuts.profile)).")
             }
-            if !share.isEmpty || !unshare.isEmpty {
+            if !sharing.share.isEmpty || !unshare.isEmpty {
                 lines.append(VirtualMachineToolbox.describeShares(info).description)
             }
             // A share a program in the machine can write, holding a repository whose hooks the Mac runs (ADR-0168).
             let holding = Set((info.repositoryShares ?? []).map { $0.lowercased() })
-            for added in share where !readOnly && holding.contains(added.name.lowercased()) {
+            for added in sharing.share where !sharing.readOnly && holding.contains(added.name.lowercased()) {
                 lines.append(
                     Self.repositoryCaution(
                         machine: info.configuration?.name ?? info.status.name,
@@ -663,6 +683,9 @@ extension VirtualMachineCommand {
                     VirtualMachineToolbox.describe(
                         highDynamicRange: on, guestDrawsNone: info.guestDrawsNoHighDynamicRange == true,
                         fromNextStart: true))
+            }
+            if keep {
+                lines.append("\(info.status.name) is kept when it stops.")
             }
             print(lines.isEmpty ? "Changed \(machine)." : lines.joined(separator: "\n"))
         }

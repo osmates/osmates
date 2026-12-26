@@ -173,12 +173,12 @@ extension VirtualMachineRunner {
 
 // The guests whose own drag and drop takes files across the window (ADR-0043).
 extension VirtualMachineRunner {
-    private var dragSystem: GuestOperatingSystem? {
+    var dragSystem: GuestOperatingSystem? {
         assignment?.spec.system.flatMap { DragAndDrop.takesFiles($0) ? $0 : nil }
     }
 
     // The organization's policy, then the machine's own switch, which an isolation turns off (ADR-0243).
-    private func requireDragAndDrop() async throws {
+    func requireDragAndDrop() async throws {
         try await policy.require(.allowDragAndDrop)
         guard assignment?.spec.dragAndDrop != false else {
             throw ServiceError.invalidInput(FailureReason(DragAndDropError.off(machine: machineName)))

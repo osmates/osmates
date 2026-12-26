@@ -30,9 +30,9 @@ extension VirtualMachineSupervisor {
 
     // A launcher's session: the machine starts without its window when it is off, its agent answers, the worker shows
     // its apps alone, and the launcher gets the worker's endpoint for its app (ADR-0249 point 13).
-    public func seamlessEndpoint(forLauncherOf id: VirtualMachineID, app: String, opened: Bool) async throws
-        -> SeamlessEndpoint
-    {
+    public func seamlessEndpoint(
+        forLauncherOf id: VirtualMachineID, app: String, opening: SeamlessOpening?
+    ) async throws -> SeamlessEndpoint {
         guard let machine = await library.machine(id: id) else { throw ServiceError.unknownMachine(id) }
         guard machine.hasAppLaunchers else {
             throw ServiceError.guestFeatureUnavailable(.appLaunchers(.notOnThisMachine))
@@ -52,11 +52,11 @@ extension VirtualMachineSupervisor {
                     .machine(.agentDidNotAnswer(machine.name, Self.launcherAgentWait)))
             }
         }
-        let state = try await control.setSeamless(true, opening: opened ? app : nil)
+        let state = try await control.setSeamless(true, opening: opening)
         guard state.on else {
             throw ServiceError.guestFeatureUnavailable(
                 state.reason ?? .seamless(.desktopKept(machine.name)))
         }
-        return try await control.seamlessEndpoint(app: app, opened: opened)
+        return try await control.seamlessEndpoint(app: app, opened: opening != nil)
     }
 }

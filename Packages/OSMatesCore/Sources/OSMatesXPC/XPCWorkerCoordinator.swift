@@ -325,10 +325,8 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
         }
     }
 
-    public func launcherApps(_ apps: [GuestApp], digest: String, of machine: VirtualMachineID) async throws
-        -> LauncherIconsWanted
-    {
-        switch try await connection.send(.launcherApps(machine: machine, apps: apps, digest: digest)).reply {
+    public func launcherApps(_ list: GuestAppList, of machine: VirtualMachineID) async throws -> LauncherIconsWanted {
+        switch try await connection.send(.launcherApps(machine: machine, list: list)).reply {
         case .launcherIconsWanted(let wanted): return wanted
         case .failure(let error): throw error
         default: throw XPCTransportError.unexpectedReply("launcherApps")

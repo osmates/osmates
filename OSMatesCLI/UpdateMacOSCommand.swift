@@ -19,7 +19,7 @@ extension VirtualMachineCommand {
                 install goes on in the machine.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(help: "List what Software Update offers the machine and change nothing.")

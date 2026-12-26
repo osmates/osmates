@@ -33,13 +33,17 @@ Measured on Windows 11 26H2 (2026-12-26):
 1. **Console.** Machine > Show Console, in the library and in the machine window's menu, opens one window for each
    machine in `OSMates.app`, by `osmates://machine/<id>/console` from the worker. It shows the last 256 KiB of the
    console log, asks `osmatesd` for them once a second, and is read-only. It works while the machine is off, failed or
-   has no window. A macOS machine writes no log, so the command is off there.
+   has no window. A macOS machine writes no log, so the command is off there. It is for one machine, off with several
+   selected.
 2. **Console text** is the guest's. `TerminalText`, the parser of a recording's output, drops escape and control
    sequences and spells out hidden characters. A log that was cut starts at its second line, so half a sequence does
-   not show. The view finds no links or data in it.
+   not show. The view finds no links or data in it. When the machine is deleted, as a temporary copy
+   ([ADR-0286](0286-a-start-without-saving-changes.md)) is when it stops, the window keeps what it wrote last until it
+   is closed.
 3. **Float on Top** is in the View menu, as in QuickTime Player. It gives the machine's window and those of its other
    displays the floating level, and is kept for each machine in the worker's defaults. A window in full screen has the
-   normal level. The item is off in full screen and in the apps-only view, whose windows stay at the normal level.
+   normal level. The item is off in full screen and in the apps-only view, whose windows stay at the normal level. A
+   copy, as one started without saving changes, is another machine and starts without it.
 4. **View > Displays for Full Screen** lists the Mac's screens left to right with checkmarks. The worker's defaults
    keep the UUIDs of those turned off, for every machine. A new screen is on, and one unplugged keeps its choice. Two
    always stay on. A change while the mode is on counts as the screen plugged in or unplugged. Display 1 goes to the

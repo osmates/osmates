@@ -66,6 +66,7 @@ public enum HostileGuest {
         agent.addresses = [GuestAddress(interface: hostile, address: "192.168.64.2")]
         agent.session = GuestSessionState(isGraphical: true, user: printable)
         agent.accessibilityTree = tree()
+        agent.listeningPortsAnswer = ListeningPorts(ports: [ListeningPort(port: 3000, program: printable)])
         agent[file: "/root/hostile.txt"] = Data((hostile + "\n" + multibyte).utf8)
         agent.refuseClockSettings(1, because: hostile)
         agent.diskGrowthRefusal = .guestRequestFailed(hostile)

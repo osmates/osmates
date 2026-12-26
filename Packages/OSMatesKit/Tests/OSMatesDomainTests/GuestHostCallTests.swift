@@ -8,11 +8,12 @@ struct GuestHostCallTests {
 
     static func call(
         id: String = GuestHostCallTests.id, action: String = "snapshot", name: String? = "before-tests",
-        memory: Bool? = false, snapshot: String? = nil, account: String = "root", accountID: String = "0"
+        memory: Bool? = false, snapshot: String? = nil, file: GuestFileReference? = nil,
+        account: String = "root", accountID: String = "0"
     ) throws -> GuestHostCall {
         try GuestHostCall(
-            wireID: id, action: action, name: name, memory: memory, snapshot: snapshot, account: account,
-            accountID: accountID, processID: 4120, image: "agent-tool", isAdministrator: true)
+            wireID: id, action: action, name: name, memory: memory, snapshot: snapshot, file: file,
+            account: account, accountID: accountID, processID: 4120, image: "agent-tool", isAdministrator: true)
     }
 
     @Test func takesWireValuesInShape() throws {
@@ -56,6 +57,26 @@ struct GuestHostCallTests {
         #expect(throws: GuestHostCallError.self) { try Self.call(action: "revert", name: nil, memory: nil) }
         #expect(throws: GuestHostCallError.self) { try Self.call(action: "revert", memory: nil, snapshot: "t1") }
         #expect(throws: GuestHostCallError.self) { try Self.call(snapshot: "t1") }
+    }
+
+    // A path nobody could type, or beside another action, is a broken or hostile agent (ADR-0283).
+    @Test func takesAFileForOpenAlone() throws {
+        for file in [GuestFileReference.home("Documents/a b.txt"), .path("Z:\\work\\a.txt")] {
+            #expect(try Self.call(action: "open", name: nil, memory: nil, file: file).action == .open(file))
+        }
+        #expect(!GuestHostAction.open(.home("a")).changesTheMachine)
+        for path in ["", "a\0b", "a\u{7}b", String(repeating: "a", count: 1 << 17)] {
+            #expect(throws: GuestHostCallError.self, "\(path.prefix(8))") {
+                try Self.call(action: "open", name: nil, memory: nil, file: .home(path))
+            }
+        }
+        #expect(throws: GuestHostCallError.self) { try Self.call(action: "open", name: nil, memory: nil) }
+        #expect(throws: GuestHostCallError.self) { try Self.call(action: "open", memory: nil, file: .home("a")) }
+        #expect(throws: GuestHostCallError.self) {
+            try Self.call(action: "status", name: nil, memory: nil, file: .home("a"))
+        }
+        #expect(GuestFileReference.path("Z:\\work\\a.txt").name == "a.txt")
+        #expect(GuestFileReference.home("Documents/b.txt").name == "b.txt")
     }
 
     @Test func escapesTheAccount() throws {

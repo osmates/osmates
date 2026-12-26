@@ -18,6 +18,10 @@ extension VirtualMachineRunner {
         if request.isRepeatable {
             return try await followUp(request)
         }
+        // Read again and again while a person looks, so an agent that does not serve yet answers at once with why.
+        if case .listeningPorts = request {
+            return .listeningPorts(try await withGuestAgent(waiting: .zero) { try await $0.listeningPorts() })
+        }
         return try await withGuestAgent(throughUpdates: true) { agent in
             do {
                 return try await oneShot(request, with: agent)
@@ -57,6 +61,8 @@ extension VirtualMachineRunner {
             return .elementAction(try await act(action, with: agent))
         case .homeFiles(let request):
             return .homeFiles(try await agent.homeFiles(request))
+        case .listeningPorts:
+            return .listeningPorts(try await agent.listeningPorts())
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess:
             throw ServiceError.invalidGuestRequest("\(request) can be sent again.")
         }

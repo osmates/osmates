@@ -233,6 +233,7 @@ extension VirtualMachineSupervisor {
                 throw ServiceError.managed(key, managed)
             }
             request.egress = managed.egress(forNew: request.egress)
+            try await checkSettings(ofNew: request)
         } catch {
             media?.closeAll()
             throw error
@@ -254,6 +255,41 @@ extension VirtualMachineSupervisor {
         // Its task is a creation the image cache's move sees from here on.
         creationsStarting[starting] = nil
         return try await run(creation, media: media, job: job, progress: progress)
+    }
+
+    // What only the running machines, the library and the Mac's ports tell, before the creation is recorded. The ports
+    // are bound for a moment, as the machine's worker binds them, and not held (ADR-0287).
+    private func checkSettings(ofNew request: MachineRequest) async throws {
+        guard !request.settings.isEmpty else { return }
+        let template = request.template(from: try library.template(named: request.image))
+        if let problem = request.settingProblems(template: template, host: library.host).first {
+            throw ServiceError.machineRequestRefused(problem)
+        }
+        if let wanted = request.network?.network {
+            let machines = try await library.machines()
+            let running = await networks.networks()
+            if let taken = KnownNetwork.taking(
+                wanted, from: VirtualMachineID(), library: machines, running: running,
+                records: try loadNetworkRecords())
+            {
+                throw ServiceError.networkNameTaken(taken.spec, machines: taken.machines)
+            }
+        }
+        for forward in request.forwards ?? [] {
+            if let other = runningForwarder(of: forward.key) {
+                throw ServiceError.invalidForward(
+                    FailureReason(PortForwardError.forwardedByAnother(forward.key, machine: other)))
+            }
+            guard let listening else { continue }
+            do {
+                switch forward.transport {
+                case .tcp: await try listening.listenForStreams(on: forward.hostPort, probing: true).stop()
+                case .udp: await try listening.listenForDatagrams(on: forward.hostPort).stop()
+                }
+            } catch {
+                throw ServiceError.forwardUnavailable(PortForwarding.reason(error, for: forward.key))
+            }
+        }
     }
 
     private func creationStarts(_ starting: UUID, as id: VirtualMachineID) {

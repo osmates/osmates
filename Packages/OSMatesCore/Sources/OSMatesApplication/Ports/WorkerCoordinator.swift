@@ -130,6 +130,8 @@ public struct MachineAssignment: Codable, Hashable, Sendable {
     public var canUndo: Bool
     // A run's throwaway clone osmatesd kept for the person after its run, also once its lease ended (ADR-0085).
     public var keptForThePerson: Bool
+    // The library deletes the machine when it stops, which its window says (ADR-0286).
+    public var isTemporary = false
     // Why a rejoin has no lease on the machine's shared network; the next rejoin makes the network again (ADR-0078).
     public var networkProblem: HostNetworkProblem?
     // What the guest agent hears on each connection, stripped already while programs in the guest may not ask

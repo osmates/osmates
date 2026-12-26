@@ -18,6 +18,7 @@ public enum WireLimits {
     public static let pasteImage = 16 << 20
     public static let pasteText = 4 << 20
     public static let pasteFiles = 1024
+    public static let openedFiles = 64
     public static let path = 1024
     public static let cursorSide = 256
     public static let windows = 64
@@ -35,21 +36,52 @@ public enum WireLimits {
 }
 
 // A host's and a worker's messages as `XPCDictionary`s: the JSON of the message under "m", and an IOSurface under "s"
-// beside the one that carries it.
+// or files' descriptors under "f" beside the one that carries them.
 extension HostMessage {
-    public func encoded() throws(WireError) -> XPCDictionary {
-        try validate()
+    // `files` ride with `open` alone, one for each it names.
+    public func encoded(files: [FileHandle] = []) throws(WireError) -> XPCDictionary {
+        try validate(files: files.count)
         var dictionary = XPCDictionary()
         try WireCoding.put(self, into: &dictionary, limit: limit)
+        if !files.isEmpty {
+            let descriptors = xpc_array_create(nil, 0)
+            for file in files {
+                guard let descriptor = xpc_fd_create(file.fileDescriptor) else {
+                    throw .malformed("a file that is not open")
+                }
+                xpc_array_append_value(descriptors, descriptor)
+            }
+            dictionary[WireKeys.files] = descriptors
+        }
         return dictionary
     }
 
-    public init(_ dictionary: XPCDictionary) throws(WireError) {
+    public static func decoded(from dictionary: XPCDictionary) throws(WireError) -> (
+        message: HostMessage, files: [FileHandle]
+    ) {
         let (message, size) = try WireCoding.take(HostMessage.self, from: dictionary, limit: WireLimits.pasteMessage)
         guard size <= message.limit else { throw .tooLarge(bytes: size, limit: message.limit) }
         try WireCoding.refuse(dictionary, keys: [WireKeys.surface, WireKeys.endpoint])
-        try message.validate()
-        self = message
+        var files: [FileHandle] = []
+        if let descriptors: xpc_object_t = dictionary[WireKeys.files] {
+            guard xpc_get_type(descriptors) == XPC_TYPE_ARRAY,
+                xpc_array_get_count(descriptors) <= WireLimits.openedFiles
+            else { throw .malformed("files that are not descriptors") }
+            for index in 0..<xpc_array_get_count(descriptors) {
+                let descriptor = xpc_array_dup_fd(descriptors, index)
+                guard descriptor >= 0 else { throw .malformed("a file that is not a descriptor") }
+                files.append(FileHandle(fileDescriptor: descriptor, closeOnDealloc: true))
+            }
+        }
+        try message.validate(files: files.count)
+        return (message, files)
+    }
+
+    private func validate(files: Int) throws(WireError) {
+        try validate()
+        var named = 0
+        if case .open(let opened) = self { named = opened.count }
+        guard files == named else { throw .malformed("\(files) files beside a message of \(named)") }
     }
 
     var limit: Int {
@@ -79,6 +111,8 @@ extension HostMessage {
             try paste.validate()
         case .released(let slot, _):
             try WireCoding.check(slot: slot)
+        case .open(let files):
+            guard (1...WireLimits.openedFiles).contains(files.count) else { throw .malformed("no files, or over 64") }
         case .active, .act, .quitApp, .forceQuit, .leave:
             break
         }
@@ -123,7 +157,7 @@ extension WorkerMessage {
         message: WorkerMessage, surface: IOSurface?
     ) {
         let message = try WireCoding.take(WorkerMessage.self, from: dictionary, limit: WireLimits.message).message
-        try WireCoding.refuse(dictionary, keys: [WireKeys.endpoint])
+        try WireCoding.refuse(dictionary, keys: [WireKeys.endpoint, WireKeys.files])
         var surface: IOSurface?
         if let object: xpc_object_t = dictionary[WireKeys.surface] {
             guard let found = IOSurfaceLookupFromXPCObject(object) else {
@@ -238,7 +272,7 @@ public struct LauncherReply: Codable, Sendable {
 extension LauncherRequest {
     public func validate() throws(WireError) {
         switch self {
-        case .connect(let machine, let app, let build, _):
+        case .connect(let machine, let app, let build, _, _):
             try WireCoding.check(machine, WireLimits.build, "machine")
             try WireCoding.check(app, WireLimits.appID, "app")
             try WireCoding.check(build, WireLimits.build, "build")

@@ -8,7 +8,8 @@ import OSMatesPresentation
 public enum MachineWindowWords {
     // Under the title: how to release while the machine holds the keyboard, which full screen keeps on screen too; else
     // what the machine is busy with or why it does not simply run, else the agent, else how to type in a window the
-    // person has not come to. A copy to or from the guest joins it. The network shows only while the window's model has
+    // person has not come to. That a temporary machine is deleted joins it always, and so does a copy to or from the
+    // guest. The network shows only while the window's model has
     // a notice of it (ADR-0078).
     public static func subtitle(
         _ report: MachineReport, showsNetwork: Bool, capture: CaptureState.Cue?, releasesWithChord: Bool,
@@ -23,7 +24,8 @@ public enum MachineWindowWords {
         let first =
             holds.map { release($0, withChord: releasesWithChord) } ?? status.windowSubtitle ?? agent?.title
             ?? capture.map { release($0, withChord: releasesWithChord) }
-        return [first, transfer].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        let temporary = status.overlays.contains(.temporary) ? MachineStatus.Overlay.temporary.title : nil
+        return [first, temporary, transfer].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 
     public static func release(_ cue: CaptureState.Cue, withChord: Bool) -> String {

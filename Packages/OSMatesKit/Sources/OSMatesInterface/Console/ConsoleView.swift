@@ -24,7 +24,7 @@ public struct ConsoleView: View {
                 minHeight: Self.minimumSize.height, idealHeight: Self.idealSize.height, maxHeight: .infinity
             )
             .navigationTitle(ConsoleWords.title(machine: machine))
-            .navigationSubtitle(isCut ? ConsoleWords.cut : "")
+            .navigationSubtitle(model.isGone ? ConsoleWords.gone : isCut ? ConsoleWords.cut : "")
             .task { await model.follow() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("console.window")

@@ -15,6 +15,14 @@ public enum ProcessStart {
         running(KERN_PROC_PGRP, leader)
     }
 
+    // Whether launchd runs a program of this name for this user.
+    public static func isLaunched(_ name: String) -> Bool {
+        read(KERN_PROC_UID, pid_t(bitPattern: getuid())).contains { process in
+            process.kp_eproc.e_ppid == 1 && process.kp_proc.p_stat != CChar(SZOMB)
+                && withUnsafeBytes(of: process.kp_proc.p_comm) { $0.prefix { $0 != 0 }.elementsEqual(name.utf8) }
+        }
+    }
+
     private static func running(_ filter: Int32, _ value: pid_t) -> [pid_t: Int64] {
         Dictionary(
             read(filter, value).filter { $0.kp_proc.p_stat != CChar(SZOMB) }.map { ($0.kp_proc.p_pid, time(of: $0)) },

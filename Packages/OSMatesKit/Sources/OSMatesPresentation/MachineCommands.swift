@@ -18,6 +18,7 @@ public struct MachineTraits: Hashable, Sendable {
     public var origin: Origin?
     // Its clipboard stays off and its network is never open; false until osmatesd says (ADR-0082 point 12).
     public var isAgentSandbox: Bool
+    public var goesWithItsOwner = false
     // Its spec has a sound device, which a Linux machine on Virtualization.framework has only with settings (ADR-0144).
     public var takesSound: Bool
     public var keyboard: SendKeys.Keyboard

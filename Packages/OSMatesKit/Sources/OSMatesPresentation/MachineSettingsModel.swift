@@ -22,15 +22,22 @@ public final class MachineSettingsModel {
         case shutDown, disk
         case share(String)
         case newShare
+        // What a sheet asked for, which shows why itself, and what the list did.
+        case forward, forwards
     }
 
     public struct Timing: Sendable {
         public var eventWait: Duration
         public var retry: Duration
+        // Between two reads of the guest's listening ports while the Network pane shows.
+        public var ports: Duration
 
-        public init(eventWait: Duration = .seconds(30), retry: Duration = .seconds(2)) {
+        public init(
+            eventWait: Duration = .seconds(30), retry: Duration = .seconds(2), ports: Duration = .seconds(5)
+        ) {
             self.eventWait = eventWait
             self.retry = retry
+            self.ports = ports
         }
     }
 
@@ -110,6 +117,7 @@ public final class MachineSettingsModel {
             case shutDown
             case growDisk(UInt64)
             case isolate(IsolationNetwork)
+            case forwards(adding: [PortForward], removing: [PortForward.Key])
         }
 
         let id: UInt64
@@ -201,6 +209,9 @@ public final class MachineSettingsModel {
     public var roamingFailure: (any Error)?
     // What a running machine did with the window's last display change, when the guest did not show it (ADR-0044).
     public private(set) var displayResult: DisplayResizeResult?
+    // What the guest listens on, or why that is not known, while the Network pane shows and the guest runs (ADR-0285).
+    public private(set) var listening: ListeningPorts?
+    public private(set) var listeningProblem: (any Error)?
 
     private let service: any VirtualMachineService
     private let recordings: (any RecordingService)?
@@ -267,7 +278,7 @@ public final class MachineSettingsModel {
             switch mutation.request {
             case .setting(let change): change.apply(to: &configuration)
             case .display(let display): configuration.display = display
-            case .restart, .shutDown, .growDisk, .isolate: break
+            case .restart, .shutDown, .growDisk, .isolate, .forwards: break
             }
         }
         return configuration
@@ -769,6 +780,86 @@ public final class MachineSettingsModel {
     // The worker's while the machine runs, else the configuration's.
     public var forwards: [ForwardStatus] {
         info?.forwards ?? []
+    }
+
+    // The guest agent carries them, so a system without one has none (ADR-0207).
+    public var offersForwards: Bool {
+        configuration?.operatingSystem.hasGuestAgent != false
+    }
+
+    // The sheet's check as the person types; osmatesd checks the forward again, with those of other machines.
+    public func checkForward(_ draft: ForwardDraft, replacing key: PortForward.Key? = nil) -> ForwardCheck {
+        guard !draft.hostPort.isEmpty, !draft.guestPort.isEmpty else { return .blank }
+        guard let hostPort = UInt16(draft.hostPort), hostPort > 0 else {
+            return .refused(.invalidPort(draft.hostPort))
+        }
+        guard let guestPort = UInt16(draft.guestPort), guestPort > 0 else {
+            return .refused(.invalidPort(draft.guestPort))
+        }
+        let guest = draft.guest.isEmpty ? .localhost : ForwardTarget(draft.guest)
+        guard let guest else { return .refused(.notAGuestAddress(draft.guest)) }
+        let forward = PortForward(
+            transport: draft.transport, hostPort: hostPort, guest: guest, guestPort: guestPort)
+        do {
+            try PortForward.validate(forwards.map(\.forward).filter { $0.key != key } + [forward])
+        } catch {
+            return .refused(error)
+        }
+        return .forward(forward)
+    }
+
+    // True once osmatesd took it, which closes the sheet: a Mac port in use is only known then.
+    public func setForward(_ forward: PortForward, replacing key: PortForward.Key? = nil) async -> Bool {
+        let removing = key.map { $0 == forward.key ? [] : [$0] } ?? []
+        return await enqueue(.forwards(adding: [forward], removing: removing), field: .forward)
+    }
+
+    public func removeForwards(_ keys: Set<PortForward.Key>) async {
+        let removing = forwards.map(\.forward.key).filter(keys.contains)
+        guard !removing.isEmpty else { return }
+        await enqueue(.forwards(adding: [], removing: removing), field: .forwards)
+    }
+
+    // MARK: - Listening ports (ADR-0285)
+
+    // Its agent answered in this run, and the guest is not paused.
+    public var readsListeningPorts: Bool {
+        offersForwards && info?.status.state == .running && info?.agent?.guest != nil
+    }
+
+    // Reads them until cancelled, each once the one before was answered.
+    public func followListeningPorts() async {
+        guard readsListeningPorts else {
+            listening = nil
+            listeningProblem = nil
+            return
+        }
+        while !Task.isCancelled {
+            do {
+                let ports = try await service.listeningPorts(in: machine)
+                guard !Task.isCancelled else { return }
+                listening = ports
+                listeningProblem = nil
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                listening = nil
+                listeningProblem = error
+            }
+            try? await Task.sleep(for: timing.ports)
+        }
+    }
+
+    // The forward that reaches a listening port already.
+    public func forward(to port: ListeningPort) -> PortForward? {
+        forwards.map(\.forward).first(where: port.isReached(by:))
+    }
+
+    public func draft(for port: ListeningPort) -> ForwardDraft {
+        ForwardDraft(
+            hostPort: String(PortForward.suggestedHostPort(for: port.port, besides: forwards.map(\.forward))),
+            guestPort: String(port.port), guest: port.guest)
     }
 
     // MARK: - Sharing (ADR-0043, ADR-0045)
@@ -1383,6 +1474,9 @@ public final class MachineSettingsModel {
                 if !report.failed.isEmpty {
                     failure = IsolationLeftOn(report.failed)
                 }
+                answer = try await service.info(of: machine.description)
+            case .forwards(let adding, let removing):
+                _ = try await service.changeForwards(of: machine.description, adding: adding, removing: removing)
                 answer = try await service.info(of: machine.description)
             }
             errors[mutation.field] = nil

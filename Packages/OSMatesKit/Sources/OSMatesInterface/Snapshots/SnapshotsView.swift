@@ -89,7 +89,7 @@ public struct SnapshotsView: View {
         }
         .plainToolbar()
         .inspector(isPresented: $isInspectorShown) {
-            SnapshotInspector(model: model, revert: revert)
+            SnapshotInspector(model: model, revert: revert, delete: delete)
                 .inspectorColumnWidth(min: 220, ideal: 280, max: 420)
         }
         .toolbar { toolbar }
@@ -100,17 +100,17 @@ public struct SnapshotsView: View {
             RenameSnapshotSheet(model: model, snapshot: record)
         }
         .alert(
-            model.failure.map { SnapshotWords.failureTitle($0.action, machine: model.name) } ?? "",
+            model.failure.map { SnapshotWords.failureTitle($0, machine: model.name) } ?? "",
             isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }),
             presenting: model.failure
         ) { failure in
             Button(String(localized: "OK", bundle: .module), role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
             ForEach(model.actions(of: failure), id: \.self) { action in
-                Button(action.title()) { Task { await model.perform(action) } }
+                Button(action.title()) { Task { await model.perform(action, for: failure) } }
             }
         } message: { failure in
-            Text(verbatim: Explanation(failure.error).shown.description)
+            Text(verbatim: SnapshotWords.failureMessage(failure))
         }
         .quickLookPreview($previewURL)
         // Quick Look closed its panel: its copy goes.
@@ -160,12 +160,12 @@ public struct SnapshotsView: View {
         }
     }
 
-    private func delete(_ details: SnapshotDetails) {
+    private func delete(_ snapshots: [SnapshotDetails]) {
         Task {
-            guard await host.ask(SnapshotQuestion(words: SnapshotWords.delete(details), button: .destructive)) else {
+            guard await host.ask(SnapshotQuestion(words: SnapshotWords.delete(snapshots), button: .destructive)) else {
                 return
             }
-            await model.delete(details.record)
+            await model.delete(snapshots.map(\.id))
         }
     }
 

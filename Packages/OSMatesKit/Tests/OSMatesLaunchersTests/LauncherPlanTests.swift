@@ -61,6 +61,24 @@ import Testing
         #expect(plan.writes.first?.replacing == "Notepad")
     }
 
+    // The files an app opens (ADR-0283): nil while the guest is asked keeps those a launcher has.
+    @Test func otherFileTypesWriteTheLauncherAgain() {
+        let types = [LauncherFileType(name: "txt", leads: true)]
+        func plan(_ claims: [String: [LauncherFileType]]?, _ current: LauncherRecord) -> LauncherPlan {
+            LauncherPlan(
+                machine: machine, apps: [notepad], types: claims, current: [current], icons: [notepad.icon],
+                build: "b1")
+        }
+        var opening = record(notepad)
+        opening.types = types
+        #expect(plan([notepad.id: types], record(notepad)).writes.map(\.types) == [types])
+        #expect(plan([notepad.id: types], opening).isEmpty)
+        #expect(plan(nil, opening).isEmpty)
+        #expect(plan([:], opening).writes.map(\.types) == [[]])
+        opening.build = "b0"
+        #expect(plan(nil, opening).writes.map(\.types) == [types])
+    }
+
     @Test func anAppThatLeftLosesItsLauncher() {
         let plan = LauncherPlan(
             machine: machine, apps: [paint], current: [record(notepad), record(paint)], icons: [paint.icon],

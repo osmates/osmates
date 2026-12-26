@@ -177,7 +177,7 @@ public struct AppsOnlyState {
     var shown: (width: Int, height: Int)?
     var requested: (width: Int, height: Int)?
     var silentAt: ContinuousClock.Instant?
-    var opening: String?
+    var opening: SeamlessOpening?
 
     public internal(set) var reports: [Host: [UInt64: AppWindowReport]] = [:]
     var sent: [Host: [AppWindowSpec]] = [:]
@@ -266,10 +266,10 @@ public struct AppsOnlyState {
         return nil
     }
 
-    // `opening`: an app the worker opens once it is on, unless it has windows, which come to the front.
-    public mutating func start(_ conditions: Conditions, opening: String? = nil, at now: ContinuousClock.Instant)
-        -> [Effect]
-    {
+    // `opening`: what the launcher the person started wants once it is on.
+    public mutating func start(
+        _ conditions: Conditions, opening: SeamlessOpening? = nil, at now: ContinuousClock.Instant
+    ) -> [Effect] {
         guard phase == .off else {
             guard let opening else { return [.settled] }
             self.opening = opening
@@ -484,10 +484,12 @@ public struct AppsOnlyState {
         return [.resizeDisplay(width: size.width, height: size.height, scale: conditions.scale)]
     }
 
-    // The app the view was asked to open: opened once its windows are known, or its windows come forward.
+    // The app the view was asked to open, unless its files come: opened once its windows are known, or its windows come
+    // forward.
     private mutating func openIfAsked(at now: ContinuousClock.Instant) -> [Effect] {
-        guard phase == .on, let app = opening, let list else { return [] }
+        guard phase == .on, let list, let asked = opening else { return [] }
         opening = nil
+        guard case .app(let app) = asked else { return [] }
         let windows = SeamlessPolicy.shown(list).filter { self.app(of: $0) == app }
         guard !windows.isEmpty else { return [.openApp(app)] }
         pendingFront.formUnion(windows.filter { $0.state != .minimized }.map(\.handle))

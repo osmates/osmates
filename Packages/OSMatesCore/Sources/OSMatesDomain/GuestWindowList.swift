@@ -241,6 +241,14 @@ public struct GuestWindowActResult: Codable, Hashable, Sendable {
 }
 
 // Where a machine's apps-only view stands, as the CLI, MCP and the library show it (ADR-0249 point 2).
+// What a launcher the person started wants of the view once it is on.
+public enum SeamlessOpening: Codable, Hashable, Sendable {
+    // Its app opens, or the app's windows come to the front.
+    case app(String)
+    // Its files are to come over its session, and open the app themselves (ADR-0283).
+    case files(app: String)
+}
+
 public struct SeamlessState: Codable, Hashable, Sendable {
     public var machine: String
     public var on: Bool

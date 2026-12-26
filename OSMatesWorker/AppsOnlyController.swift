@@ -38,6 +38,8 @@ final class AppsOnlyController {
     private var appsLoop: Task<Void, Never>?
     // Kept while the worker runs, so that leaving and showing apps only again does not sync sooner.
     private var launcherSyncs = AppsOnlyApps.LauncherSyncs()
+    // The files a launcher sent, by its app, until the guest's desktop is there to open them on.
+    private var waitingFiles: [String: [OpenedFiles.Handed]] = [:]
     // Whether an app window was key when the machine window last heard, for the clipboard.
     private var toldKey = false
     // The name in the question, for the alert when it failed.
@@ -56,6 +58,8 @@ final class AppsOnlyController {
     private var workspaceObservers: [any NSObjectProtocol] = []
     // The menus and the toolbar follow whether it is on.
     var changed: () -> Void = {}
+    // Says why files the person opened with a launcher did not open.
+    var filesNotOpened: ([FailureReason]) async -> Void = { _ in }
     #if DEBUG
         // The guest checks' channel, which reads the frames and drives the hosts as their own events do.
         private(set) var appsOnlyCheck: AppsOnlyCheck?
@@ -98,7 +102,9 @@ final class AppsOnlyController {
         cursor.send = { [weak self] host, shape in self?.sessions[host]?.send(.cursor(shape)) }
         cursor.pixelsPerPoint = { [weak self] in Double(self?.state.layout?.scale ?? 1) }
         launchers.connected = { [weak self] session in self?.launcherConnected(session) }
-        launchers.received = { [weak self] message, session in self?.received(message, from: session) }
+        launchers.received = { [weak self] message, files, session in
+            self?.received(message, files, from: session)
+        }
         launchers.disconnected = { [weak self] session in self?.launcherDisconnected(session) }
         #if DEBUG
             appsOnlyCheck = AppsOnlyCheck(machine: model.spec.id, controller: self, log: log)
@@ -137,7 +143,7 @@ final class AppsOnlyController {
     }
 
     // osmatesd's setSeamless, and the person's: once on, or refused with the reason.
-    func request(_ on: Bool, opening: String? = nil) async -> SeamlessState {
+    func request(_ on: Bool, opening: SeamlessOpening? = nil) async -> SeamlessState {
         #if DEBUG
             appsOnlyCheck?.note("asked \(on ? "on" : "off")\(opening.map { ", opening \($0)" } ?? "")")
         #endif
@@ -236,6 +242,7 @@ final class AppsOnlyController {
         isApplying = false
         schedule()
         followKey()
+        openWaitingFiles()
     }
 
     private func schedule() {
@@ -312,6 +319,7 @@ final class AppsOnlyController {
             frames.stop()
             desktop.hide()
             launchers.stop()
+            waitingFiles = [:]
             appsLoop?.cancel()
             appsLoop = nil
             apps = []
@@ -563,9 +571,12 @@ final class AppsOnlyController {
         run { $0.sessionEnded(app: session.app, at: .now) }
     }
 
-    private func received(_ message: HostMessage, from session: LauncherHostSession) {
+    private func received(_ message: HostMessage, _ files: [FileHandle], from session: LauncherHostSession) {
         let host = Host.launcher(app: session.app)
         guard sessions[host] === session else { return }
+        if case .open(let opened) = message {
+            return take(files, opened, for: session.app)
+        }
         received(message, from: host)
     }
 
@@ -610,7 +621,7 @@ final class AppsOnlyController {
 
     func received(_ message: HostMessage, from host: Host) {
         switch message {
-        case .hello:
+        case .hello, .open:
             break
         case .paste(let paste):
             pasted(paste, from: host)
@@ -746,6 +757,61 @@ final class AppsOnlyController {
         }
     }
 
+    // MARK: - Files opened with a launcher (ADR-0283)
+
+    private func take(_ files: [FileHandle], _ opened: [WireOpenedFile], for app: String) {
+        let system = HostFiles()
+        for (handle, file) in zip(files, opened) {
+            let path = system.path(of: HandedFile(handle: handle, name: ""))
+            let name = path.map { ($0 as NSString).lastPathComponent } ?? ""
+            waitingFiles[app, default: []].append(
+                OpenedFiles.Handed(file: HandedFile(handle: handle, name: name), isWritable: file.isWritable))
+        }
+        openWaitingFiles()
+    }
+
+    // While the desktop is covered, as when nobody is signed in, the person sees it whole and the files wait.
+    private func openWaitingFiles() {
+        guard !waitingFiles.isEmpty, state.phase == .on, state.cover == nil, state.list != nil else { return }
+        let waiting = waitingFiles
+        waitingFiles = [:]
+        for (app, files) in waiting {
+            open(files, with: app)
+        }
+    }
+
+    private func open(_ files: [OpenedFiles.Handed], with app: String) {
+        let runner = runner
+        let model = model
+        #if DEBUG
+            appsOnlyCheck?.note("opening \(files.count) files with \(app)")
+        #endif
+        Task { [weak self] in
+            await model.personUsedWindow()
+            var problems: [FailureReason]
+            do {
+                problems = try await runner.openGuestFiles(files, with: app)
+            } catch {
+                problems = [FailureReason(error)]
+            }
+            #if DEBUG
+                self?.appsOnlyCheck?.note("opened files with \(app): \(problems.map(\.description))")
+            #endif
+            guard !problems.isEmpty else { return }
+            await self?.filesNotOpened(problems)
+            self?.run { $0.filesNotOpened(app: app, at: .now) }
+        }
+    }
+
+    // For a question of the worker's: the active launcher hands the activation over, which macOS takes from it alone.
+    func comeForward() {
+        let active = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        if let launcher = sessions.first(where: { $0.key != .worker && $0.value.process == active })?.value {
+            launcher.send(.yield(to: ProcessInfo.processInfo.processIdentifier))
+        }
+        NSApp.activate()
+    }
+
     // MARK: - The guest's apps (ADR-0249 point 12)
 
     // While the view is on: a new list goes to osmatesd, which writes the launchers and says which apps have one, one
@@ -764,8 +830,10 @@ final class AppsOnlyController {
                     digest = list.digest
                     apps = list.apps
                     let on = await runner.launchersOn
+                    // Turning Drag and Drop off or on writes the launchers again, without their file types or with them.
+                    let synced = await runner.launchersOpenFiles ? list.digest + " files" : list.digest
                     guard let catalog else { continue }
-                    switch launcherSyncs.turn(digest: list.digest, on: on, at: .now) {
+                    switch launcherSyncs.turn(digest: synced, on: on, at: .now) {
                     case .done:
                         continue
                     case .at(let instant):
@@ -777,7 +845,7 @@ final class AppsOnlyController {
                     }
                     let launchers = try await runner.launchers(for: list, with: catalog)
                     guard !Task.isCancelled else { return }
-                    launcherSyncs.done(digest: list.digest, on: on)
+                    launcherSyncs.done(digest: synced, on: on)
                     run { $0.launchersChanged(launchers, at: .now) }
                 } catch {
                     guard !Task.isCancelled else { return }

@@ -62,7 +62,9 @@ struct DiagnosticsCommand: AsyncParsableCommand, JSONCommand {
         var defaultValueDescription: String { "24h" }
     }
 
-    @Argument(help: "A machine whose console and guest agent's log go in more fully.")
+    @Argument(
+        help: "A machine whose console and guest agent's log go in more fully.",
+        completion: .names(.machines))
     var machine: String?
 
     @Option(

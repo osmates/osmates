@@ -122,6 +122,10 @@ public enum AuditDetail {
         if let secureBoot = request.secureBoot {
             detail["secureBoot"] = AuditValue(secureBoot)
         }
+        // As the change of each would read (ADR-0287).
+        if !request.settings.isEmpty {
+            detail["settings"] = .list(request.settings.map { AuditValue($0.description) })
+        }
         return detail
     }
 
@@ -257,6 +261,7 @@ public enum AuditDetail {
     public static func settingChange(_ change: MachineSettingChange) -> Detail {
         switch change {
         case .rename(let name, let hostName): ["rename": .object(renamed(name: name, hostName: hostName))]
+        case .tags(let edit): ["tags": .object(["added": .texts(edit.adding), "removed": .texts(edit.removing)])]
         case .clipboard(let sharing): ["clipboard": AuditValue(sharing.rawValue)]
         case .dragAndDrop(let on): ["dragAndDrop": AuditValue(on)]
         case .appLaunchers(let on): ["appLaunchers": AuditValue(on)]
@@ -289,6 +294,7 @@ public enum AuditDetail {
         case .secureBoot(let on): ["secureBoot": AuditValue(on)]
         case .securityKey(let on): ["securityKey": AuditValue(on)]
         case .nestedVirtualization(let on): ["nestedVirtualization": AuditValue(on)]
+        case .keep: ["keep": AuditValue(true)]
         case .egress(let edit): ["egress": AuditValue(edit.description)]
         // By the disc's name, not its path (ADR-0152).
         case .disc(let change): ["disc": .object(disc(change))]
@@ -421,6 +427,7 @@ public enum AuditDetail {
         if options.basicDisplay { detail["basicDisplay"] = AuditValue(true) }
         if options.installsDrivers { detail["installsDrivers"] = AuditValue(true) }
         if options.inRecovery { detail["inRecovery"] = AuditValue(true) }
+        if options.discardsChanges { detail["discardsChanges"] = AuditValue(true) }
         return detail
     }
 
@@ -639,7 +646,7 @@ public enum AuditDetail {
                 "truncates": AuditValue(chunk.truncates)
             ]) { _, new in new }
         case .fileStatus(let path), .fileDigest(let path): ["path": AuditValue(path)]
-        case .info, .sessionState, .clipboardState: [:]
+        case .info, .sessionState, .clipboardState, .listeningPorts: [:]
         case .loginFocus(let wait): ["waitMs": AuditValue(Milliseconds(wait).count)]
         case .readClipboard(let part, _, let offset, let length):
             ["part": AuditValue(part.rawValue), "offset": AuditValue(offset), "bytes": AuditValue(length)]
@@ -693,6 +700,7 @@ public enum AuditDetail {
         case .setClipboard: "setClipboard"
         case .accessibilityTree: "accessibilityTree"
         case .elementAction: "elementAction"
+        case .listeningPorts: "listeningPorts"
         case .homeFiles(let request):
             switch request {
             case .list: "listHomeFiles"

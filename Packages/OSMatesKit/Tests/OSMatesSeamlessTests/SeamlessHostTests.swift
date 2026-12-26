@@ -205,13 +205,15 @@ import XPC
 @Suite(.timeLimit(.minutes(1))) struct XPCSeamlessTransportTests {
     final class Worker: Sendable {
         let received = Mutex<[HostMessage]>([])
+        let files = Mutex<[FileHandle]>([])
         let session = Mutex<XPCSession?>(nil)
 
         func listen() -> XPCListener {
             XPCListener { [self] request in
                 let (decision, accepted) = request.accept { (dictionary: XPCDictionary) -> XPCDictionary? in
-                    if let message = try? HostMessage(dictionary) {
-                        self.received.withLock { $0.append(message) }
+                    if let decoded = try? HostMessage.decoded(from: dictionary) {
+                        self.received.withLock { $0.append(decoded.message) }
+                        self.files.withLock { $0 += decoded.files }
                     }
                     return nil
                 }
@@ -227,6 +229,40 @@ import XPC
             guard ContinuousClock.now < deadline else { throw CancellationError() }
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    // What the person opened reaches the worker as an open file, writable where the person may write it.
+    @Test(.timeLimit(.minutes(1))) func openedFilesReachTheWorker() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (mine, readOnly) = (folder.appending(path: "mine.txt"), folder.appending(path: "read-only.txt"))
+        try Data("mine".utf8).write(to: mine)
+        try Data("theirs".utf8).write(to: readOnly)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
+        let worker = Worker()
+        let listener = worker.listen()
+        defer { listener.cancel() }
+        _ = NSApplication.shared
+        let host = SeamlessHost(
+            transport: XPCSeamlessTransport(endpoint: listener.endpoint),
+            hello: SeamlessHost.Hello(build: "b", app: "a", opened: true))
+        try host.start()
+        defer { host.stop() }
+
+        let files = FilesToOpen()
+        #expect(files.isEmpty && files.add([mine, readOnly, folder.appending(path: "gone.txt")]))
+        #expect(!files.add([URL(string: "https://example.com")!]))
+        #expect(!files.add(Array(repeating: mine, count: WireLimits.openedFiles)))
+        #expect(files.send(over: host) == ["gone.txt"])
+        #expect(files.isEmpty)
+
+        try await Self.eventually { worker.files.withLock { $0.count } == 2 }
+        #expect(
+            worker.received.withLock { $0.last }
+                == .open([WireOpenedFile(isWritable: true), WireOpenedFile(isWritable: false)]))
+        let contents = try worker.files.withLock { try $0.map { try $0.readToEnd() } }
+        #expect(contents == [Data("mine".utf8), Data("theirs".utf8)])
     }
 
     @Test(.timeLimit(.minutes(1))) func messagesCrossBothWaysInOrder() async throws {

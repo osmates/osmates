@@ -205,7 +205,10 @@ extension VirtualMachineSupervisor {
     // (ADR-0132). One with the machine identifier of a macOS machine that holds a place is refused as it would take
     // its own, and never waits in line (ADR-0176).
     public func startMachine(named name: String, options: StartOptions) async throws -> VirtualMachineStatus {
-        try await startMachine(named: name, options: options, handedOn: false)
+        if options.discardsChanges {
+            return try await startWithoutSavingChanges(name, options: options)
+        }
+        return try await startMachine(named: name, options: options, handedOn: false)
     }
 
     // A firmware update's boots: without a window, a driver pass or ADR-0094's snapshot, which the update's own
@@ -364,7 +367,7 @@ extension VirtualMachineSupervisor {
 
     // The basic display and the drivers are a Windows machine's on the engine; a throwaway clone may run on the basic
     // display, and installs nothing (ADR-0114).
-    private static func refuse(_ options: StartOptions, of machine: MachineConfiguration) throws {
+    static func refuse(_ options: StartOptions, of machine: MachineConfiguration) throws {
         guard options.basicDisplay || options.installsDrivers else { return }
         if options.basicDisplay, options.installsDrivers {
             throw ServiceError.invalidInput("A start on the basic display installs no drivers.")

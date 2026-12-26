@@ -314,6 +314,34 @@ public final class GuestAgentClient: GuestAgent {
         return reply.controllers
     }
 
+    // MARK: - Listening ports (ADR-0285)
+
+    // A program's name is the guest's words: any text, bounded and with control characters gone, only ever shown.
+    public func listeningPorts() async throws -> ListeningPorts {
+        let reply: ListeningPortsReply = try await channel.call("ports/listening", Empty())
+        guard reply.listeners.count <= ListeningPorts.maximumListeners else {
+            throw channel.violation("The agent named \(reply.listeners.count) listening sockets.")
+        }
+        var listeners: [GuestListener] = []
+        for listener in reply.listeners {
+            guard let address = IPAddress(listener.address) else {
+                throw channel.violation("The agent named an address \(GuestText.quoted(listener.address)).")
+            }
+            guard listener.port > 0 else {
+                throw channel.violation("The agent named port 0 as listening.")
+            }
+            if let program = listener.program, program.unicodeScalars.count > ListeningPorts.maximumProgram {
+                throw channel.violation("The agent named a program of \(program.unicodeScalars.count) characters.")
+            }
+            let program = listener.program.map(GuestText.printable) ?? ""
+            listeners.append(
+                GuestListener(
+                    address: address, port: listener.port, program: program.isEmpty ? nil : program,
+                    system: listener.system))
+        }
+        return ListeningPorts(listeners: listeners, truncated: reply.truncated)
+    }
+
     // At most 256 entries; an entry with a scan code outside the map, a VK outside 0x01-0xFE, other than one character
     // or a control character is dropped, and a layout not of 8 hex digits, or without a plain Space, is refused
     // (ADR-0115).
@@ -372,7 +400,8 @@ public final class GuestAgentClient: GuestAgent {
         do {
             return try GuestHostCall(
                 wireID: call.id, action: call.action, name: call.params?.name, memory: call.params?.memory,
-                snapshot: call.params?.snapshot, account: call.caller.account, accountID: call.caller.accountId,
+                snapshot: call.params?.snapshot, file: call.params?.file, account: call.caller.account,
+                accountID: call.caller.accountId,
                 processID: call.caller.process.pid, image: call.caller.process.image,
                 isAdministrator: call.caller.administrator)
         } catch {
@@ -1015,11 +1044,11 @@ public final class GuestAgentClient: GuestAgent {
         return icon
     }
 
-    public func openApp(_ id: String) async throws {
+    public func openApp(_ id: String, file: GuestAppFile?) async throws {
         guard GuestApp.isID(id) else {
             throw ServiceError.invalidGuestRequest("An app's id is 1 to 512 UTF-16 units.")
         }
-        let _: Empty = try await channel.call("apps/open", AppIDParams(id: id))
+        let _: Empty = try await channel.call("apps/open", AppOpenParams(id: id, file: file.map(AppOpenFile.init)))
     }
 
     // MARK: - Tunnels (ADR-0084)
@@ -1169,8 +1198,21 @@ private struct IconAnswer: Decodable {
     let icon: String
 }
 
-private struct AppIDParams: Encodable {
+private struct AppOpenParams: Encodable {
     let id: String
+    let file: AppOpenFile?
+}
+
+private struct AppOpenFile: Encodable {
+    var place: HomePlaceParams?
+    var path: String?
+
+    init(_ file: GuestAppFile) {
+        switch file {
+        case .place(let place): self.place = HomePlaceParams(place)
+        case .path(let path): self.path = path
+        }
+    }
 }
 
 private struct TunnelOpenParams: Encodable {
@@ -1327,6 +1369,18 @@ private struct SetLocaleParams: Encodable {
     let languages: [String]
     let locale: String
     let keyboardLayouts: [String]
+}
+
+private struct ListeningPortsReply: Decodable {
+    struct Listener: Decodable {
+        var address: String
+        var port: UInt16
+        var program: String?
+        var system: Bool
+    }
+
+    var listeners: [Listener]
+    var truncated: Bool
 }
 
 private struct USBControllersReply: Decodable {
@@ -1774,6 +1828,12 @@ private struct HostNextReply: Decodable {
             let name: String?
             let memory: Bool?
             let snapshot: String?
+            let home: String?
+            let path: String?
+
+            var file: GuestFileReference? {
+                home.map(GuestFileReference.home) ?? path.map(GuestFileReference.path)
+            }
         }
 
         struct Caller: Decodable {

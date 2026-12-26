@@ -21,6 +21,9 @@ cask "osmates" do
 
   app "OSMates.app"
   binary "#{appdir}/OSMates.app/Contents/Helpers/osmates"
+  bash_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/osmates.bash"
+  zsh_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/_osmates"
+  fish_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/osmates.fish"
 
   # Machines, keys, grants and the audit trail in ~/Library/Application Support/OSMates are never zapped.
   zap trash: [

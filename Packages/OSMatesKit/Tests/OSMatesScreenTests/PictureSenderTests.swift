@@ -45,22 +45,23 @@ import Testing
 
     private func sender(_ timing: PictureSender.Timing = PictureSender.Timing()) -> PictureSender {
         let viewer = viewer
-        let holder = Mutex<PictureSender?>(nil)
+        let (path, sent) = AsyncStream<(sequence: UInt32, arrival: Double)>.makeStream()
         let sender = PictureSender(
             display: 0, started: ScreenClock.seconds, canvas: source.canvas, timing: timing, encoder: encoders.make
         ) { outputs in
             viewer.outputs.withLock { $0 += outputs }
             guard viewer.answers.withLock({ $0 }) else { return }
             for case .frame(let frame, _) in outputs {
-                let arrival = viewer.arrival(of: frame)
-                Task {
-                    try? await Task.sleep(for: .seconds(max(0, arrival - ScreenClock.seconds)))
-                    holder.withLock { $0 }?.tell(
-                        .done(display: 0, sequence: frame.sequence, held: 0, at: ScreenClock.seconds))
-                }
+                sent.yield((frame.sequence, viewer.arrival(of: frame)))
             }
         }
-        holder.withLock { $0 = sender }
+        // One task answers all, as a task for each frame lets two answers swap on a busy Mac, which breaks the view.
+        Task {
+            for await (sequence, arrival) in path {
+                try? await Task.sleep(for: .seconds(max(0, arrival - ScreenClock.seconds)))
+                sender.tell(.done(display: 0, sequence: sequence, held: 0, at: ScreenClock.seconds))
+            }
+        }
         return sender
     }
 
@@ -144,6 +145,7 @@ import Testing
         #expect(numbers == numbers.sorted(), "\(numbers)")
         #expect(Double(Set(numbers).count) <= seconds * 5e6 / (40_000 * 8) + 12, "\(numbers) in \(seconds) s")
         #expect(viewer.frames.map(\.frame.sequence) == Array(1...UInt32(viewer.frames.count)))
+        #expect(!viewer.isBroken)
         await sender.end()
     }
 

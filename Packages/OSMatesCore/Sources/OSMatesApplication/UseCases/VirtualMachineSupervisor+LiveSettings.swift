@@ -219,6 +219,15 @@ extension VirtualMachineSupervisor {
             try await rename(configuration, name: newName, hostName: hostName)
             return nil
         }
+        // So do their tags, which the guest and the worker never see (ADR-0284).
+        if case .tags(let edit) = change {
+            try await tag(configuration, edit)
+            return nil
+        }
+        if case .keep = change {
+            try await keep(configuration)
+            return nil
+        }
         if let configuration {
             try await refuseTemplate(configuration)
         }
@@ -429,6 +438,17 @@ extension VirtualMachineSupervisor {
             append(.settingsChanged, for: id, name: configuration?.name ?? record?.status.name ?? name)
         }
         return nil
+    }
+
+    // In the spelling the library has, so that two of its machines never show one tag twice.
+    private func tag(_ configuration: MachineConfiguration?, _ edit: MachineTagEdit) async throws {
+        guard let configuration else {
+            throw ServiceError.invalidSpecification(.machine(.fromSpecFileOnlyLive))
+        }
+        try await refuseParked(configuration)
+        let known = MachineTag.all(of: try await library.machines().compactMap(\.tags))
+        let recorded = try await library.record(.tags(edit.spelled(as: known)), for: configuration)
+        append(.settingsChanged, for: configuration.id, name: recorded.name)
     }
 
     // A name at any time; a host name while the machine is shut down, which ssh reaches at once and a Linux guest takes

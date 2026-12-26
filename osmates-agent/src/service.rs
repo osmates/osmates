@@ -140,6 +140,7 @@ pub fn install() -> io::Result<()> {
         files: &WindowsFiles,
         clock: &SystemClock,
         path: &MachineEnvironment,
+        verbs: &Classes,
         directory: &directory,
         program: &program,
         build: identity::build(),
@@ -245,6 +246,52 @@ impl install::MachinePath for MachineEnvironment {
         if result != ERROR_SUCCESS {
             return Err(io::Error::from_raw_os_error(result as i32));
         }
+        Ok(())
+    }
+}
+
+// HKEY_LOCAL_MACHINE\Software\Classes, which every account's Explorer reads.
+struct Classes;
+
+impl install::Verbs for Classes {
+    fn register(&self, program: &Path) -> io::Result<()> {
+        use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+        use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegSetKeyValueW};
+        use windows_sys::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+
+        use crate::host::open::{VERB, VERB_KEY, verb_command};
+        let command = verb_command(&program.display().to_string());
+        for (key, name, value) in [
+            (VERB_KEY.to_string(), "", VERB),
+            // One file a question.
+            (VERB_KEY.to_string(), "MultiSelectModel", "Single"),
+            (format!(r"{VERB_KEY}\command"), "", &command),
+        ] {
+            let (key, name, value) = (wide(&key), wide(name), wide(value));
+            // SAFETY: the strings are NUL-terminated, and `value` holds its bytes.
+            let result = unsafe {
+                RegSetKeyValueW(
+                    HKEY_LOCAL_MACHINE,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    install::PLAIN,
+                    value.as_ptr().cast(),
+                    (value.len() * 2) as u32,
+                )
+            };
+            if result != ERROR_SUCCESS {
+                return Err(io::Error::from_raw_os_error(result as i32));
+            }
+        }
+        // SAFETY: the event takes no items.
+        unsafe {
+            SHChangeNotify(
+                SHCNE_ASSOCCHANGED as i32,
+                SHCNF_IDLIST,
+                ptr::null(),
+                ptr::null(),
+            )
+        };
         Ok(())
     }
 }

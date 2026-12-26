@@ -19,6 +19,8 @@ public enum GuestHostAction: Codable, Hashable, Sendable {
     case snapshot(name: String?, memory: Bool)
     case revert(snapshot: String)
     case restart
+    // Open on Mac, which the worker answers itself (ADR-0283).
+    case open(GuestFileReference)
 
     public var verb: String {
         switch self {
@@ -27,13 +29,14 @@ public enum GuestHostAction: Codable, Hashable, Sendable {
         case .snapshot: "snapshot"
         case .revert: "revert"
         case .restart: "restart"
+        case .open: "open"
         }
     }
 
     // The trail records these, and only with the switch on.
     public var changesTheMachine: Bool {
         switch self {
-        case .status, .list: false
+        case .status, .list, .open: false
         case .snapshot, .revert, .restart: true
         }
     }
@@ -81,14 +84,16 @@ public struct GuestHostCall: Codable, Hashable, Sendable {
 
     // The agent's values as they came. Out of shape is a broken or hostile agent: the connection closes.
     public init(
-        wireID: String, action: String, name: String?, memory: Bool?, snapshot: String?, account: String,
-        accountID: String, processID: UInt32, image: String, isAdministrator: Bool
+        wireID: String, action: String, name: String?, memory: Bool?, snapshot: String?,
+        file: GuestFileReference? = nil, account: String, accountID: String, processID: UInt32, image: String,
+        isAdministrator: Bool
     ) throws(GuestHostCallError) {
         guard let id = GuestHostCallID(wireID) else { throw .outOfShape("an id that is not 32 hexadecimal digits") }
         for (what, value) in [("an account", account), ("an account's id", accountID), ("a program", image)]
         where value.utf8.count > GuestCaller.maximumBytes {
             throw .outOfShape("\(what) longer than \(GuestCaller.maximumBytes) bytes")
         }
+        guard file == nil || action == "open" else { throw .outOfShape("\(action) with a file") }
         let parsed: GuestHostAction
         switch action {
         case "status", "list", "restart":
@@ -104,6 +109,11 @@ public struct GuestHostCall: Codable, Hashable, Sendable {
             guard name == nil, memory == nil, let snapshot else { throw .outOfShape("a revert without its snapshot") }
             try Self.check(snapshot)
             parsed = .revert(snapshot: snapshot)
+        case "open":
+            guard name == nil, memory == nil, snapshot == nil, let file, file.isValid else {
+                throw .outOfShape("an open without its file")
+            }
+            parsed = .open(file)
         default:
             throw .outOfShape("an action OSMates does not know")
         }

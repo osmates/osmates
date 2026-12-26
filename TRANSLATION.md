@@ -58,7 +58,9 @@ comment first: it says what the text names and where it shows.
 | restore | Khôi phục |
 | undo | Hoàn tác |
 | checkpoint | mốc lưu |
-| clone | Nhân bản |
+| clone, duplicate | Nhân bản |
+| copy (a duplicate) | bản sao |
+| tag | Thẻ |
 | template | Mẫu |
 | delete | Xóa |
 | erase | Xóa |

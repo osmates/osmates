@@ -36,6 +36,7 @@ public enum OverviewWords {
             String(localized: "It is being created.", bundle: .module)
         case .compacting: String(localized: "Its disk is being compacted.", bundle: .module)
         case .moving: String(localized: "It is moving to another volume.", bundle: .module)
+        case .duplicating: String(localized: "A copy of it is being made.", bundle: .module)
         case .phase(.offline): offline(entry.volume)
         case .disc(let reason): disc(reason)
         case .noDisc: String(localized: "Its drive is empty.", bundle: .module)
@@ -43,6 +44,8 @@ public enum OverviewWords {
             String(localized: "A template never changes. Turn it back into a machine first.", bundle: .module)
         case .roaming(let place): away(place)
         case .roams: String(localized: "A machine that roams can’t be a template.", bundle: .module)
+        case .goesWithItsOwner:
+            String(localized: "It goes with the agent or program that started it.", bundle: .module)
         case .roamJob: String(localized: "Its checkpoint or move isn’t done yet.", bundle: .module)
         default: nil
         }

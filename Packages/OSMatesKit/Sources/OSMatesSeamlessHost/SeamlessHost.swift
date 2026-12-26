@@ -118,10 +118,10 @@ public final class SeamlessHost {
 
     // False when the message is out of the wire's bounds, as a paste too large is.
     @discardableResult
-    public func send(_ message: HostMessage) -> Bool {
+    public func send(_ message: HostMessage, files: [FileHandle] = []) -> Bool {
         guard isRunning else { return false }
         do {
-            try transport.send(message)
+            try transport.send(message, files: files)
             return true
         } catch {
             Self.logger.error("The window host dropped a message: \(error, privacy: .public)")

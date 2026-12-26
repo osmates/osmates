@@ -389,7 +389,8 @@ let supervisor = VirtualMachineSupervisor(
     policy: policy,
     networkRecords: FileNetworkRecordStore(),
     releases: releases,
-    renderServers: renderServers
+    renderServers: renderServers,
+    listening: LoopbackListeners()
 )
 // A recording copies its machine's egress log lines from the folder the workers write them to (ADR-0101 point 17).
 let recorder = SessionRecorder(
@@ -673,8 +674,8 @@ let launcherService: LauncherService?
 do {
     launcherService = try LauncherService(
         launchers: launchers,
-        open: { id, app, opened in
-            try await supervisor.seamlessEndpoint(forLauncherOf: id, app: app, opened: opened)
+        open: { id, app, opening in
+            try await supervisor.seamlessEndpoint(forLauncherOf: id, app: app, opening: opening)
         },
         log: { launcherLogger.notice("\($0, privacy: .public)") })
 } catch {

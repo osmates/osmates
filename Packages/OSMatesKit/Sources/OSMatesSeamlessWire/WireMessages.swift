@@ -160,6 +160,18 @@ public enum HostMessage: Codable, Hashable, Sendable {
     case forceQuit
     case released(slot: Int, number: UInt64)
     case leave
+    // Files the person opened with the launcher, whose descriptors ride beside the message in the same order
+    // (ADR-0283).
+    case open([WireOpenedFile])
+}
+
+public struct WireOpenedFile: Codable, Hashable, Sendable {
+    // Whether its descriptor also writes.
+    public var isWritable: Bool
+
+    public init(isWritable: Bool) {
+        self.isWritable = isWritable
+    }
 }
 
 public struct HostWindowSpec: Codable, Hashable, Sendable {
@@ -243,7 +255,9 @@ public enum WorkerMessage: Codable, Hashable, Sendable {
 
 // A launcher's one request to osmatesd, on its launcher service.
 public enum LauncherRequest: Codable, Hashable, Sendable {
-    case connect(machine: String, app: String, build: String, opened: Bool)
+    // `files`: the person opened files with it, so the worker opens those and not the app alone. A launcher written
+    // before ADR-0283 leaves it out.
+    case connect(machine: String, app: String, build: String, opened: Bool, files: Bool? = nil)
 }
 
 public enum LauncherAnswer: Codable, Hashable, Sendable {
@@ -258,6 +272,7 @@ public enum WireKeys {
     public static let message = "m"
     public static let surface = "s"
     public static let endpoint = "e"
+    public static let files = "f"
     public static let launcherService = "com.osmates.OSMates.Daemon.launcher"
     public static let machineInfoKey = "OSMatesMachine"
     public static let appInfoKey = "OSMatesApp"

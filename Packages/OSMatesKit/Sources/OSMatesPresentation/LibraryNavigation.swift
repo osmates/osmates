@@ -45,8 +45,28 @@ public final class LibraryNavigation {
             // A scope's search goes with it: the machines' would keep hiding the sidebar's rows while the field edits
             // another destination's.
             if scope != left {
-                library.searchText = ""
+                library.clearSearch()
                 destinationSearch = ""
+            }
+        }
+    }
+
+    // The sidebar's. Only machines go together: with several rows the machines stay, and Command-A selects them all
+    // (ADR-0284).
+    public var selectedItems: Set<SidebarItem> {
+        get {
+            library.selectedMachines.isEmpty
+                ? Set([library.destination].compactMap(\.self)) : Set(library.selectedMachines.map(SidebarItem.machine))
+        }
+        set {
+            let machines = Set(newValue.compactMap(\.machine))
+            if machines.count > 1 {
+                if scope != .machines { selection = nil }
+                library.selectedMachines = machines
+            } else if let machine = machines.first {
+                selection = .machine(machine)
+            } else {
+                selection = newValue.first { $0 != library.destination } ?? newValue.first
             }
         }
     }
@@ -95,6 +115,8 @@ public final class LibraryNavigation {
         if updatePending { return .updatePending }
         if !serviceRegistered || library.connectionProblem != nil { return .unavailable }
         if !library.isLoaded { return .loading }
+        let several = library.selectedItems
+        if several.count > 1 { return .machines(several) }
         switch selection {
         case .machine(let id)?:
             if let entry = library.item(id) {
@@ -123,6 +145,7 @@ public enum LibraryDetail: Hashable, Sendable {
     case loading
     case machine(LibraryEntry, LibraryNavigation.MachineView)
     case creation(LibraryEntry)
+    case machines([LibraryEntry])
     case destination(SidebarItem)
     case remoteMac(RemoteMacsModel.Mac)
     case noMachines

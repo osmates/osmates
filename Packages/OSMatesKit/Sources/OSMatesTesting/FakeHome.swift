@@ -11,6 +11,7 @@ public struct FakeHome: Sendable {
     // Refuses writes once a part is this long.
     public var room = Int.max
     public private(set) var requests: [HomeFileRequest] = []
+    public private(set) var changes: [HomeFileChange] = []
 
     public static let modified = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -34,7 +35,7 @@ public struct FakeHome: Sendable {
             return .page(HomeFilePage(items: Array(rest.prefix(limit)), hasMore: rest.count > limit))
         case .read(_, let offset, let length, let version):
             guard let data = files[path] else { return .refused(.noSuchFile) }
-            let current = "v\(data.hashValue.magnitude)"
+            let current = Self.version(of: data)
             guard version == nil || version == current else { return .refused(.changed) }
             let start = min(Int(clamping: offset), data.count)
             return .chunk(
@@ -67,6 +68,36 @@ public struct FakeHome: Sendable {
             parts[path + "/" + upload] = nil
             return .done
         }
+    }
+
+    mutating func change(_ change: HomeFileChange) throws -> String? {
+        changes.append(change)
+        if let refusal { throw refusal }
+        switch change {
+        case .folder(let place):
+            files[Self.path(of: place) + "/"] = Data()
+            return nil
+        case .remove(let place, let version):
+            let path = Self.path(of: place)
+            guard let data = files[path] else { throw HomeFileRefusal.noSuchFile }
+            guard Self.version(of: data) == version else { throw HomeFileRefusal.changed }
+            files[path] = nil
+            return nil
+        case .replace(let place, let upload, let version):
+            let path = Self.path(of: place)
+            let folder = path.split(separator: "/").dropLast().joined(separator: "/")
+            guard let data = files[path] else { throw HomeFileRefusal.noSuchFile }
+            guard Self.version(of: data) == version, let part = parts[folder + "/" + upload] else {
+                throw HomeFileRefusal.changed
+            }
+            parts[folder + "/" + upload] = nil
+            files[path] = part
+            return Self.version(of: part)
+        }
+    }
+
+    public static func version(of data: Data) -> String {
+        "v\(data.hashValue.magnitude)"
     }
 
     private static func path(of place: HomePlace) -> String {

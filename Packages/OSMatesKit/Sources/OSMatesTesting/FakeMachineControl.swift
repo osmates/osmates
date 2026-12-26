@@ -667,6 +667,7 @@ public final class FakeMachineControl: MachineControl {
         case .homeFiles(let request): return .homeFiles(try await guest.homeFiles(request))
         case .info: return .info(try await guest.info())
         case .sessionState: return .session(try await guest.sessionState())
+        case .listeningPorts: return .listeningPorts(try await guest.listeningPorts())
         case .loginFocus(let wait): return .loginFocus(try await guest.loginFocus(waiting: wait))
         case .accessibilityTree(let read):
             let pending = try elementReads.withLock { try $0.begin(read, now: .now) }
@@ -1361,13 +1362,13 @@ public final class FakeMachineControl: MachineControl {
 
     // What a worker answers of a Windows machine's apps alone: each request in turn, the state it leaves, a refusal,
     // and the endpoint it hands a launcher (ADR-0249).
-    public let seamlessRequests = Mutex<[(on: Bool, opening: String?)]>([])
+    public let seamlessRequests = Mutex<[(on: Bool, opening: SeamlessOpening?)]>([])
     public let seamlessEndpoints = Mutex<[(app: String?, opened: Bool)]>([])
     public let seamless = Mutex(SeamlessState(machine: "", on: false, windows: 0, apps: 0))
     public let seamlessRefusal = Mutex<FailureReason?>(nil)
     public let seamlessEndpointValue = Mutex<SeamlessEndpoint?>(nil)
 
-    public func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState {
+    public func setSeamless(_ on: Bool, opening: SeamlessOpening?) async throws -> SeamlessState {
         seamlessRequests.withLock { $0.append((on, opening)) }
         let refusal = seamlessRefusal.withLock { $0 }
         return seamless.withLock { state in

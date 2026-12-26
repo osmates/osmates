@@ -11,6 +11,12 @@ enum ConsoleWords {
             comment: "A console window's subtitle, when the machine wrote more than the window shows")
     }
 
+    static var gone: String {
+        String(
+            localized: "The machine was deleted", bundle: .module,
+            comment: "A console window's subtitle; what the machine wrote last still shows")
+    }
+
     static var empty: String {
         String(localized: "Nothing Written", bundle: .module, comment: "A machine's console has no text")
     }

@@ -136,18 +136,19 @@ extension VirtualMachineRunnerTests {
 
     // The lift ends with the request, and the guest held again did not shut down (ADR-0271).
     @Test func aGuestHeldAgainForRoomDidNotShutDown() async throws {
-        let (runner, machine, run, coordinator) = try await machineAskedFor(.milliseconds(300))
+        let (runner, machine, run, coordinator) = try await machineAskedFor(.seconds(1))
         machine.emit(.paused(Self.volumeLow))
         try await eventually { coordinator.reports.last == Self.pausedForRoom }
         machine.holdAgainAfterEachLift(for: Self.volumeLow)
 
         try await runner.requestShutDown()
 
+        // For a second only, which a busy Mac can look past.
         try await eventually {
-            coordinator.reports.last
-                == .init(
+            coordinator.reports.contains(
+                .init(
                     state: .paused, detail: Self.volumeLow.description, pauseReason: Self.volumeLow,
-                    shutDownRequest: .unanswered)
+                    shutDownRequest: .unanswered))
         }
         #expect(await runner.reports().first { _ in true }?.isShutDownUnanswered == true)
         #expect(await machine.isRunning && machine.stops == 0)

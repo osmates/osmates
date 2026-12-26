@@ -57,8 +57,8 @@ extension VirtualMachineToolbox {
         "Waits while two macOS machines run, Apple's limit; false refuses. Default true.")
     // osmatesd says why one outside 5 to 1440 is refused (ADR-0289).
     private static let idleSuspend = integer(
-        "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it "
-            + "resumes it.", 0...IdleSuspend.minutes.upperBound)
+        "Suspend after this many minutes without use, at least 5; 0 never. Default 30. The next call resumes it.",
+        0...IdleSuspend.minutes.upperBound)
     private static let timeLimit = integer(
         "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
         MachineTimeLimit.hours)
@@ -205,8 +205,7 @@ extension VirtualMachineToolbox {
                     "password": string(
                         "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for "
                             + "windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27."
-                            + " linux: hashed, never kept; required for a desktop, optional for a server; "
-                            + "SSH takes keys only."),
+                            + " linux: hashed, never kept; required for a desktop; SSH takes keys only."),
                     "installation_media": string(
                         "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
                             + "file instead of a download. With resume: the file again."),
@@ -214,7 +213,7 @@ extension VirtualMachineToolbox {
                         "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(
                         "windows: pro (default), home, home-single-language, pro-workstations, pro-education, "
-                            + "education or enterprise; the last four install Pro and upgrade at its first sign-in."),
+                            + "education or enterprise; the last four upgrade Pro at its first sign-in."),
                     "product_key": string(
                         "windows: the user's product key, only when they give one; required for home."),
                     "language": string(

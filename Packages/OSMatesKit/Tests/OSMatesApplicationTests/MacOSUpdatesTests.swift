@@ -494,6 +494,29 @@ import Testing
         #expect(result.snapshot?.name == "Before macOS 27.2")
     }
 
+    // The agent goes away once more as it is asked for the version.
+    @Test func followsASecondRestart() async throws {
+        let updates = await makeUpdates()
+        let mac = try await macOS()
+        try await library.setPassword(Self.password, of: mac)
+        try await run(mac)
+        agent.endless = [Self.program]
+
+        let job = Task { try await updates.update(machine: "mac", label: nil, install: true) }
+        try await eventually(timeout: .seconds(20), every: .milliseconds(5)) { agent.startedProcesses.count == 1 }
+        agent.end(agent.startedProcesses[0], exitCode: 0, output: Data(Self.offered.utf8))
+        try await eventually(timeout: .seconds(20), every: .milliseconds(5)) { agent.startedProcesses.count == 2 }
+        let asked = agent.infoRequests
+        agent.operatingSystem = "macOS 27.2"
+        agent.loseAnswers(of: "guest/info")
+        agent.restartAgent()
+        agent.reconnect()
+        let result = try await job.value
+
+        #expect(result.outcome == .updated(to: try #require(MacOSVersion("27.2"))))
+        #expect(agent.infoRequests == asked + 2)
+    }
+
     // The watch leaves a machine alone while Update macOS… works on it.
     @Test func oneUpdateAtATime() async throws {
         let updates = await makeUpdates()

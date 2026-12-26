@@ -54,7 +54,7 @@
     },
     "egress": {
       "additionalProperties": false,
-      "description": "Its network access from its first boot.",
+      "description": "Its network access.",
       "properties": {
         "allow": {
           "description": "allowlist's rules, such as \"example.com\" or \"preset:packages\".",
@@ -97,7 +97,7 @@
       "type": "string"
     },
     "installation_media": {
-      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its copy. macos: an IPSW file instead of the newest macOS. With resume: the file again.",
+      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW file instead of a download. With resume: the file again.",
       "type": "string"
     },
     "keyboard": {
@@ -109,7 +109,7 @@
       "type": "string"
     },
     "macos_version": {
-      "description": "macos: an official release instead of the newest, such as 26.6.2; a wrong one's error lists them.",
+      "description": "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them.",
       "type": "string"
     },
     "memory_gib": {
@@ -157,7 +157,7 @@
       "type": "string"
     },
     "user_data": {
-      "description": "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config document, applied at the first boot with the account and agent OSMates sets up.",
+      "description": "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config document, applied at the first boot beside OSMates' own.",
       "maxLength": 1048576,
       "type": "string"
     },

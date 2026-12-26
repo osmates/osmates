@@ -18,7 +18,10 @@ final class VirtioDriver {
 
     let memory: GuestMemory
     let interrupts = Interrupts()
-    private(set) var device: VirtioPCIFunction?
+    private(set) var device: VirtioPCIFunction? {
+        didSet { oldValue.map { replaced.append($0) } }
+    }
+    private var replaced: [VirtioPCIFunction] = []
     // The BAR and offset where the structures start, as the common configuration's capability tells (4.1.4.3).
     private(set) var structuresBAR = 0
     private(set) var structures: UInt64 = 0
@@ -51,8 +54,10 @@ final class VirtioDriver {
     }
 
     deinit {
-        // A resume may have left work that still reads this memory.
-        (device as? VirtioGPU)?.finishWork()
+        // A resume may have left work that still reads this memory, also of a device a restored one took the place of.
+        for case let gpu as VirtioGPU in replaced + [device] {
+            gpu.finishWork()
+        }
         memory.pointer.deallocate()
     }
 

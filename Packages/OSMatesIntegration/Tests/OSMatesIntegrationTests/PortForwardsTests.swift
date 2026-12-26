@@ -137,6 +137,16 @@ extension IntegrationTests {
             }
             try await waitForGuestPort(5300, udp: true, in: name, environment)
 
+            // The guest's ports with their programs, before anything listens on the Mac for them (ADR-0285).
+            let found = try environment.listeningPorts(of: name)
+            for port in [UInt16(8000), 9000, 9001, 8080] {
+                let row = try #require(found.ports.first { $0.port == port }, "\(port) in \(found.ports)")
+                #expect(row.guest == .localhost && row.program?.hasPrefix("python3") == true, "\(row)")
+            }
+            #expect(found.ports.first { $0.port == 8081 }?.guest == ForwardTarget(address))
+            #expect(found.ports.contains { $0.port == 22 } && !found.ports.contains { $0.port == 5300 })
+            #expect(LoopbackClient.refuses("127.0.0.1", port: 8000), "seeing a port opens nothing")
+
             let listed = try set(
                 name, "--forward", "18000:8000", "--forward", "18001:[::1]:9000", "--forward", "18002:8080",
                 "--forward", "18003:\(address):8081", "--forward", "15300:5300/udp", environment: environment)
@@ -309,6 +319,32 @@ extension IntegrationTests {
             #expect(!text(info).contains("18004"), "\(text(info))")
         }
 
+        // An agent that may only look gets the forwards and the guest's ports, and nobody is asked (ADR-0285).
+        @Test(.timeLimit(.minutes(10))) func listsThroughMCP() async throws {
+            let environment = try #require(environment)
+            let name = try machine("ports-look", in: environment)
+            defer { environment.remove(name) }
+            try serve(Self.tcpEcho("AF_INET", "127.0.0.1", 8000), in: name, environment)
+            try await waitForGuestPort(8000, in: name, environment)
+            _ = try set(name, "--forward", "18004:22", environment: environment)
+            try environment.allowAgents(on: name, viewOnly: true)
+            let session = try MCPSession(environment: environment, machine: name, allowing: false)
+            defer { session.close() }
+
+            let result = try session.call("vm_forward", ["vm": name])
+
+            let text = MCPSession.text(of: result)
+            #expect(text.contains("tcp 18004 to localhost:22 in the guest: listening"), "\(text)")
+            let structured = try #require(result["structuredContent"] as? [String: Any], "\(text)")
+            #expect((structured["forwards"] as? [Any])?.count == 1, "\(structured)")
+            let ports = try #require(
+                (structured["listening"] as? [String: Any])?["ports"] as? [[String: Any]], "\(text)")
+            let row = try #require(ports.first { $0["port"] as? Int == 8000 }, "\(ports)")
+            let program = try #require((row["program"] as? [String: Any])?["guestData"] as? String, "\(row)")
+            #expect(program.hasPrefix("python3") && text.contains("<guest-data>\(program)</guest-data>"), "\(text)")
+            #expect(LoopbackClient.refuses("127.0.0.1", port: 8000), "seeing a port opens nothing")
+        }
+
         // `osmates ssh` and its stderr, which says when it went through the guest agent.
         func ssh(_ name: String, _ environment: IntegrationEnvironment) throws -> (status: Int32, errors: String) {
             let finished = try IntegrationEnvironment.finished(
@@ -353,5 +389,12 @@ extension IntegrationTests {
             #expect(errors.contains("through its guest agent"), "\(errors)")
             print("ssh went through the agent \(ContinuousClock.now - started) after the start, with the link down.")
         }
+    }
+}
+
+extension IntegrationEnvironment {
+    func listeningPorts(of machine: String) throws -> ListeningPorts {
+        try PublishedJSON.decoder().decode(
+            ListeningPorts.self, from: Data(try run(cli, "vm", "ports", machine, "--json").utf8))
     }
 }

@@ -52,6 +52,16 @@ struct MachineSettingsNetworkWordsTests {
         #expect(MachineSettingsWords.network(MachineReach.Network(mode: .blocked, rules: 0)) == "Blocked")
     }
 
+    @Test func aPortSaysItsAddressWhenItIsNotLocalhost() throws {
+        let address = try #require(IPAddress("192.168.64.5"))
+        #expect(MachineSettingsWords.listeningAt(ListeningPort(port: 3000)) == "3000")
+        #expect(MachineSettingsWords.listeningAt(ListeningPort(port: 3000, guest: nil)) == "3000")
+        #expect(
+            MachineSettingsWords.listeningAt(ListeningPort(port: 3000, guest: .address(address)))
+                == "192.168.64.5:3000")
+        #expect(MachineSettingsWords.forward(ListeningPort(port: 13_000)) == "Forward Port 13000…")
+    }
+
     @Test func forwardsSayBothEnds() {
         let forward = PortForward(hostPort: 8080, guestPort: 80)
         #expect(MachineSettingsWords.forwardFrom(forward) == "localhost:8080")

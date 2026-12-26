@@ -291,4 +291,5 @@ and 0137 to 0140 were never used.
 | 0282 | [One yes for each machine, and after it only what crosses into the Mac or can't be undone asks](0282-one-yes-for-each-machine.md) | accepted |
 | 0283 | [A Mac's file opens in a Windows app, and a file in Windows in a Mac app](0283-files-open-on-both-sides-of-a-windows-machine.md) | accepted |
 | 0284 | [The library duplicates a machine, tags machines, and acts on several at once](0284-duplicate-tags-and-several-machines.md) | proposed |
+| 0285 | [The guest agent lists the guest's listening ports when asked, and a forward still starts only by request](0285-listening-ports-of-a-guest.md) | accepted |
 | 0286 | [A start without saving changes runs a temporary copy, and several snapshots are deleted at once](0286-a-start-without-saving-changes.md) | proposed |

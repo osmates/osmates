@@ -162,8 +162,7 @@ mod server {
         SECURITY_DESCRIPTOR_REVISION, SYSTEM_MANDATORY_LABEL_NO_WRITE_UP,
     };
     use windows_sys::Win32::System::Threading::{
-        CreateEventW, GetCurrentThread, OpenProcess, OpenThreadToken, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW, WaitForSingleObject,
+        CreateEventW, GetCurrentThread, OpenThreadToken, WaitForSingleObject,
     };
 
     use super::super::{
@@ -530,32 +529,8 @@ mod server {
         if unsafe { GetNamedPipeClientProcessId(pipe.as_raw_handle(), &mut pid) } == 0 {
             return (0, String::new());
         }
-        // SAFETY: no memory requirements.
-        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-        if process.is_null() {
-            return (pid, String::new());
-        }
-        // SAFETY: OpenProcess opened the handle.
-        let process = unsafe { OwnedHandle::from_raw_handle(process) };
-        let mut name = vec![0u16; 1024];
-        let mut length = name.len() as u32;
-        // SAFETY: `name` holds `length` units.
-        if unsafe {
-            QueryFullProcessImageNameW(
-                process.as_raw_handle(),
-                PROCESS_NAME_WIN32,
-                name.as_mut_ptr(),
-                &mut length,
-            )
-        } == 0
-        {
-            return (pid, String::new());
-        }
-        let path = String::from_utf16_lossy(&name[..length as usize]);
-        (
-            pid,
-            path.rsplit('\\').next().unwrap_or_default().to_string(),
-        )
+        let path = crate::program::path(pid).unwrap_or_default();
+        (pid, crate::program::file_name(&path).to_string())
     }
 
     fn screen_user() -> Option<String> {

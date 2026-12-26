@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "ForwardTarget": {
+      "type": "string"
+    },
+    "ListeningPort": {
+      "properties": {
+        "guest": {
+          "$ref": "#/$defs/ForwardTarget"
+        },
+        "port": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "program": {
+          "type": "string"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "port",
+        "system"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/vm/ports.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "ports": {
+      "items": {
+        "$ref": "#/$defs/ListeningPort"
+      },
+      "type": "array"
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ports",
+    "truncated"
+  ],
+  "type": "object"
+}

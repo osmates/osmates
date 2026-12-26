@@ -642,7 +642,7 @@ public enum AuditDetail {
                 "truncates": AuditValue(chunk.truncates)
             ]) { _, new in new }
         case .fileStatus(let path), .fileDigest(let path): ["path": AuditValue(path)]
-        case .info, .sessionState, .clipboardState: [:]
+        case .info, .sessionState, .clipboardState, .listeningPorts: [:]
         case .loginFocus(let wait): ["waitMs": AuditValue(Milliseconds(wait).count)]
         case .readClipboard(let part, _, let offset, let length):
             ["part": AuditValue(part.rawValue), "offset": AuditValue(offset), "bytes": AuditValue(length)]
@@ -696,6 +696,7 @@ public enum AuditDetail {
         case .setClipboard: "setClipboard"
         case .accessibilityTree: "accessibilityTree"
         case .elementAction: "elementAction"
+        case .listeningPorts: "listeningPorts"
         case .homeFiles(let request):
             switch request {
             case .list: "listHomeFiles"

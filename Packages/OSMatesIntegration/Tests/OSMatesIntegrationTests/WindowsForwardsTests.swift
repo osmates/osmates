@@ -66,6 +66,12 @@ extension IntegrationTests.Windows {
                     "@(Get-NetTCPConnection -State Listen -LocalPort 8000,8001 -ErrorAction SilentlyContinue).Count"
                 ) == "2"
             }, "the echo servers listen")
+        let found = try environment.listeningPorts(of: name).ports
+        for port in [UInt16(8000), 8001] {
+            let row = try #require(found.first { $0.port == port }, "\(port) in \(found)")
+            #expect(row.guest == .localhost && row.program?.lowercased() == "powershell.exe", "\(row)")
+        }
+        #expect(found.first { $0.port == 135 }?.system == true, "\(found)")
         let forwards = [
             "18000:8000", "18001:[::1]:8001", "18007:8001", "18008:7999", "15300:5300/udp", "15302:5399/udp",
         ]

@@ -188,7 +188,8 @@ import Testing
         .waitForProcess(process: "ab", wait: .zero), .signalProcess(process: "ab", signal: .terminate),
         .releaseProcess(process: "ab"), .readFile(path: "/x", offset: 0, length: 1),
         .writeFile(GuestFileWrite(path: "/x", offset: 0, data: Data(), truncates: true)), .fileStatus(path: "/x"),
-        .fileDigest(path: "/x"), .info, .sessionState, .loginFocus(wait: .seconds(3)), .clipboardState,
+        .fileDigest(path: "/x"), .info, .sessionState, .listeningPorts, .loginFocus(wait: .seconds(3)),
+        .clipboardState,
         .readClipboard(part: .text, sequence: 1, offset: 0, length: 1),
         .stageClipboard(stage: 1, offset: 0, total: 1, data: Data("c".utf8)), .setClipboard(ClipboardSet()),
         .accessibilityTree(.tree(AccessibilityTreeRequest(), mode: .full)),
@@ -232,7 +233,7 @@ import Testing
             switch guest {
             case .startProcess, .signalProcess, .writeFile, .stageClipboard, .setClipboard, .elementAction: .change
             case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
-                .readClipboard, .accessibilityTree:
+                .readClipboard, .accessibilityTree, .listeningPorts:
                 .read
             case .homeFiles(let request): request.isWrite ? .change : .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
@@ -268,7 +269,7 @@ import Testing
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
         #expect(names.count == Self.samples.count && Self.samples.count == 179, "every request but guest, once")
-        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 24)
+        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 25)
     }
 
     @Test func recordsChangesForEveryoneAndReadsForAgentsOnly() {

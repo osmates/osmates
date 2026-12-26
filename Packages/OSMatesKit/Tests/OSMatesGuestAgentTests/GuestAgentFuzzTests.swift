@@ -373,7 +373,8 @@ enum AgentRepliesFuzz {
                 Call(name: "network/check") {
                     _ = try await $0.checkNetwork(
                         ["10.0.2.2:80", "example.com:443"], lookup: true, timeout: .seconds(1))
-                }
+                },
+                Call(name: "ports/listening") { _ = try await $0.listeningPorts() },
             ]
         case .controllers:
             [Call(name: "usb/controllers") { _ = try await $0.usbControllers() }]

@@ -44,6 +44,7 @@ import Testing
             (.homeFiles(.discard(home, upload: "0a")), .writeFiles, true),
             (.info, .observe, false),
             (.sessionState, .observe, false),
+            (.listeningPorts, .observe, false),
             (.loginFocus(wait: .seconds(3)), .observe, false),
             (.clipboardState, .observe, false),
             (.readClipboard(part: .text, sequence: 1, offset: 0, length: 10), .observe, false),

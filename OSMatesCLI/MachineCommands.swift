@@ -263,8 +263,11 @@ extension VirtualMachineCommand {
         @Flag(
             inversion: .prefixedNo,
             help: ArgumentHelp(
-                "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
-                discussion: "It needs a Mac with an M3 chip or later."))
+                "Let a Linux machine run its own hypervisor, such as KVM. Default: off.",
+                discussion: """
+                    It needs a Mac with an M3 chip or later. A Windows machine takes it, but WSL2 and Hyper-V don't \
+                    start with it yet.
+                    """))
         var nestedVirtualization: Bool?
 
         @Option(

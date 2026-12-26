@@ -59,7 +59,7 @@ build() {
 }
 build aarch64-unknown-linux-musl
 build aarch64-pc-windows-gnullvm
-MACOSX_DEPLOYMENT_TARGET=27.0 build aarch64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=26.0 build aarch64-apple-darwin
 install -m 0755 "$TARGET_DIR/aarch64-unknown-linux-musl/release/osmates-agent" "$OUTPUT/osmates-agent-linux-arm64"
 WINDOWS="$TARGET_DIR/aarch64-pc-windows-gnullvm/release/osmates-agent.exe"
 if [[ -n "$SIGNED_WINDOWS" ]]; then

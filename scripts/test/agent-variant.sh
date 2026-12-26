@@ -5,7 +5,7 @@ set -e
 scripts/build/fetch-llvm-mingw.sh .build/llvm-mingw
 scripts/build/build-pipewire-helper.sh .build/pipewire-helper
 (cd $AGENT && for target in $AGENT_TARGETS; do \
-	MACOSX_DEPLOYMENT_TARGET=27.0 cargo build --release --locked --features other-protocol --target $target \
+	MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --locked --features other-protocol --target $target \
 		--target-dir ../$AGENT_VARIANT/target || exit 1; \
 done)
 install -m 0755 $AGENT_VARIANT/target/aarch64-unknown-linux-musl/release/osmates-agent \

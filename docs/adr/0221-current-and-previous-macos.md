@@ -51,16 +51,16 @@ date: 2026-12-03
 
 ## Decision
 
-1. **The floor is macOS 26.4.** `MACOSX_DEPLOYMENT_TARGET = 26.4` in `Configs/Shared.xcconfig` is the one source:
-   both packages and the private package (`platforms: [.macOS("26.4")]`), the xcframeworks `build-virgl.sh` and
+1. **The floor is macOS 26.4.** `MACOSX_DEPLOYMENT_TARGET = 26.4` in `Configs/Shared.xcconfig` is the one source: both
+   packages and the private package (`platforms: [.macOS("26.4")]`), the xcframeworks `build-virgl.sh` and
    `build-libtpms.sh` make, and `scripts/test/metal-probe`. `LSMinimumSystemVersion` comes from the target, so
-   LaunchServices refuses the app on 26.0 to 26.3 with Apple's message. The macOS guest agent and its capture tool stay
-   at 27.0: they run in a guest. macOS 26 also runs on Intel Macs, and at a 26.4 target Xcode's standard
-   architectures add `x86_64`: `EXCLUDED_ARCHS = x86_64` in the xcconfig keeps the project's targets on Apple silicon,
-   and `make`, the release's archive and `sbom.sh` pass `EXCLUDED_ARCHS="x86_64 arm64e.x1"`, as a setting on
-   `xcodebuild`'s command line replaces the xcconfig's and is the one that reaches the packages
-   ([ADR-0220](0220-shared-framework-and-arm64e-helpers.md)). The Homebrew cask depends on `:tahoe`, as the cask DSL
-   names no minor version, and keeps `arch: :arm64`.
+   LaunchServices refuses the app on 26.0 to 26.3 with Apple's message. The macOS guest agent and its capture tool are
+   built for 26.0, as a guest can have any macOS 26 ([ADR-0292](0292-choose-the-macos-version.md)). macOS 26 also runs
+   on Intel Macs, and at a 26.4 target Xcode's standard architectures add `x86_64`: `EXCLUDED_ARCHS = x86_64` in the
+   xcconfig keeps the project's targets on Apple silicon, and `make`, the release's archive and `sbom.sh` pass
+   `EXCLUDED_ARCHS="x86_64 arm64e.x1"`, as a setting on `xcodebuild`'s command line replaces the xcconfig's and is the
+   one that reaches the packages ([ADR-0220](0220-shared-framework-and-arm64e-helpers.md)). The Homebrew cask depends on
+   `:tahoe`, as the cask DSL names no minor version, and keeps `arch: :arm64`.
 2. **The policy is the current macOS and the previous one.** When a new major ships, the floor stays where it is until
    OSMates' own numbers are reviewed each September; raising it is a new ADR, and Sparkle's `minimumSystemVersion`
    keeps an older Mac on its last build. Contributors develop on the current macOS, where every suite runs.

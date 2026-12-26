@@ -36,7 +36,8 @@ addresses of older ones:
    refused. An IPSW handed to an interrupted creation replaces the version, and a creation that has its image goes on
    after the list drops the release.
 6. **A release older than macOS 27** takes no account or regional settings from OSMates. Setup Assistant asks, and the
-   person installs the guest agent, as for an IPSW of it ([ADR-0080](0080-macos-creation-installs-guest-agent.md)).
+   person installs the guest agent, as for an IPSW of it ([ADR-0080](0080-macos-creation-installs-guest-agent.md)). The
+   agent and its capture tool are built for macOS 26.0, and CI starts both on macOS 26.
 7. **One cache.** A release has the entry of its build, so the newest and the same release chosen share a download. The
    partial file of a release in the list stays when another one downloads.
 8. **Surfaces.** A Version pop-up in New Machine, `--macos-version` of `osmates vm create`, whose values the shells

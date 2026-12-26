@@ -314,6 +314,34 @@ public final class GuestAgentClient: GuestAgent {
         return reply.controllers
     }
 
+    // MARK: - Listening ports (ADR-0285)
+
+    // A program's name is the guest's words: any text, bounded and with control characters gone, only ever shown.
+    public func listeningPorts() async throws -> ListeningPorts {
+        let reply: ListeningPortsReply = try await channel.call("ports/listening", Empty())
+        guard reply.listeners.count <= ListeningPorts.maximumListeners else {
+            throw channel.violation("The agent named \(reply.listeners.count) listening sockets.")
+        }
+        var listeners: [GuestListener] = []
+        for listener in reply.listeners {
+            guard let address = IPAddress(listener.address) else {
+                throw channel.violation("The agent named an address \(GuestText.quoted(listener.address)).")
+            }
+            guard listener.port > 0 else {
+                throw channel.violation("The agent named port 0 as listening.")
+            }
+            if let program = listener.program, program.unicodeScalars.count > ListeningPorts.maximumProgram {
+                throw channel.violation("The agent named a program of \(program.unicodeScalars.count) characters.")
+            }
+            let program = listener.program.map(GuestText.printable) ?? ""
+            listeners.append(
+                GuestListener(
+                    address: address, port: listener.port, program: program.isEmpty ? nil : program,
+                    system: listener.system))
+        }
+        return ListeningPorts(listeners: listeners, truncated: reply.truncated)
+    }
+
     // At most 256 entries; an entry with a scan code outside the map, a VK outside 0x01-0xFE, other than one character
     // or a control character is dropped, and a layout not of 8 hex digits, or without a plain Space, is refused
     // (ADR-0115).
@@ -1339,6 +1367,18 @@ private struct SetLocaleParams: Encodable {
     let languages: [String]
     let locale: String
     let keyboardLayouts: [String]
+}
+
+private struct ListeningPortsReply: Decodable {
+    struct Listener: Decodable {
+        var address: String
+        var port: UInt16
+        var program: String?
+        var system: Bool
+    }
+
+    var listeners: [Listener]
+    var truncated: Bool
 }
 
 private struct USBControllersReply: Decodable {

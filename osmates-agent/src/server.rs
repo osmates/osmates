@@ -13,8 +13,8 @@ use crate::tunnel::TUNNELS;
 use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
-    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, power, rosetta,
-    session, share, trust, usb,
+    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, ports, power,
+    rosetta, session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -44,6 +44,7 @@ const METHODS: &[&str] = &[
     "power/off",
     "guest/info",
     "network/check",
+    "ports/listening",
     "session/state",
     "login/focus",
     "clipboard/watch",
@@ -464,6 +465,7 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "power/off" => no_params(params).and_then(|()| done(power::off())),
         "guest/info" => no_params(params).and_then(|()| answer(info::read())),
         "network/check" => answer(network::check(serde_json::from_value(params)?)),
+        "ports/listening" => no_params(params).and_then(|()| answer(ports::listening())),
         "session/state" => no_params(params).and_then(|()| answer(session::read())),
         "login/focus" => answer(logon::focus(serde_json::from_value(params)?)),
         "clipboard/watch" => answer(clipboard::watch(serde_json::from_value(params)?)),
@@ -667,6 +669,7 @@ mod tests {
             "share/mount",
             "share/replay",
             "disk/grow",
+            "ports/listening",
             "usb/controllers",
             "keyboard/layout",
             "rosetta/register",
@@ -701,7 +704,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            69 + usize::from(captures) + 2 * usize::from(linux)
+            70 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -747,6 +750,7 @@ mod tests {
             ("power/off", json!({})),
             ("guest/info", json!({})),
             ("network/check", json!({ "targets": "all" })),
+            ("ports/listening", json!({})),
             ("session/state", json!({})),
             ("login/focus", json!({ "waitMs": "soon" })),
             ("clipboard/watch", json!({ "after": "now" })),

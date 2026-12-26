@@ -667,6 +667,7 @@ public final class FakeMachineControl: MachineControl {
         case .homeFiles(let request): return .homeFiles(try await guest.homeFiles(request))
         case .info: return .info(try await guest.info())
         case .sessionState: return .session(try await guest.sessionState())
+        case .listeningPorts: return .listeningPorts(try await guest.listeningPorts())
         case .loginFocus(let wait): return .loginFocus(try await guest.loginFocus(waiting: wait))
         case .accessibilityTree(let read):
             let pending = try elementReads.withLock { try $0.begin(read, now: .now) }

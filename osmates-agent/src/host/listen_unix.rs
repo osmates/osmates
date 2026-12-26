@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use super::{HOST, Host, MAX_REQUEST, REFUSED, Reply, USAGE};
 use crate::local_folder::{self, Folder};
-use crate::protocol;
+use crate::{program, protocol};
 
 #[cfg(target_os = "linux")]
 pub const FOLDER: &str = "/run/osmates-agent";
@@ -146,31 +146,14 @@ pub fn admission(uid: u32) -> Result<bool, &'static str> {
 
 // The program a pid runs, by its file's name.
 fn image(pid: u32) -> String {
+    if let Some(path) = program::path(pid) {
+        return program::file_name(&path).to_string();
+    }
     #[cfg(target_os = "linux")]
-    {
-        if let Ok(path) = std::fs::read_link(format!("/proc/{pid}/exe"))
-            && let Some(name) = path.file_name()
-        {
-            return name.to_string_lossy().into_owned();
-        }
-        std::fs::read_to_string(format!("/proc/{pid}/comm"))
-            .map(|name| name.trim_end().to_string())
-            .unwrap_or_default()
+    if let Ok(name) = std::fs::read_to_string(format!("/proc/{pid}/comm")) {
+        return name.trim_end().to_string();
     }
-    #[cfg(target_os = "macos")]
-    {
-        let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
-        // SAFETY: `buffer` holds the size passed.
-        let length = unsafe {
-            libc::proc_pidpath(pid as i32, buffer.as_mut_ptr().cast(), buffer.len() as u32)
-        };
-        if length <= 0 {
-            return String::new();
-        }
-        buffer.truncate(length as usize);
-        let path = String::from_utf8_lossy(&buffer).into_owned();
-        path.rsplit('/').next().unwrap_or_default().to_string()
-    }
+    String::new()
 }
 
 fn account(uid: u32) -> String {

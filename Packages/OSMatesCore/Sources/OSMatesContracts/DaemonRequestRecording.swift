@@ -13,7 +13,7 @@ extension DaemonRequest {
                 .setClipboard, .elementAction:
                 true
             case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
-                .readClipboard, .readOutput, .waitForProcess, .accessibilityTree:
+                .readClipboard, .readOutput, .waitForProcess, .accessibilityTree, .listeningPorts:
                 false
             case .homeFiles(let request):
                 request.isWrite

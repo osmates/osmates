@@ -721,6 +721,12 @@
         "output": "schemas/0/cli/vm/move-to.json"
       },
       {
+        "command": "vm ports",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/ports.json"
+      },
+      {
         "command": "vm rename",
         "exitStatuses": [],
         "form": "value",

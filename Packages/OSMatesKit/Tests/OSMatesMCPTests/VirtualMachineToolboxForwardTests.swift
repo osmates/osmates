@@ -52,6 +52,45 @@ extension VirtualMachineToolboxTests {
         #expect(info.contains("Forwards on the Mac's 127.0.0.1 and ::1:"), "\(info)")
     }
 
+    // The ports programs listen on come with the list, and open nothing (ADR-0285).
+    @Test func vmForwardListsWhatTheGuestListensOn() async throws {
+        try await startMachine()
+        let web = PortForward(hostPort: 8080, guestPort: 80)
+        control.forwardStatuses = [ForwardStatus(forward: web, state: .listening)]
+        control.guest.listeningPortsAnswer = ListeningPorts(
+            ports: [
+                ListeningPort(port: 80, program: "nginx"), ListeningPort(port: 3000),
+                ListeningPort(port: 135, program: "svchost.exe", system: true),
+            ], truncated: true)
+
+        let listed = try await harness.callTool("vm_forward", ["vm": "alpine"])
+
+        #expect(
+            text(listed).hasSuffix(
+                """
+                TCP ports programs in the guest listen on:
+                  80: \(GuestMarkup.inline("nginx")), forwarded from localhost:8080
+                  3000
+                  135: \(GuestMarkup.inline("svchost.exe")), part of its system
+                  More listen than the guest agent lists.
+                """), "\(text(listed))")
+        let ports = listed["structuredContent"]?["listening"]?["ports"]?.arrayValue
+        #expect(ports?.count == 3 && ports?.first?["program"]?[GuestMarkup.key] == "nginx")
+        #expect(control.appliedChanges.isEmpty)
+        let changed = try await harness.callTool("vm_forward", ["vm": "alpine", "add": ["18080:80"]])
+        #expect(changed["structuredContent"]?["listening"] == nil)
+    }
+
+    @Test func vmForwardListsForwardsOfAGuestThatDoesNotAnswer() async throws {
+        try await startMachine()
+        control.guest.listeningPortsFailure = .guestAgentUnavailable("gone")
+
+        let listed = try await harness.callTool("vm_forward", ["vm": "alpine"])
+
+        #expect(listed["isError"] != true && listed["structuredContent"]?["listening"] == nil)
+        #expect(text(listed).contains("listening ports are not known: "), "\(text(listed))")
+    }
+
     @Test func vmForwardNamesWhatIsWrongWithARule() async throws {
         try await startMachine()
 

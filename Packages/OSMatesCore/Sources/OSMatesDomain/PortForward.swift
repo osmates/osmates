@@ -238,6 +238,22 @@ public struct PortForward: Codable, Hashable, Sendable {
         return forwards
     }
 
+    // Additions first, so that a Mac port the worker cannot bind leaves the forward it was to replace. A removal goes
+    // before them when its port is added again, or when the machine would hold too many on the way.
+    public static func steps(
+        from forwards: [PortForward], adding additions: [PortForward], removing removals: [Key]
+    ) -> [MachineSettingChange] {
+        let readded = Set(additions.map(\.key)).intersection(removals)
+        var most = forwards.filter { !readded.contains($0.key) }
+        for forward in additions {
+            most = adding(forward, to: most)
+        }
+        let first = most.count > maximumPerMachine ? removals : removals.filter(readded.contains)
+        let last = most.count > maximumPerMachine ? [] : removals.filter { !readded.contains($0) }
+        return first.map(MachineSettingChange.unforward) + additions.map(MachineSettingChange.forward)
+            + last.map(MachineSettingChange.unforward)
+    }
+
     // Replaces the forward of the same key in its place.
     public static func adding(_ forward: PortForward, to forwards: [PortForward]) -> [PortForward] {
         var forwards = forwards

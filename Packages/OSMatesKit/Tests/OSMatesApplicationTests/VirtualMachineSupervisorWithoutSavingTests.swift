@@ -259,6 +259,19 @@ import Testing
         #expect(await world.store.configurations[dev.id] == dev)
     }
 
+    // The Mac's ports stay the machine's, which may start beside its copy.
+    @Test func theCopyForwardsNoPortUntilThePersonAddsOne() async throws {
+        let web = PortForward(hostPort: 18_080, guestPort: 80)
+        let dev = try await machine("dev") { $0.forwards = [web] }
+        let copy = try await runningCopy()
+        #expect(copy.forwards == nil)
+
+        _ = try await world.supervisor.changeForwards(of: "dev copy", adding: [web], removing: [])
+
+        #expect(await world.store.configurations[copy.id]?.forwards == [web])
+        #expect(await world.store.configurations[dev.id] == dev)
+    }
+
     // A Mac's identifier goes along, as iCloud and Xcode know it by it, so the two can't run at once (ADR-0176).
     @Test func aMacKeepsItsIdentifier() async throws {
         let mac = try await machine("mac", .macOS)

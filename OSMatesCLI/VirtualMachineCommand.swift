@@ -18,7 +18,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             Create.self, Import.self, Export.self, Clone.self, Rename.self, MoveTo.self, Volumes.self, Start.self,
             List.self,
             Info.self, Settings.self,
-            Disc.self, USB.self, RemountShares.self,
+            Disc.self, USB.self, Ports.self, RemountShares.self,
             Suspend.self,
             Stop.self, Restart.self, Pause.self, Resume.self, Control.self, UndoSession.self, Delete.self,
             Compact.self, UpdateMacOS.self, UpdateFirmware.self, Authorize.self, Egress.self, Isolate.self,

@@ -146,7 +146,7 @@ import Testing
                 sourcePort: 1, host: CredentialHost(name: "api.github.com"), worker: 7, machine: VirtualMachineID()),
             .startRenderServer(worker: 7, machine: VirtualMachineID()), .tpmKey(worker: 7, machine: VirtualMachineID()),
             .diskChanges(worker: 7, machine: VirtualMachineID()),
-            .launcherApps(machine: VirtualMachineID(), apps: [], digest: "d"),
+            .launcherApps(machine: VirtualMachineID(), list: GuestAppList(digest: "d", apps: [])),
             .launcherIcon(machine: VirtualMachineID(), icon: "i", pixels: Data()),
             .openLauncher(machine: VirtualMachineID(), app: "a"),
         ] {

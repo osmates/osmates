@@ -31,8 +31,8 @@ struct LauncherIdentity {
     }
 
     // Nil for the template, which names no machine or app.
-    var request: LauncherRequest? {
+    func request(withFiles files: Bool) -> LauncherRequest? {
         guard !machine.isEmpty, !app.isEmpty else { return nil }
-        return .connect(machine: machine, app: app, build: build, opened: opened)
+        return .connect(machine: machine, app: app, build: build, opened: opened, files: files)
     }
 }

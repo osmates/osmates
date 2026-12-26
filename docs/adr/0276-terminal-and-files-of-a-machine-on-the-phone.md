@@ -70,3 +70,8 @@ date: 2026-12-24
 - **A web terminal in a web view.** It is slower, and VoiceOver, the hardware keyboard and Dynamic Type would be ours to
   build.
 - **Ending the shell with its page.** A look at the files, or a swipe by accident, would end the person's work.
+
+## Amendments
+
+- Amended by [ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md) on 2026-12-26: the Windows agent adds `home/folder`, `home/remove` and `home/replace`,
+  the last two only while the file is the version the host names.

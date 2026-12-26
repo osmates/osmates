@@ -639,7 +639,7 @@ pub fn request(data: &[u8]) -> Result<Action, String> {
     let names = match &action {
         Action::Snapshot(params) => params.name.iter().collect(),
         Action::Revert(params) => vec![&params.snapshot],
-        Action::Status | Action::List | Action::Restart => Vec::new(),
+        Action::Status | Action::List | Action::Restart | Action::Open(_) => Vec::new(),
     };
     for name in names {
         assert!(
@@ -883,6 +883,27 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
     let host = |label: &str, bytes: Vec<u8>| ("agent_host_request", label.to_string(), bytes);
     let requests = [
         host("ok-list", framed(br#"{"action": "list"}"#, b"")),
+        host(
+            "ok-open-home",
+            framed(
+                br#"{"action": "open", "params": {"home": "Documents/notes.txt"}}"#,
+                b"",
+            ),
+        ),
+        host(
+            "ok-open-path",
+            framed(
+                br#"{"action": "open", "params": {"path": "Z:\\work\\notes.txt"}}"#,
+                b"",
+            ),
+        ),
+        host(
+            "bad-open-control",
+            framed(
+                br#"{"action": "open", "params": {"home": "a\u0007b"}}"#,
+                b"",
+            ),
+        ),
         host("ok-restart", framed(br#"{"action": "restart"}"#, b"")),
         host(
             "ok-revert",

@@ -26,7 +26,8 @@ import Testing
     @Test func asksForTheIconsItLacksAndWritesTheRestAtOnce() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, _) = launchers()
-        let answer = try await launchers.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
+        let answer = try await launchers.launcherApps(
+            GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
         #expect(answer.wanted == [paint.app.icon])
         #expect(answer.launchers == [notepad.app.id])
         #expect(files.files(in: "win 11") == ["Notepad"])
@@ -36,21 +37,23 @@ import Testing
 
     @Test func writesTheOthersOnceTheirIconsCame() async throws {
         let (launchers, _) = launchers()
-        let answer = try await launchers.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
+        let answer = try await launchers.launcherApps(
+            GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
         #expect(answer.wanted == [notepad.app.icon, paint.app.icon] && answer.launchers.isEmpty)
         try await launchers.launcherIcon(notepad.app.icon, pixels: notepad.pixels, of: machine.id)
         #expect(files.writes.isEmpty, "it waits for every icon the list asked for")
         try await launchers.launcherIcon(paint.app.icon, pixels: paint.pixels, of: machine.id)
         #expect(files.files(in: "win 11") == ["Notepad", "Paint"])
         #expect(files.writes.map(\.pixels) == [notepad.pixels, paint.pixels])
-        let again = try await launchers.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
+        let again = try await launchers.launcherApps(
+            GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
         #expect(again.wanted.isEmpty && again.launchers == [notepad.app.id, paint.app.id])
         #expect(files.writes.count == 2, "nothing changed, so nothing is written again")
     }
 
     @Test func takesOnlyPixelsOfTheSizeAndHashItAskedFor() async throws {
         let (launchers, _) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         await #expect(throws: ServiceError.self) {
             try await launchers.launcherIcon(notepad.app.icon, pixels: notepad.pixels.dropLast(4), of: machine.id)
         }
@@ -66,8 +69,9 @@ import Testing
             try files.saveIcon(app.pixels, hash: app.app.icon, in: machine.bundle)
         }
         let (launchers, _) = launchers()
-        _ = try await launchers.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
-        let answer = try await launchers.launcherApps([paint.app], digest: "d2", of: machine.id)
+        _ = try await launchers.launcherApps(
+            GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
+        let answer = try await launchers.launcherApps(GuestAppList(digest: "d2", apps: [paint.app]), of: machine.id)
         #expect(answer.launchers == [paint.app.id])
         #expect(files.files(in: "win 11") == ["Paint"])
         #expect(files.icons(in: machine.bundle) == [paint.app.icon])
@@ -78,7 +82,7 @@ import Testing
             try files.saveIcon(app.pixels, hash: app.app.icon, in: machine.bundle)
         }
         let (earlier, machines) = launchers(build: "b0")
-        _ = try await earlier.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
+        _ = try await earlier.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
         let (launchers, _) = launchers(build: "b1", machines: machines)
         let record = await launchers.record(machine: machine.id.description, app: paint.app.id)
         #expect(record?.build == "b0")
@@ -90,7 +94,7 @@ import Testing
     @Test func aLauncherThatFailsToBeWrittenAgainKeepsItsEarlierCopy() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (earlier, machines) = launchers(build: "b0")
-        _ = try await earlier.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await earlier.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         files.state.withLock { $0.failing = ["Notepad"] }
         let (launchers, _) = launchers(build: "b1", machines: machines)
         #expect(await launchers.rewrite(machine: machine.id) == false)
@@ -100,11 +104,11 @@ import Testing
     @Test func theSettingOffRemovesThemAndTakesNone() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, machines) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         machines.change(machine.id) { $0.launchersOn = false }
         await launchers.launchersTurnedOff(machine.id, name: machine.name)
         #expect(files.bundles.isEmpty && index() == nil && files.icons(in: machine.bundle).isEmpty)
-        let answer = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        let answer = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         #expect(answer == LauncherIconsWanted(wanted: [], launchers: []))
         #expect(await launchers.record(machine: machine.id.description, app: notepad.app.id) == nil)
     }
@@ -112,7 +116,7 @@ import Testing
     @Test func theFolderFollowsTheMachinesName() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, machines) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         machines.change(machine.id) { $0.name = "Work: PC" }
         await launchers.machineRenamed(machine.id, from: "win 11", to: "Work: PC")
         #expect(Set(files.bundles.keys) == ["Work PC"])
@@ -122,7 +126,7 @@ import Testing
     @Test func aDeletedMachineTakesItsLaunchersAlongByItsName() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, _) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         await launchers.machineDeleted(machine.id, name: machine.name)
         #expect(files.bundles.isEmpty)
     }
@@ -130,7 +134,8 @@ import Testing
     @Test func opensTheLauncherOfAnAppAndRefusesAnAppWithoutOne() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, _) = launchers()
-        _ = try await launchers.launcherApps([notepad.app, paint.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(
+            GuestAppList(digest: "d1", apps: [notepad.app, paint.app]), of: machine.id)
         try await launchers.openLauncher(of: notepad.app.id, on: machine.id)
         #expect(files.opened == ["win 11/Notepad"])
         await #expect(throws: ServiceError.self) { try await launchers.openLauncher(of: paint.app.id, on: machine.id) }
@@ -175,7 +180,7 @@ import Testing
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         try files.saveIndex(LauncherIndex(folder: "../elsewhere", launchers: [record(notepad)]), in: machine.bundle)
         let (launchers, _) = launchers()
-        let answer = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        let answer = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         #expect(answer.launchers == [notepad.app.id])
         #expect(files.bundles.keys.sorted() == ["win 11"])
         #expect(index()?.folder == "win 11")
@@ -184,10 +189,13 @@ import Testing
     @Test func aRecordIsFoundWhileALauncherIsBeingWritten() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, _) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         try files.saveIcon(paint.pixels, hash: paint.app.icon, in: machine.bundle)
         files.state.withLock { $0.held = true }
-        let writing = Task { try await launchers.launcherApps([notepad.app, paint.app], digest: "d2", of: machine.id) }
+        let writing = Task {
+            try await launchers.launcherApps(
+                GuestAppList(digest: "d2", apps: [notepad.app, paint.app]), of: machine.id)
+        }
         for _ in 0..<500 where !files.holding {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -223,12 +231,12 @@ import Testing
         }
         let machines = FakeLauncherMachines([machine, other])
         let (launchers, _) = launchers(machines: machines)
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: other.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: other.id)
         #expect(files.index(in: other.bundle)?.folder == "Win 11 2")
         #expect(files.bundles["win 11"]?["Notepad"]?.machine == machine.id)
         #expect(files.bundles["Win 11 2"]?["Notepad"]?.machine == other.id)
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: other.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: other.id)
         #expect(files.index(in: other.bundle)?.folder == "Win 11 2", "it keeps its folder")
         await launchers.machineDeleted(other.id, name: other.name)
         #expect(files.bundles["Win 11 2"] == nil)
@@ -241,7 +249,7 @@ import Testing
             try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: bundle)
         }
         let (earlier, machines) = launchers(machines: FakeLauncherMachines([machine]))
-        _ = try await earlier.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await earlier.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         let theirs = LauncherRecord(
             app: notepad.app.id, name: "Notepad", file: "Notepad 2",
             identifier: LauncherNaming.bundleIdentifier(machine: other.id, app: notepad.app.id),
@@ -254,7 +262,7 @@ import Testing
         }
         machines.add(other)
         let (launchers, _) = launchers(machines: machines)
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         #expect(index()?.folder == "win 11 2")
         #expect(files.bundles["win 11 2"]?["Notepad"]?.machine == machine.id)
         #expect(files.files(in: "win 11") == ["Notepad 2"], "only its own launcher left the shared folder")
@@ -264,7 +272,7 @@ import Testing
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         files.state.withLock { $0.strangers["win 11"] = ["Notepad"] }
         let (launchers, _) = launchers()
-        let answer = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        let answer = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         #expect(answer.launchers == [notepad.app.id])
         #expect(files.files(in: "win 11") == ["Notepad 2"])
         #expect(index()?.launchers.map(\.file) == ["Notepad 2"])
@@ -273,7 +281,7 @@ import Testing
     @Test func aChangeOfCaseAloneMovesTheFolder() async throws {
         try files.saveIcon(notepad.pixels, hash: notepad.app.icon, in: machine.bundle)
         let (launchers, machines) = launchers()
-        _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: machine.id)
+        _ = try await launchers.launcherApps(GuestAppList(digest: "d1", apps: [notepad.app]), of: machine.id)
         machines.change(machine.id) { $0.name = "Win 11" }
         await launchers.machineRenamed(machine.id, from: "win 11", to: "Win 11")
         #expect(Set(files.bundles.keys) == ["Win 11"])
@@ -283,7 +291,8 @@ import Testing
     @Test func aMachineOsmatesdDoesNotKnowIsRefused() async throws {
         let (launchers, _) = launchers()
         await #expect(throws: ServiceError.self) {
-            _ = try await launchers.launcherApps([notepad.app], digest: "d1", of: VirtualMachineID())
+            _ = try await launchers.launcherApps(
+                GuestAppList(digest: "d1", apps: [notepad.app]), of: VirtualMachineID())
         }
         #expect(await launchers.record(machine: "not an identifier", app: notepad.app.id) == nil)
     }

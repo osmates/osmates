@@ -73,6 +73,11 @@ pub trait MachinePath {
     fn write(&self, value: &str, kind: u32) -> io::Result<()>;
 }
 
+// Explorer's Open on Mac for every file (ADR-0283).
+pub trait Verbs {
+    fn register(&self, program: &Path) -> io::Result<()>;
+}
+
 // An entry names the folder as written or once expanded, whatever its case and a last backslash. Nothing is broadcast:
 // the service's session reaches no one's, and programs started with an environment built from the registry see it.
 pub fn put_on_path(path: &impl MachinePath, folder: &Path) -> io::Result<bool> {
@@ -113,20 +118,23 @@ impl Clock for SystemClock {
     }
 }
 
-pub struct Installation<'a, S, F, C, P> {
+pub struct Installation<'a, S, F, C, P, V> {
     pub service: &'a S,
     pub files: &'a F,
     pub clock: &'a C,
     pub path: &'a P,
+    pub verbs: &'a V,
     pub directory: &'a Path,
     // This executable, and its build.
     pub program: &'a Path,
     pub build: &'a str,
 }
 
-impl<S: ServiceManager, F: Files, C: Clock, P: MachinePath> Installation<'_, S, F, C, P> {
+impl<S: ServiceManager, F: Files, C: Clock, P: MachinePath, V: Verbs>
+    Installation<'_, S, F, C, P, V>
+{
     // The reason of a failure is also in update-failure.json, for the agent that serves next. A Path that cannot be
-    // changed fails nothing: the full path still works.
+    // changed fails nothing: the full path still works. Neither does Open on Mac: files still drag to the Mac.
     pub fn run(&self) -> Result<(), String> {
         self.install()?;
         if let Err(error) = put_on_path(self.path, self.directory) {
@@ -134,6 +142,9 @@ impl<S: ServiceManager, F: Files, C: Clock, P: MachinePath> Installation<'_, S, 
                 "Cannot put {} on the machine's Path: {error}",
                 self.directory.display()
             );
+        }
+        if let Err(error) = self.verbs.register(&self.directory.join(TARGET)) {
+            eprintln!("Cannot put Open on Mac in Explorer: {error}");
         }
         Ok(())
     }
@@ -341,6 +352,9 @@ mod tests {
         // The machine's Path, its type, and how often it was written.
         path: Option<(String, u32)>,
         path_writes: usize,
+        // The program Open on Mac runs, or None where Windows refuses the key.
+        verb: Option<String>,
+        refuses_verbs: bool,
     }
 
     impl Guest {
@@ -375,6 +389,7 @@ mod tests {
                 files: self,
                 clock: self,
                 path: self,
+                verbs: self,
                 directory: &directory(),
                 program: &program(),
                 build: "new build",
@@ -582,6 +597,17 @@ mod tests {
             let mut state = self.state.borrow_mut();
             state.path = Some((value.to_string(), kind));
             state.path_writes += 1;
+            Ok(())
+        }
+    }
+
+    impl Verbs for Guest {
+        fn register(&self, program: &Path) -> io::Result<()> {
+            let mut state = self.state.borrow_mut();
+            if state.refuses_verbs {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            state.verb = Some(program.display().to_string());
             Ok(())
         }
     }
@@ -883,6 +909,20 @@ mod tests {
             0,
             "only once the service is in place"
         );
+    }
+
+    #[test]
+    fn windows_install_registers_open_on_mac_and_succeeds_without_it() {
+        let guest = on_path(|_| {});
+        guest.install().unwrap();
+        assert_eq!(
+            guest.state.borrow().verb,
+            Some(directory().join(TARGET).display().to_string())
+        );
+
+        let refusing = on_path(|state| state.refuses_verbs = true);
+        refusing.install().unwrap();
+        assert_eq!(refusing.state.borrow().verb, None);
     }
 
     #[test]

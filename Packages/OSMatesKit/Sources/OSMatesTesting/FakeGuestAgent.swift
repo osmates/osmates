@@ -1072,6 +1072,11 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         return state.withLock { $0.home.answer(request) }
     }
 
+    public func changeHome(_ change: HomeFileChange) async throws -> String? {
+        try await answer("home/change")
+        return try state.withLock { try $0.home.change(change) }
+    }
+
     // The files of the person at the guest's screen.
     public var home: FakeHome {
         get { state.withLock { $0.home } }

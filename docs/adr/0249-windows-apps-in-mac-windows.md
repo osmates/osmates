@@ -359,3 +359,6 @@ date: 2026-12-09
 
 - Amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `release.sh` alone checks
   for the apps-only check channel, in the built app.
+- Points 5, 12 and 13 are amended by [ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md) on 2026-12-26: `apps/list` names the file types of its apps,
+  a launcher's `Info.plist` claims them without taking a default, and a launcher hands the worker the files the person
+  opens with it.

@@ -559,6 +559,7 @@ enum AgentRepliesFuzz {
                     "icon": sha256(icon),
                 ],
             ],
+            "types": [["extension": "png", "apps": [1]], ["extension": "txt", "apps": [0, 1]]],
         ]
     }
 

@@ -253,6 +253,35 @@ import Testing
         try await client.openApp(AgentRepliesFuzz.notepad)
     }
 
+    // A file of the person's home by its place, one of a share by its path (ADR-0283).
+    @Test func opensAnAppWithAFile() async throws {
+        let place = HomePlace(user: "me", folder: .home, path: "Opened from Mac/a.txt")
+        let copied = try await client("apps/open", answering: [String: Any]()) { params in
+            #expect(params["id"] as? String == AgentRepliesFuzz.notepad)
+            let file = (params["file"] as? [String: Any])?["place"] as? [String: Any]
+            #expect(file?["user"] as? String == "me" && file?["path"] as? String == "Opened from Mac/a.txt")
+        }
+        try await copied.openApp(AgentRepliesFuzz.notepad, file: .place(place))
+        let shared = try await client("apps/open", answering: [String: Any]()) { params in
+            #expect(params["file"] as? [String: String] == ["path": "Z:\\work\\a.txt"])
+        }
+        try await shared.openApp(AgentRepliesFuzz.notepad, file: .path("Z:\\work\\a.txt"))
+    }
+
+    @Test func readsTheFileTypesOfTheApps() async throws {
+        var apps = AgentRepliesFuzz.desktopApps()
+        apps["types"] = [["extension": "txt", "apps": [0]], ["extension": "png", "apps": [1]]]
+        let client = try await client("apps/list", answering: apps)
+        let list = try await client.listApps(after: nil, waiting: .zero)
+        #expect(list.types == [GuestFileType(name: "txt", apps: [0]), GuestFileType(name: "png", apps: [1])])
+        apps["types"] = [["extension": "txt", "apps": [7]]]
+        let hostile = try await self.client("apps/list", answering: apps)
+        await #expect {
+            _ = try await hostile.listApps(after: nil, waiting: .zero)
+        } throws: { Self.isViolation($0) }
+        #expect(!hostile.isConnected)
+    }
+
     @Test func readsAnAppThatIsNotInTheList() async throws {
         let client = try await error(-32602, "no app Contoso.App in the apps folder")
         await #expect {

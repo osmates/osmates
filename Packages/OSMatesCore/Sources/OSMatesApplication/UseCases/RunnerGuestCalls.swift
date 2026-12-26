@@ -60,6 +60,9 @@ extension VirtualMachineRunner {
             await recordLimited()
             return refusal
         }
+        if case .open(let file) = call.action {
+            return await openOnMac(file)
+        }
         do {
             return try await coordinator.guestAsks(call, worker: worker, for: id)
         } catch ServiceError.invalidInput(let words) {

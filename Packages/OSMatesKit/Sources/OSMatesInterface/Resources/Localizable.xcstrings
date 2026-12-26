@@ -973,6 +973,16 @@
         }
       }
     },
+    "%@ changed in Windows meanwhile." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” vừa thay đổi trong Windows."
+          }
+        }
+      }
+    },
     "%@ changed in its shared folders. Check them before git or an editor on this Mac runs them." : {
       "localizations" : {
         "vi" : {
@@ -2477,6 +2487,16 @@
         }
       }
     },
+    "%@ is a kind of file that can run or change things on the Mac. Drag it to the Mac instead." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” là loại tệp có thể chạy hoặc thay đổi máy Mac. Hãy kéo tệp sang máy Mac."
+          }
+        }
+      }
+    },
     "%@ is a link, or on the way through one: choose the file itself." : {
       "localizations" : {
         "vi" : {
@@ -2992,6 +3012,16 @@
         }
       }
     },
+    "%@ is larger than 1 GB. Put it in a folder you share with the machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” lớn hơn 1 GB. Hãy đặt tệp vào thư mục bạn chia sẻ với máy ảo."
+          }
+        }
+      }
+    },
     "%@ is longer than a label's 63 characters" : {
       "comment" : "What is wrong with a host name in an allowlist, after a colon",
       "localizations" : {
@@ -3092,6 +3122,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ không phải là thẻ ngôn ngữ macOS nhận: hãy nhập các thẻ BCP 47 như en-GB, fr hoặc zh-Hans, phân cách bằng dấu phẩy."
+          }
+        }
+      }
+    },
+    "%@ is no longer in Windows." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không còn trong Windows."
+          }
+        }
+      }
+    },
+    "%@ is no longer there." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không còn ở đó."
           }
         }
       }
@@ -3635,6 +3685,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ nằm ngoài mạng con của mạng này."
+          }
+        }
+      }
+    },
+    "%@ is outside your home folder and the folders you share with this machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” nằm ngoài thư mục chính của bạn và các thư mục bạn chia sẻ với máy ảo này."
           }
         }
       }
@@ -7098,6 +7158,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld tệp là quá giới hạn %2$lld tệp của bảng nhớ tạm; hãy sao chép dưới dạng tệp."
+          }
+        }
+      }
+    },
+    "%lld files are too many at once. Open %lld or fewer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld files are too many at once. Open %2$lld or fewer."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld tệp là quá nhiều cho một lần. Hãy mở tối đa %2$lld tệp."
           }
         }
       }
@@ -11194,6 +11270,16 @@
         }
       }
     },
+    "Another account is signed in to Windows now, so %@ cannot be reached." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một tài khoản khác đang đăng nhập vào Windows nên không thể truy cập “%@”."
+          }
+        }
+      }
+    },
     "Another account than the one the program names is signed in at %@'s screen: %@." : {
       "localizations" : {
         "en" : {
@@ -11416,6 +11502,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trả lời lời nhắc tại cửa sổ của máy ảo hoặc bằng phím."
+          }
+        }
+      }
+    },
+    "Answer the question on the Mac first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy trả lời câu hỏi trên máy Mac trước."
           }
         }
       }
@@ -12594,6 +12690,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đưa theo các ổ đĩa khác"
+          }
+        }
+      }
+    },
+    "Bring a window of %@ to the front, then choose Open on Mac again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa một cửa sổ của “%@” lên phía trước, rồi chọn lại Open on Mac."
           }
         }
       }
@@ -17166,6 +17272,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kéo và thả vẫn bật: %@"
+          }
+        }
+      }
+    },
+    "Drag files between this Mac and the machine’s window, and open files on this Mac with Windows apps and files in Windows with Mac apps." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo tệp giữa máy Mac này và cửa sổ của máy ảo, mở tệp trên máy Mac này bằng ứng dụng Windows và mở tệp trong Windows bằng ứng dụng Mac."
           }
         }
       }
@@ -26189,6 +26305,16 @@
         }
       }
     },
+    "No app on this Mac opens %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có ứng dụng nào trên máy Mac này mở được “%@”."
+          }
+        }
+      }
+    },
     "No credential is granted to “%@”." : {
       "localizations" : {
         "vi" : {
@@ -29039,6 +29165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ mạng dùng chung mới gửi qua một giao diện của máy Mac này."
+          }
+        }
+      }
+    },
+    "Only machines in the OSMates library open files between Windows and the Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo trong thư viện OSMates mới mở được tệp giữa Windows và máy Mac."
           }
         }
       }
@@ -35675,6 +35811,16 @@
         }
       }
     },
+    "Sign in to Windows on %@ first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy đăng nhập vào Windows trên “%@” trước."
+          }
+        }
+      }
+    },
     "Sign in to Windows yourself, or switch its keyboard back to the one it was installed with." : {
       "localizations" : {
         "vi" : {
@@ -40297,6 +40443,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lần kết nối gần nhất với phần mềm hỗ trợ thất bại: %@."
+          }
+        }
+      }
+    },
+    "The last file was not opened on the Mac. Wait a moment, then try again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp trước đã không được mở trên máy Mac. Hãy đợi một lát rồi thử lại."
           }
         }
       }
@@ -47305,6 +47461,26 @@
         }
       }
     },
+    "Windows cannot hold a file named %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows không thể lưu tệp có tên “%@”."
+          }
+        }
+      }
+    },
+    "Windows does not let you change %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows không cho bạn thay đổi “%@”."
+          }
+        }
+      }
+    },
     "Windows drivers installed" : {
       "localizations" : {
         "vi" : {
@@ -47361,6 +47537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows không có bàn phím %@: hãy nhập mã định danh bàn phím như 0000040C, một cặp như 0409:0000040C, hoặc thẻ ngôn ngữ như fr-FR."
+          }
+        }
+      }
+    },
+    "Windows has no room for %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows không còn chỗ cho “%@”."
           }
         }
       }

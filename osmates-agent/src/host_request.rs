@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 // One request a connection, at most this long, with no bytes beside it.
 pub const MAX_REQUEST: usize = 16 * 1024;
 pub const MAX_NAME: usize = 100;
+pub const MAX_PATH: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -19,6 +20,16 @@ pub enum Action {
     Snapshot(SnapshotParams),
     Revert(RevertParams),
     Restart,
+    // Open on Mac, in a Windows guest (ADR-0283).
+    Open(OpenParams),
+}
+
+// A file in the caller's home folder, from it with `/` between names, or one on the shares' drive by its path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub enum OpenParams {
+    Home(String),
+    Path(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,6 +80,13 @@ pub fn parse_request(json: &[u8]) -> Result<Action, String> {
             }
         }
         Action::Revert(params) => check_name(&params.snapshot, "a snapshot")?,
+        Action::Open(OpenParams::Home(path) | OpenParams::Path(path)) => {
+            if path.is_empty() || path.len() > MAX_PATH || path.chars().any(char::is_control) {
+                return Err(format!(
+                    "a file's path is 1 to {MAX_PATH} bytes without control characters"
+                ));
+            }
+        }
         Action::Status | Action::List | Action::Restart => {}
     }
     Ok(action)

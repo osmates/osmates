@@ -479,7 +479,9 @@ The `apps-only` step runs only when `OSMATES_WINDOWS_STEPS` names it, in a Debug
 view through its `AppsOnlyCheck` default, turns the view on with `vm apps-only`, opens Notepad and File Explorer with
 the agent's `apps/open`, waits up to 90 seconds for each to show under its own launcher, types into Notepad and opens
 its File menu through Notepad's host, minimises and restores it three times, and prints the check's report of frames,
-black frames, restores and input to frame. Its windows show on the Mac's screen for a few minutes, and the launchers
+black frames, restores and input to frame. It then opens a file of the Mac with Notepad's launcher, writes to the copy
+in Windows and waits for the change in the Mac's file ([ADR-0283](../adr/0283-files-open-on-both-sides-of-a-windows-machine.md)).
+Open on Mac needs a person at the question. Its windows show on the Mac's screen for a few minutes, and the launchers
 of the clone's apps stay in `~/Applications/OSMates` until the clone goes; run it on a clone of a base with
 `OSMATES_WINDOWS_ISO=<iso> OSMATES_WINDOWS_BASE=auto OSMATES_WINDOWS_STEPS=apps-only
 INTEGRATION_FILTER=IntegrationTests/Windows/checksWindows make integration`

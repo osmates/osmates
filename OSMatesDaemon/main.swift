@@ -673,8 +673,8 @@ let launcherService: LauncherService?
 do {
     launcherService = try LauncherService(
         launchers: launchers,
-        open: { id, app, opened in
-            try await supervisor.seamlessEndpoint(forLauncherOf: id, app: app, opened: opened)
+        open: { id, app, opening in
+            try await supervisor.seamlessEndpoint(forLauncherOf: id, app: app, opening: opening)
         },
         log: { launcherLogger.notice("\($0, privacy: .public)") })
 } catch {

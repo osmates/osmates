@@ -1,8 +1,10 @@
-// The Start menu's apps for the apps-only view (ADR-0249 point 5), listed, drawn and opened by the shell thread.
+// The Start menu's apps for the apps-only view (ADR-0249 point 5), listed, drawn and opened by the shell thread, and
+// the files they open for the Mac (ADR-0283).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::home::Place;
 use crate::protocol::RpcError;
 
 #[cfg(any(windows, test))]
@@ -15,6 +17,7 @@ pub use list::*;
 
 pub const MAX_WAIT_MS: u64 = 10_000;
 pub const MAX_ID_UNITS: usize = 512;
+pub const MAX_PATH_BYTES: usize = 4096;
 pub const ICON_SIDE: u32 = 256;
 #[cfg(any(windows, test))]
 pub const ICON_BYTES: usize = (ICON_SIDE * ICON_SIDE * 4) as usize;
@@ -84,10 +87,27 @@ impl IconParams {
 #[serde(deny_unknown_fields)]
 pub struct OpenParams {
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<OpenFile>,
+}
+
+// A file the app opens, in the account's home folder or on the shares' drive.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenFile {
+    Place(Place),
+    Path(String),
 }
 
 impl OpenParams {
     pub fn check(&self) -> Result<(), RpcError> {
+        if let Some(OpenFile::Path(path)) = &self.file
+            && (path.is_empty() || path.len() > MAX_PATH_BYTES || path.contains('\0'))
+        {
+            return Err(RpcError::invalid_params(format!(
+                "a path is 1 to {MAX_PATH_BYTES} bytes"
+            )));
+        }
         check_id(&self.id)
     }
 }
@@ -148,6 +168,10 @@ pub fn open(params: OpenParams) -> Result<(), RpcError> {
     {
         crate::session::require_unlocked()?;
         crate::session::require_user_desktop()?;
+        let mut params = params;
+        if let Some(OpenFile::Place(place)) = &params.file {
+            params.file = Some(OpenFile::Path(crate::home::shell_path(place)?));
+        }
         crate::helper::Resident::current()?.call(
             "open",
             serde_json::to_value(&params)?,
@@ -208,6 +232,16 @@ mod tests {
             serde_json::from_value::<OpenParams>(json!({ "id": "a", "verb": "runas" })).is_err()
         );
         assert_eq!(ICON_BYTES, 262_144);
+        assert!(open(json!({ "id": "a", "file": { "path": r"Z:\work\a.txt" } })).is_ok());
+        let place = json!({ "user": "me", "folder": "home", "path": "a.txt" });
+        assert!(open(json!({ "id": "a", "file": { "place": place } })).is_ok());
+        for path in [
+            "".to_string(),
+            "a\0b".into(),
+            "a".repeat(MAX_PATH_BYTES + 1),
+        ] {
+            assert!(open(json!({ "id": "a", "file": { "path": path } })).is_err());
+        }
     }
 
     #[cfg(not(windows))]
@@ -233,7 +267,7 @@ mod tests {
             RpcError::UNAVAILABLE
         );
         assert_eq!(
-            open(OpenParams { id }).unwrap_err().code,
+            open(OpenParams { id, file: None }).unwrap_err().code,
             RpcError::UNAVAILABLE
         );
     }

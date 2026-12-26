@@ -1361,13 +1361,13 @@ public final class FakeMachineControl: MachineControl {
 
     // What a worker answers of a Windows machine's apps alone: each request in turn, the state it leaves, a refusal,
     // and the endpoint it hands a launcher (ADR-0249).
-    public let seamlessRequests = Mutex<[(on: Bool, opening: String?)]>([])
+    public let seamlessRequests = Mutex<[(on: Bool, opening: SeamlessOpening?)]>([])
     public let seamlessEndpoints = Mutex<[(app: String?, opened: Bool)]>([])
     public let seamless = Mutex(SeamlessState(machine: "", on: false, windows: 0, apps: 0))
     public let seamlessRefusal = Mutex<FailureReason?>(nil)
     public let seamlessEndpointValue = Mutex<SeamlessEndpoint?>(nil)
 
-    public func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState {
+    public func setSeamless(_ on: Bool, opening: SeamlessOpening?) async throws -> SeamlessState {
         seamlessRequests.withLock { $0.append((on, opening)) }
         let refusal = seamlessRefusal.withLock { $0 }
         return seamless.withLock { state in

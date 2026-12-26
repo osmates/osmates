@@ -11,7 +11,7 @@ import XPC
 // other message ends the session (ADR-0249 point 13).
 public final class LauncherService: Sendable {
     // Starts the machine when it is off, shows its apps alone and answers the worker's endpoint for the app.
-    public typealias Opener = @Sendable (VirtualMachineID, String, Bool) async throws -> SeamlessEndpoint
+    public typealias Opener = @Sendable (VirtualMachineID, String, SeamlessOpening?) async throws -> SeamlessEndpoint
 
     private let listener: XPCListener
 
@@ -64,7 +64,7 @@ public final class LauncherService: Sendable {
             log("A launcher's session ended: its message is not a launcher's request (\(error)).")
             return session.refuse("a message that is not a launcher's request")
         }
-        guard case .connect(let machine, let app, let build, let opened) = request,
+        guard case .connect(let machine, let app, let build, let opened, let files) = request,
             let id = VirtualMachineID(machine), let record = await launchers.record(machine: machine, app: app),
             let hash = Data(hex: record.codeDirectoryHash, count: 20),
             let requirement = try? ProcessCodeRequirement.allOf(requirement: { CodeDirectoryHash(hash) }),
@@ -81,7 +81,10 @@ public final class LauncherService: Sendable {
                 ? .rewritten : .refused(reason: "OSMates could not write this app again for its version.")
         } else {
             do {
-                endpoint = try await open(id, app, opened).value as? XPCEndpoint
+                endpoint =
+                    try await open(
+                        id, app, files == true ? .files(app: app) : opened ? .app(app) : nil
+                    ).value as? XPCEndpoint
                 answer = endpoint == nil ? .refused(reason: "The machine's worker gave no endpoint.") : .endpoint
             } catch {
                 log("A launcher of machine \(machine) was refused: \(error)")

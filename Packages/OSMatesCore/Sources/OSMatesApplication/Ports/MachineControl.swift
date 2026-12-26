@@ -109,9 +109,9 @@ public protocol MachineControl: Sendable {
     // Until the agent of the app's build answers, BitLocker's screen or a stop code shows, or `timeout` ends; Windows'
     // update work on the screen extends it to `FirmwareUpdate.longestBootWait`.
     func waitForWindowsBoot(timeout: Duration) async throws -> WindowsBootWait
-    // A Windows machine's apps in Mac windows of their own; `opening` is an app the worker opens once it is on, for a
-    // launcher the person started. A refusal is the state with its reason (ADR-0249 point 2).
-    func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState
+    // A Windows machine's apps in Mac windows of their own; `opening` is what a launcher the person
+    // started wants of it. A refusal is the state with its reason (ADR-0249 point 2).
+    func setSeamless(_ on: Bool, opening: SeamlessOpening?) async throws -> SeamlessState
     func seamlessState() async throws -> SeamlessState
     // The worker's endpoint for one app's launcher, or for its own windows without an app (ADR-0249 point 13).
     func seamlessEndpoint(app: String?, opened: Bool) async throws -> SeamlessEndpoint

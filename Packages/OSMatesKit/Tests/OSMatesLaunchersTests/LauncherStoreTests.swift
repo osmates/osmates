@@ -66,6 +66,24 @@ import Testing
             file: name, build: "b1", pixels: notepad.pixels)
     }
 
+    // Its Info.plist names the files the app opens, inside the signature (ADR-0283).
+    @Test func aLauncherNamesTheFilesItsAppOpens() throws {
+        defer { clean() }
+        let store = try store()
+        let plain = try store.write(bundle())
+        var opening = bundle()
+        opening.types = [LauncherFileType(name: "txt", leads: true)]
+        #expect(try store.write(opening) != plain)
+        let app = root.appending(path: "win/Notepad.app", directoryHint: .isDirectory)
+        let info = try #require(
+            PropertyListSerialization.propertyList(
+                from: Data(contentsOf: app.appending(path: "Contents/Info.plist")), format: nil) as? [String: Any])
+        let documents = try #require(info["CFBundleDocumentTypes"] as? [[String: Any]])
+        #expect(documents.map { $0["LSHandlerRank"] as? String } == ["Alternate"])
+        let verified = try run("/usr/bin/codesign", ["--verify", "--strict", app.path(percentEncoded: false)])
+        #expect(verified.status == 0, "\(verified.said)")
+    }
+
     func clean() {
         try? FileManager.default.removeItem(at: folder)
     }

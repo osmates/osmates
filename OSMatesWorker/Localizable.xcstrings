@@ -91,6 +91,16 @@
         }
       }
     },
+    "A program in “%@” asks to open this file with a Mac app. Open it only if you chose Open on Mac in Windows." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một chương trình trong “%@” yêu cầu mở tệp này bằng ứng dụng Mac. Chỉ mở nếu bạn đã chọn Open on Mac trong Windows."
+          }
+        }
+      }
+    },
     "About OSMates" : {
       "localizations" : {
         "vi" : {
@@ -363,6 +373,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Màn hình của “%@”"
+          }
+        }
+      }
+    },
+    "Don’t Open" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không mở"
+          }
+        }
+      }
+    },
+    "Don’t Save" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không lưu"
           }
         }
       }
@@ -690,12 +720,32 @@
         }
       }
     },
+    "Open" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở"
+          }
+        }
+      }
+    },
     "Open %@, turn on OSMates, then click the machine’s window." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở %@, bật OSMates rồi bấm vào cửa sổ của máy ảo."
+          }
+        }
+      }
+    },
+    "Open “%@” on this Mac?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở “%@” trên máy Mac này?"
           }
         }
       }
@@ -903,6 +953,46 @@
         }
       }
     },
+    "Replace" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay thế"
+          }
+        }
+      }
+    },
+    "Replace the file on this Mac with the one saved in Windows, or save that one as a copy. If you don’t save it, it stays in Windows only." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay tệp trên máy Mac này bằng tệp đã lưu trong Windows, hoặc lưu tệp đó thành bản sao. Nếu bạn không lưu, tệp đó chỉ còn trong Windows."
+          }
+        }
+      }
+    },
+    "Save a Copy…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu bản sao…"
+          }
+        }
+      }
+    },
+    "Save the changes made in Windows as a copy. If you don’t save them, they stay in Windows only." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu các thay đổi trong Windows thành bản sao. Nếu bạn không lưu, chúng chỉ còn trong Windows."
+          }
+        }
+      }
+    },
     "Select All" : {
       "localizations" : {
         "vi" : {
@@ -1024,6 +1114,16 @@
         }
       }
     },
+    "The changes made on this Mac are beside it in Windows, as “%@”." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các thay đổi trên máy Mac này nằm cạnh tệp đó trong Windows, với tên “%@”."
+          }
+        }
+      }
+    },
     "The clipboard setting did not change" : {
       "localizations" : {
         "vi" : {
@@ -1074,6 +1174,16 @@
         }
       }
     },
+    "The file could not be opened" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể mở tệp"
+          }
+        }
+      }
+    },
     "The files could not be dragged out of the guest." : {
       "localizations" : {
         "vi" : {
@@ -1090,6 +1200,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không thể thả tệp vào máy ảo."
+          }
+        }
+      }
+    },
+    "The file’s changes were not saved on both sides" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa lưu được thay đổi của tệp ở cả hai bên"
           }
         }
       }
@@ -1299,6 +1419,36 @@
         }
       }
     },
+    "“%@” changed in Windows too" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” cũng đã thay đổi trong Windows"
+          }
+        }
+      }
+    },
+    "“%@” changed on this Mac and in Windows" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã thay đổi trên máy Mac này và trong Windows"
+          }
+        }
+      }
+    },
+    "“%@” could not be saved on this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể lưu “%@” trên máy Mac này"
+          }
+        }
+      }
+    },
     "“%@” could not be suspended" : {
       "localizations" : {
         "vi" : {
@@ -1325,6 +1475,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” không có snapshot nào của phiên agent để quay về."
+          }
+        }
+      }
+    },
+    "“%@” is no longer on this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” không còn trên máy Mac này"
+          }
+        }
+      }
+    },
+    "“%@” is read-only on this Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” chỉ đọc được trên máy Mac này"
           }
         }
       }

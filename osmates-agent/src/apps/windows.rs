@@ -1,6 +1,6 @@
 // The shell thread: the apps folder, icons and ShellExecuteEx want a pumping apartment, and a read takes seconds.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::marker::PhantomData;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -12,13 +12,18 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use windows::Win32::Foundation::{PROPERTYKEY, SIZE};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, IDataObject,
+};
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItem2,
-    IShellItemImageFactory, KF_FLAG_DEFAULT, SHCreateItemInKnownFolder, SHGetKnownFolderItem,
+    ASSOC_FILTER, ASSOC_FILTER_NONE, ASSOC_FILTER_RECOMMENDED, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR,
+    ASSOCSTR_APPID, ASSOCSTR_EXECUTABLE, AssocQueryStringW, BHID_DataObject, BHID_EnumItems,
+    FOLDERID_AppsFolder, IAssocHandler, IEnumShellItems, IObjectWithAppUserModelID, IShellItem,
+    IShellItem2, IShellItemImageFactory, KF_FLAG_DEFAULT, SHAssocEnumHandlers,
+    SHCreateItemFromParsingName, SHCreateItemInKnownFolder, SHGetKnownFolderItem,
     SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING, SIIGBF_ICONONLY,
 };
-use windows::core::{HSTRING, Interface};
+use windows::core::{GUID, HSTRING, Interface, PWSTR};
 use windows_sys::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE, WAIT_FAILED, WAIT_OBJECT_0};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
@@ -29,6 +34,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification,
 };
 use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::Registry::{HKEY_CLASSES_ROOT, RegEnumKeyExW};
 use windows_sys::Win32::System::Threading::{CreateEventW, INFINITE, ResetEvent, SetEvent};
 use windows_sys::Win32::UI::Shell::{
     FOLDERID_CommonPrograms, FOLDERID_Programs, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
@@ -39,7 +45,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     PeekMessageW, QS_ALLINPUT, SW_SHOWNORMAL, TranslateMessage,
 };
 
-use super::{App, AppList, Found, ICON_BYTES, ICON_SIDE, fitted_icon, icon_hash, kept, launches};
+use super::{
+    App, AppList, FileType, Found, Handler, ICON_BYTES, ICON_SIDE, MAX_TYPES, OpenFile, Programs,
+    extension, file_type, fitted_icon, icon_hash, kept, launches,
+};
 use crate::protocol::RpcError;
 
 // While a list call is parked the apps folder is read this often, as installing a packaged app changes no folder.
@@ -49,6 +58,8 @@ const SETTLE: Duration = Duration::from_secs(2);
 // An app's icon is drawn again at a read this long after it was drawn, as an update may change it.
 const ICON_FRESH: Duration = Duration::from_secs(600);
 const MAX_ITEMS: usize = 4096;
+// How long the thread reads file types before it looks for a job again.
+const TYPES_SLICE: Duration = Duration::from_millis(50);
 // PKEY_Link_TargetParsingPath.
 const TARGET: PROPERTYKEY = PROPERTYKEY {
     fmtid: windows::core::GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25),
@@ -59,8 +70,15 @@ pub enum Job {
     List,
     // Whether a list call is parked, which has the thread read again on a change or every minute.
     Watch(bool),
-    Icon { call: u64, id: String },
-    Open { call: u64, id: String },
+    Icon {
+        call: u64,
+        id: String,
+    },
+    Open {
+        call: u64,
+        id: String,
+        file: Option<OpenFile>,
+    },
 }
 
 pub enum Done {
@@ -100,6 +118,8 @@ impl Shell {
                     list: None,
                     items: HashMap::new(),
                     icons: HashMap::new(),
+                    programs: Programs::default(),
+                    unread_types: None,
                     last_read: None,
                     changed: None,
                     watched: false,
@@ -148,6 +168,9 @@ struct Apps {
     // The last read's items, which draw `apps/icon` as they drew the list's hashes.
     items: HashMap<String, IShellItem>,
     icons: HashMap<String, Icon>,
+    programs: Programs,
+    // The extensions still to read and the types read so far, after the list's apps changed.
+    unread_types: Option<(VecDeque<String>, Vec<FileType>)>,
     last_read: Option<Instant>,
     // The first change to the Start menu's folders since the last read.
     changed: Option<Instant>,
@@ -165,9 +188,13 @@ impl Apps {
                 self.changed
                     .map_or(reread, |changed| reread.min(changed + SETTLE))
             });
-            let milliseconds = due.map_or(INFINITE, |due| {
-                due.saturating_duration_since(now).as_millis().min(60_000) as u32
-            });
+            let milliseconds = if self.unread_types.is_some() {
+                0
+            } else {
+                due.map_or(INFINITE, |due| {
+                    due.saturating_duration_since(now).as_millis().min(60_000) as u32
+                })
+            };
             let mut handles = vec![wake.as_raw_handle()];
             handles.extend(changes.0.iter().copied());
             // SAFETY: the handles are open.
@@ -201,8 +228,15 @@ impl Apps {
                             let outcome = self.icon(&id);
                             self.report(Done::Answer(call, outcome));
                         }
-                        Ok(Job::Open { call, id }) => {
-                            let outcome = self.open(&id).map(|()| (json!({}), Vec::new()));
+                        Ok(Job::Open { call, id, file }) => {
+                            let opened = match file {
+                                None => self.open(&id),
+                                Some(OpenFile::Path(path)) => self.open_file(&id, &path),
+                                Some(OpenFile::Place(_)) => Err(RpcError::invalid_params(
+                                    "the session helper opens a file by its path",
+                                )),
+                            };
+                            let outcome = opened.map(|()| (json!({}), Vec::new()));
                             self.report(Done::Answer(call, outcome));
                         }
                         Err(TryRecvError::Empty) => break,
@@ -220,6 +254,7 @@ impl Apps {
             if asked || due.is_some_and(|due| now >= due) {
                 let _ = self.read();
             }
+            self.read_types();
         }
     }
 
@@ -248,7 +283,12 @@ impl Apps {
         let mut items = HashMap::new();
         let mut apps = Vec::new();
         let mut targets = Vec::new();
+        let mut programs = Vec::new();
         for found in kept(found) {
+            programs.push((
+                found.id.clone(),
+                found.target.clone().or_else(|| program(&found.id)),
+            ));
             if let Some(target) = found.target {
                 targets.push((target, found.id.clone()));
             }
@@ -269,10 +309,48 @@ impl Apps {
         }
         self.icons = icons;
         self.items = items;
-        let list = AppList::new(apps, targets);
+        // The types name apps by their places, so they hold while the same apps are at the same ones.
+        let types = self.list.take().and_then(|before| {
+            let same = before.apps.len() == apps.len()
+                && before.apps.iter().zip(&apps).all(|(a, b)| a.id == b.id);
+            same.then_some(before.types).flatten()
+        });
+        self.programs = Programs::new(programs);
+        self.unread_types = types.is_none().then(|| (extensions().into(), Vec::new()));
+        let list = AppList::new(apps, types, targets);
         self.list = Some(list.clone());
         self.report(Done::Listed(list));
         Ok(())
+    }
+
+    // A slice of the types at a time, as some hundred extensions take the shell seconds; the list with them comes once
+    // all are read.
+    fn read_types(&mut self) {
+        let Some((extensions, types)) = &mut self.unread_types else {
+            return;
+        };
+        let until = Instant::now() + TYPES_SLICE;
+        while Instant::now() < until && types.len() < MAX_TYPES {
+            let Some(name) = extensions.pop_front() else {
+                break;
+            };
+            let default = default_app(&name);
+            let suggested = handlers(&name, ASSOC_FILTER_RECOMMENDED)
+                .iter()
+                .filter_map(|handler| self.programs.app(&named(handler)))
+                .collect::<Vec<_>>();
+            types.extend(file_type(name, self.programs.app(&default), suggested));
+        }
+        if !extensions.is_empty() && types.len() < MAX_TYPES {
+            return;
+        }
+        let types = std::mem::take(types);
+        self.unread_types = None;
+        if let Some(list) = self.list.take() {
+            let list = AppList::new(list.apps, Some(types), list.targets);
+            self.list = Some(list.clone());
+            self.report(Done::Listed(list));
+        }
     }
 
     // Only an app of the list; the first call reads it.
@@ -311,7 +389,7 @@ impl Apps {
                     app
                 })
                 .collect();
-            let list = AppList::new(apps, list.targets.clone());
+            let list = AppList::new(apps, list.types.clone(), list.targets.clone());
             self.icons.insert(
                 id.to_string(),
                 Icon {
@@ -353,6 +431,41 @@ impl Apps {
         }
         Ok(())
     }
+}
+
+impl Apps {
+    // As Open With opens it: the app's own handler of the file's type.
+    fn open_file(&mut self, id: &str, path: &str) -> Result<(), RpcError> {
+        if !self.listed(id, true)? {
+            return Err(not_listed());
+        }
+        let app = self
+            .list
+            .as_ref()
+            .and_then(|list| list.apps.iter().position(|app| app.id == id));
+        let name = std::path::Path::new(path)
+            .extension()
+            .and_then(|name| extension(&format!(".{}", name.to_string_lossy())))
+            .ok_or_else(not_opened)?;
+        let handler = handlers(&name, ASSOC_FILTER_NONE)
+            .into_iter()
+            .find(|handler| {
+                let found = self.programs.app(&named(handler));
+                found.is_some() && found == app
+            })
+            .ok_or_else(not_opened)?;
+        // SAFETY: the thread is in an apartment; the objects are released as they drop.
+        let opened = unsafe {
+            SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(path), None)
+                .and_then(|item| item.BindToHandler::<_, IDataObject>(None, &BHID_DataObject))
+                .and_then(|data| handler.Invoke(&data))
+        };
+        opened.map_err(|error| RpcError::failed(format!("cannot open the file: {error}")))
+    }
+}
+
+fn not_opened() -> RpcError {
+    RpcError::failed("the app opens no files of this type")
 }
 
 fn not_listed() -> RpcError {
@@ -421,6 +534,109 @@ fn target(item: &IShellItem) -> Option<String> {
         let item: IShellItem2 = item.cast().ok()?;
         let path = item.GetString(&TARGET).ok()?;
         Some(taken(path.0))
+    }
+}
+
+// The program of an app whose id is its path, which starts at a known folder's id or at a drive.
+fn program(id: &str) -> Option<String> {
+    let Some((folder, rest)) = id.strip_prefix('{').and_then(|id| id.split_once("}\\")) else {
+        return id
+            .get(1..3)
+            .is_some_and(|text| text == ":\\")
+            .then(|| id.to_string());
+    };
+    let folder = GUID::try_from(folder).ok()?.to_u128();
+    let folder = known_folder_path(&windows_sys::core::GUID::from_u128(folder))?;
+    Some(format!(r"{folder}\{rest}"))
+}
+
+// The names of HKEY_CLASSES_ROOT's keys that are extensions, the person's and everyone's.
+fn extensions() -> Vec<String> {
+    let mut found = Vec::new();
+    // Extensions sort before most class names, but nothing promises it: every key is looked at.
+    for index in 0.. {
+        let mut name = [0u16; 256];
+        let mut length = name.len() as u32;
+        // SAFETY: `name` holds `length` units; the other pointers may be null.
+        let result = unsafe {
+            RegEnumKeyExW(
+                HKEY_CLASSES_ROOT,
+                index,
+                name.as_mut_ptr(),
+                &mut length,
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
+        if result != 0 {
+            break;
+        }
+        found.extend(extension(&String::from_utf16_lossy(
+            &name[..length as usize],
+        )));
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn handlers(extension: &str, filter: ASSOC_FILTER) -> Vec<IAssocHandler> {
+    let mut found = Vec::new();
+    // SAFETY: the thread is in an apartment; the objects are released as they drop.
+    unsafe {
+        let Ok(handlers) = SHAssocEnumHandlers(&HSTRING::from(format!(".{extension}")), filter)
+        else {
+            return found;
+        };
+        loop {
+            let mut next = [None];
+            let mut fetched = 0;
+            if handlers.Next(&mut next, Some(&mut fetched)).is_err() || fetched == 0 {
+                return found;
+            }
+            found.extend(next.into_iter().flatten());
+        }
+    }
+}
+
+fn named(handler: &IAssocHandler) -> Handler {
+    // SAFETY: the thread is in an apartment; the strings are freed by `taken`.
+    unsafe {
+        Handler {
+            id: handler
+                .cast::<IObjectWithAppUserModelID>()
+                .and_then(|handler| handler.GetAppID())
+                .ok()
+                .map(|id| taken(id.0)),
+            name: handler.GetName().ok().map(|name| taken(name.0)),
+        }
+    }
+}
+
+// The app a double-click opens the type with, as the person chose it in Windows.
+fn default_app(extension: &str) -> Handler {
+    let asked = |what: ASSOCSTR| {
+        let mut text = [0u16; 1024];
+        let mut length = text.len() as u32;
+        // SAFETY: `text` holds `length` units.
+        let result = unsafe {
+            AssocQueryStringW(
+                ASSOCF_INIT_IGNOREUNKNOWN,
+                what,
+                &HSTRING::from(format!(".{extension}")),
+                None,
+                Some(PWSTR(text.as_mut_ptr())),
+                &mut length,
+            )
+        };
+        let end = text.iter().position(|&unit| unit == 0)?;
+        (result.is_ok() && end > 0).then(|| String::from_utf16_lossy(&text[..end]))
+    };
+    Handler {
+        id: asked(ASSOCSTR_APPID),
+        name: asked(ASSOCSTR_EXECUTABLE),
     }
 }
 

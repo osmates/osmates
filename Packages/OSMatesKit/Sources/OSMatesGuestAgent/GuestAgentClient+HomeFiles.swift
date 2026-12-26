@@ -1,7 +1,7 @@
 import Foundation
 import OSMatesDomain
 
-// home/list, read, write, finish and discard (ADR-0276).
+// home/list, read, write, finish and discard (ADR-0276), and home/folder, remove and replace (ADR-0283).
 extension GuestAgentClient {
     public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
         let place = HomePlaceParams(request.place)
@@ -22,7 +22,7 @@ extension GuestAgentClient {
             // Only the file's end makes a chunk short.
             let expected = offset < reply.size ? min(UInt64(length), reply.size - offset) : 0
             guard UInt64(data.count) == expected, version == nil || version == reply.version,
-                reply.version.utf8.count <= Self.longestVersion, reply.version.utf8.allSatisfy(Self.isVersionByte)
+                Self.isVersion(reply.version)
             else { throw channel.violation("The agent sent a chunk of a file that does not fit its request.") }
             return .chunk(HomeFileChunk(data: data, size: reply.size, version: reply.version))
         case .write(_, let upload, let offset, let data, let begins, let size):
@@ -41,7 +41,45 @@ extension GuestAgentClient {
         }
     }
 
+    @discardableResult
+    public func changeHome(_ change: HomeFileChange) async throws -> String? {
+        try change.validate()
+        switch change {
+        case .folder(let place):
+            let answer: HomeAnswer<HomeDone> = try await channel.call(
+                "home/folder", HomeFolderParams(place: HomePlaceParams(place)))
+            return try made(answer)
+        case .remove(let place, let version):
+            let answer: HomeAnswer<HomeDone> = try await channel.call(
+                "home/remove", HomeRemoveParams(place: HomePlaceParams(place), version: version))
+            return try made(answer)
+        case .replace(let place, let upload, let version):
+            let answer: HomeAnswer<HomeReadReply> = try await channel.call(
+                "home/replace",
+                HomeReplaceParams(place: HomePlaceParams(place), upload: upload, version: version))
+            guard case .result(let reply) = answer else {
+                _ = try made(answer)
+                return nil
+            }
+            guard Self.isVersion(reply.version) else {
+                throw channel.violation("The agent named a version no file has.")
+            }
+            return reply.version
+        }
+    }
+
+    private func made<Reply>(_ answer: HomeAnswer<Reply>) throws -> String? {
+        if case .refused = answer, case .refused(let refusal) = try refusal(answer) {
+            throw refusal
+        }
+        return nil
+    }
+
     static let longestVersion = 64
+
+    private static func isVersion(_ version: String) -> Bool {
+        version.utf8.count <= longestVersion && version.utf8.allSatisfy(isVersionByte)
+    }
 
     // It goes into an ETag as it is.
     private static func isVersionByte(_ byte: UInt8) -> Bool {
@@ -81,7 +119,7 @@ extension GuestAgentClient {
     private static let dates: ClosedRange<Int64> = -11_644_473_600_000...253_402_300_799_000
 }
 
-private struct HomePlaceParams: Encodable {
+struct HomePlaceParams: Encodable {
     var user: String
     var folder: String
     var path: String
@@ -128,6 +166,21 @@ private struct HomeFinishParams: Encodable {
 private struct HomeDiscardParams: Encodable {
     var place: HomePlaceParams
     var upload: String
+}
+
+private struct HomeFolderParams: Encodable {
+    var place: HomePlaceParams
+}
+
+private struct HomeRemoveParams: Encodable {
+    var place: HomePlaceParams
+    var version: String
+}
+
+private struct HomeReplaceParams: Encodable {
+    var place: HomePlaceParams
+    var upload: String
+    var version: String
 }
 
 private struct HomeEntry: Decodable, Sendable {

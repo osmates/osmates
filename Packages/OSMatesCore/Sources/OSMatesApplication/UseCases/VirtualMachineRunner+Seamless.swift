@@ -4,12 +4,12 @@ import OSMatesDomain
 // The worker's apps-only view, which the runner's control reaches on the main actor as it reaches the window
 // (ADR-0249 point 2): a refusal is the state with its reason.
 public struct SeamlessWindows: Sendable {
-    public var set: @Sendable (_ on: Bool, _ opening: String?) async -> SeamlessState
+    public var set: @Sendable (_ on: Bool, _ opening: SeamlessOpening?) async -> SeamlessState
     public var state: @Sendable () async -> SeamlessState
     public var endpoint: @Sendable (_ app: String?, _ opened: Bool) async throws -> SeamlessEndpoint
 
     public init(
-        set: @escaping @Sendable (_ on: Bool, _ opening: String?) async -> SeamlessState,
+        set: @escaping @Sendable (_ on: Bool, _ opening: SeamlessOpening?) async -> SeamlessState,
         state: @escaping @Sendable () async -> SeamlessState,
         endpoint: @escaping @Sendable (_ app: String?, _ opened: Bool) async throws -> SeamlessEndpoint
     ) {
@@ -22,7 +22,7 @@ public struct SeamlessWindows: Sendable {
 extension VirtualMachineRunner {
     static let noSeamlessWindows: FailureReason = "This worker shows no app windows of its own."
 
-    public func setSeamless(_ on: Bool, opening: String?) async throws -> SeamlessState {
+    public func setSeamless(_ on: Bool, opening: SeamlessOpening?) async throws -> SeamlessState {
         guard let seamless else { throw ServiceError.guestFeatureUnavailable(Self.noSeamlessWindows) }
         return await seamless.set(on, opening)
     }
@@ -79,7 +79,11 @@ extension VirtualMachineRunner {
     // it has every icon it asked for, so it is asked again after the icons went.
     public func launchers(for list: GuestAppList, with catalog: any LauncherCatalog) async throws -> Set<String> {
         guard launchersOn else { return [] }
-        let asked = try await catalog.launcherApps(list.apps, digest: list.digest, of: id)
+        var list = list
+        if await !launchersOpenFiles {
+            list.types = []
+        }
+        let asked = try await catalog.launcherApps(list, of: id)
         guard !asked.wanted.isEmpty else { return Set(asked.launchers) }
         for hash in asked.wanted {
             guard let app = list.apps.first(where: { $0.icon == hash }) else { continue }
@@ -94,11 +98,11 @@ extension VirtualMachineRunner {
             guard icon.hash == hash else { continue }
             try await catalog.launcherIcon(hash, pixels: icon.pixels, of: id)
         }
-        return Set(try await catalog.launcherApps(list.apps, digest: list.digest, of: id).launchers)
+        return Set(try await catalog.launcherApps(list, of: id).launchers)
     }
 
     // The agent that answers now; the view waits for none, as its watch's failure ends it.
-    private func desktopAgent() throws -> any GuestAgent {
+    func desktopAgent() throws -> any GuestAgent {
         try refuseWithoutGuestAgent()
         guard let agent = readyAgent() else {
             throw ServiceError.guestAgentUnavailable(

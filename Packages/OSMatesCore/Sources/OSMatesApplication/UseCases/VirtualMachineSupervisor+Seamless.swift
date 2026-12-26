@@ -37,6 +37,8 @@ extension VirtualMachineSupervisor {
         guard machine.hasAppLaunchers else {
             throw ServiceError.guestFeatureUnavailable(.appLaunchers(.notOnThisMachine))
         }
+        // Without an opening, the worker opened the launcher for a window the guest made.
+        if opening != nil { await personUses(id) }
         if !isActive(id) {
             do {
                 _ = try await startMachine(named: id.description, options: StartOptions(opensWindow: false))

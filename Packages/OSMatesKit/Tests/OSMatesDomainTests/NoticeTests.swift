@@ -58,6 +58,18 @@ import Testing
         }
     }
 
+    // ADR-0289: it says how to keep the machine while it can still be deleted.
+    @Test func aTimeLimitSaysWhatBecomesOfTheMachine() {
+        let id = NoticeID.timeLimit(Self.machine)
+        #expect(id.isWithdrawable)
+        let goes = notice(.timeLimitReached(machine: Self.machine, name: "scratch", hours: 48, isDeleted: true), id: id)
+        #expect(goes.title == "scratch reached its time limit" && goes.thread == "machine-\(Self.machine)")
+        #expect(goes.body.contains("48 hours") && goes.body.contains("start it or change its settings"))
+        let stays = notice(
+            .timeLimitReached(machine: Self.machine, name: "scratch", hours: 1, isDeleted: false), id: id)
+        #expect(stays.body.contains("keeps it until you delete it"))
+    }
+
     @Test func titlesInTitleCaseWithoutEndingPunctuation() {
         let titles = [
             notice(.ready(machine: Self.machine, name: "win11", kind: .installed(.windows))).title,

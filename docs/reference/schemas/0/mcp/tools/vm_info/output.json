@@ -2113,6 +2113,24 @@
       ],
       "type": "object"
     },
+    "MachineTimeLimit": {
+      "properties": {
+        "hours": {
+          "type": "integer"
+        },
+        "reachedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runUnaccounted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hours"
+      ],
+      "type": "object"
+    },
     "MemoryBudget": {
       "properties": {
         "allowance": {
@@ -4448,6 +4466,9 @@
         "startsAtLogin": {
           "type": "boolean"
         },
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
         "tags": {
           "items": {
             "type": "string"
@@ -4457,6 +4478,9 @@
         "templateSince": {
           "format": "date-time",
           "type": "string"
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/MachineTimeLimit"
         },
         "usbDevices": {
           "items": {
@@ -4979,6 +5003,9 @@
     },
     "status": {
       "$ref": "#/$defs/VirtualMachineStatus"
+    },
+    "timeLeft": {
+      "$ref": "#/$defs/Milliseconds"
     },
     "volume": {
       "type": "string"

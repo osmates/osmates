@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "AgentMachineTerms": {
+      "properties": {
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
+        "timeLimitHours": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ClipboardSharing": {
       "enum": [
         "off",
@@ -1268,6 +1279,9 @@
       "properties": {
         "acceleratedGraphics": {
           "type": "boolean"
+        },
+        "agentTerms": {
+          "$ref": "#/$defs/AgentMachineTerms"
         },
         "authorizedKeys": {
           "items": {

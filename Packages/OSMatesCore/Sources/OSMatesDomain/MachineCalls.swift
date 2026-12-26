@@ -91,6 +91,11 @@ public enum MachineOrder: Codable, Hashable, Sendable {
     case readClipboard(String)
     case writeClipboard(String, text: String)
 
+    // The machine the order uses, which ends an agent's time limit on it (ADR-0289).
+    public var usedMachine: String? {
+        if case .delete = self { nil } else { machine }
+    }
+
     // As the document names it, which the request has to have been admitted for.
     public var operation: String {
         switch self {

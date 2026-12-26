@@ -163,6 +163,15 @@ public enum HostMessage: Codable, Hashable, Sendable {
     // Files the person opened with the launcher, whose descriptors ride beside the message in the same order
     // (ADR-0283).
     case open([WireOpenedFile])
+
+    // What no change in the guest brings about, so it is a person's use of the machine (ADR-0289). Clicks and keys count
+    // where they are routed.
+    public var isPersons: Bool {
+        switch self {
+        case .paste, .quitApp, .forceQuit, .leave, .open: true
+        case .hello, .windows, .active, .pointer, .key, .act, .released: false
+        }
+    }
 }
 
 public struct WireOpenedFile: Codable, Hashable, Sendable {

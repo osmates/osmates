@@ -628,6 +628,7 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case suspend
     // Whether the machine can suspend now, for an update's plan (ADR-0093 point 6).
     case suspendRefusal
+    case use
     case forwards
     case openGuestStream(port: UInt16)
     // A device's view, under the id osmatesd gave it; the reply carries its socket (ADR-0174).
@@ -678,6 +679,7 @@ public enum WorkerReply: Codable, Equatable, Sendable {
     case snapshot(SnapshotTaken)
     case suspended(Suspension)
     case suspendRefusal(SuspendRefusal?)
+    case use(WorkerUse)
     case controlBegan(pausedByPerson: Bool)
     case forwards([ForwardStatus])
     case delivered(Bool)

@@ -86,6 +86,8 @@ public protocol MachineControl: Sendable {
     func suspend() async throws -> Suspension
     // Nil when the machine can suspend now, which an update's plan offers (ADR-0093 point 6).
     func suspendRefusal() async throws -> SuspendRefusal?
+    // What uses the machine now, as the Mac's side sees it (ADR-0289).
+    func use() async throws -> WorkerUse
     // The machine's forwards as the worker serves them (ADR-0084).
     func forwards() async throws -> [ForwardStatus]
     // The Mac's end of a stream to the guest's localhost:port through its agent, once the agent connected it.

@@ -83,6 +83,39 @@ struct PowerPane: View {
                 .accessibilityIdentifier("settings.startAtLoginFooter")
             }
             Section {
+                Picker(
+                    selection: Binding(
+                        get: { model.suspendsAfterIdle },
+                        set: { minutes in Task { await model.setSuspendsAfterIdle(minutes) } })
+                ) {
+                    Text("Never", bundle: .module).tag(Int?.none)
+                    ForEach(model.idleChoices, id: \.self) { minutes in
+                        Text("After \(Wording.app.duration(.seconds(minutes * 60)))", bundle: .module)
+                            .tag(Int?.some(minutes))
+                    }
+                } label: {
+                    Text(MachineSettingsItem.suspendWhenIdle.title)
+                }
+                .disabled(model.idleSuspendRefusal() != nil)
+                .accessibilityIdentifier("settings.suspendWhenIdle")
+                .settingsItem(.suspendWhenIdle)
+                if let refusal = model.idleSuspendRefusal(in: .app) {
+                    Text(verbatim: refusal)
+                        .accessibilityIdentifier("settings.suspendWhenIdleRefusal")
+                }
+                SettingProblem(model.error(of: .suspendsAfterIdle))
+            } footer: {
+                Text(
+                    "An open window, a command, a copy, a port forward in use, a recording and a view on another device count as use. Work that began inside the machine doesn’t. An agent’s next call resumes it, and you start it as any suspended machine.",
+                    bundle: .module
+                )
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("settings.suspendWhenIdleFooter")
+            }
+            if let limit = model.timeLimit {
+                timeLimit(limit)
+            }
+            Section {
                 Toggle(
                     isOn: Binding(
                         get: { model.watchdog },
@@ -113,6 +146,52 @@ struct PowerPane: View {
         .disabled(model.configuration == nil)
         .onAppear { model.refreshLoginItem() }
         .task { await account?.refresh() }
+    }
+
+    private func timeLimit(_ limit: MachineTimeLimit) -> some View {
+        Section {
+            LabeledContent {
+                Text(verbatim: Wording.app.duration(limit.duration))
+            } label: {
+                Text(MachineSettingsItem.timeLimit.title)
+                if let left = model.timeLeft {
+                    if limit.reachedAt == nil {
+                        Text("\(Wording.app.duration(left)) left", bundle: .module)
+                    } else {
+                        Text("Over. Deleted in \(Wording.app.duration(left)).", bundle: .module)
+                    }
+                } else if limit.reachedAt != nil {
+                    Text("Over. OSMates doesn’t delete it by itself.", bundle: .module)
+                }
+            }
+            .accessibilityIdentifier("settings.timeLimit")
+            .settingsItem(.timeLimit)
+            if model.canKeep {
+                Button {
+                    Task { await model.keep() }
+                } label: {
+                    Text("Keep This Machine", bundle: .module)
+                }
+                .accessibilityIdentifier("settings.keepMachine")
+            }
+            SettingProblem(model.error(of: .timeLimit))
+        } footer: {
+            Group {
+                if model.configuration?.isEphemeral == true {
+                    Text(
+                        "An agent made this temporary machine for a limited time. OSMates then turns it off, which deletes it. If you use it, it has no time limit, but is still deleted when it stops.",
+                        bundle: .module
+                    )
+                } else {
+                    Text(
+                        "An agent made this machine for a limited time. OSMates then turns it off, and deletes it with its disks and snapshots once this Mac was awake for 24 more hours. If you start it, use it or change its settings, it stays until you delete it.",
+                        bundle: .module
+                    )
+                }
+            }
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("settings.timeLimitFooter")
+        }
     }
 
     private func requirement(_ feature: EditionFeature, isOn: Bool) -> EditionRequirement? {

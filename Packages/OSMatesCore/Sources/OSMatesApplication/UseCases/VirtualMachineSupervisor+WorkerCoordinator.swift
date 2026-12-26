@@ -381,8 +381,12 @@ extension VirtualMachineSupervisor: WorkerCoordinator {
 
     // A worker that is not the machine's, as one that ended a start a later start replaced, is not heard (ADR-0078).
     public func report(_ report: WorkerReport, for id: VirtualMachineID) async throws {
-        guard let record = records[id] else { throw ServiceError.unknownMachine(id) }
-        guard record.isWorker(report.worker) else { return }
+        guard let heard = records[id] else { throw ServiceError.unknownMachine(id) }
+        guard heard.isWorker(report.worker) else { return }
+        if report.state.isFinal {
+            await accountForRun(of: id, windowWasUsed: report.windowUsed)
+        }
+        guard let record = records[id], record.isWorker(report.worker) else { return }
         if report.endsWorker {
             records[id]?.endingWorker = report.worker
         }

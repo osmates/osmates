@@ -68,13 +68,15 @@ public struct WorkerReport: Codable, Hashable, Sendable {
     public var suspension: Suspension?
     // The sound streams the worker built for a run on Virtualization.framework, its source included (ADR-0144 point 8).
     public var frameworkSound: FrameworkSound?
+    // With a final state, whether the person clicked or typed in the machine's window in this run (ADR-0289).
+    public var windowUsed: Bool?
 
     public init(
         _ state: VirtualMachineState, detail: FailureReason? = nil, pauseReason: PauseReason? = nil,
         shutdownWait: ShutdownWait? = nil, shutDownRequest: ShutDownRequest? = nil,
         shutDownObstacle: ShutDownObstacle? = nil, startFailure: StartFailure? = nil, worker: Int32,
         endsWorker: Bool = false, restoreFailure: FailureReason? = nil, suspension: Suspension? = nil,
-        frameworkSound: FrameworkSound? = nil
+        frameworkSound: FrameworkSound? = nil, windowUsed: Bool? = nil
     ) {
         self.state = state
         self.detail = detail
@@ -88,6 +90,7 @@ public struct WorkerReport: Codable, Hashable, Sendable {
         self.restoreFailure = restoreFailure
         self.suspension = suspension
         self.frameworkSound = frameworkSound
+        self.windowUsed = windowUsed
     }
 }
 

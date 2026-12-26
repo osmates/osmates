@@ -87,6 +87,11 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var startsAtLogin: Bool?
     // osmatesd restarts it when its guest agent stops answering for 3 minutes; absent is off (ADR-0158).
     public var watchdog: Bool?
+    // osmatesd suspends it after this many idle minutes; absent is never. The date of the saved memory osmatesd made
+    // that way, which an agent's next call resumes; and the time limit an agent made it with (ADR-0289).
+    public var suspendsAfterIdle: Int?
+    public var idleSuspension: Date?
+    public var timeLimit: MachineTimeLimit?
     // The app's Windows driver set the guest got, and when, after which snapshot; nil is unknown (ADR-0114).
     public var windowsDrivers: WindowsDriverRecord?
     // The id of the app's set a revert took away, which then installs only when a start asks (ADR-0114).
@@ -197,6 +202,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         keepsMacAwake: Bool? = nil,
         startsAtLogin: Bool? = nil,
         watchdog: Bool? = nil,
+        suspendsAfterIdle: Int? = nil,
+        timeLimit: MachineTimeLimit? = nil,
         windowsDrivers: WindowsDriverRecord? = nil,
         windowsDriversUndone: String? = nil,
         rosetta: Bool? = nil,
@@ -262,6 +269,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.keepsMacAwake = keepsMacAwake
         self.startsAtLogin = startsAtLogin
         self.watchdog = watchdog
+        self.suspendsAfterIdle = suspendsAfterIdle
+        self.timeLimit = timeLimit
         self.windowsDrivers = windowsDrivers
         self.windowsDriversUndone = windowsDriversUndone
         self.rosetta = rosetta

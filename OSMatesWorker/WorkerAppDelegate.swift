@@ -355,6 +355,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             MainActor.assumeIsolated { self?.appBefore = identifier }
         }
         self.runner = runner
+        reportVisibility()
         watchForTermination(of: runner)
         // Before the check-in, so that a sleep while the machine starts finds the follower (ADR-0109).
         #if DEBUG
@@ -834,6 +835,17 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // The library's Show Window passes activation to this worker, and a click on its Dock icon reopens it; either
     // brings back a window that was closed (ADR-0047). Activated otherwise, by a click, ⌘Tab or macOS, a window the
     // person has yet to come to says how to type in it, and the log names the app in use before (ADR-0074).
+    // Any window of the machine's (ADR-0289).
+    func applicationDidChangeOcclusionState(_ notification: Notification) {
+        reportVisibility()
+    }
+
+    private func reportVisibility() {
+        guard let runner else { return }
+        let isVisible = NSApp.occlusionState.contains(.visible)
+        Task { await runner.windowSeen(isVisible) }
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         guard appsOnly?.isOn != true else { return }
         windowController?.show(activating: true)

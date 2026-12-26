@@ -44,6 +44,31 @@ import Testing
         #expect(VirtualMachineToolbox.describe(startsAtLogin: false) == "Doesn't start at login.")
     }
 
+    // Nothing for a machine with neither, as a person's (ADR-0289).
+    @Test func saysWhenAMachineSuspendsAndWhenItsTimeIsOver() {
+        var machine = MachineConfiguration(
+            name: "scratch", operatingSystem: .linux, cpuCount: 2, memorySize: 4 << 30, diskSize: 16 << 30,
+            network: nil, account: GuestAccount(user: "me"))
+        let status = VirtualMachineStatus(id: machine.id, name: "scratch", state: .running)
+        func info(_ timeLeft: Duration? = nil) -> String {
+            var info = MachineInfo(status: status, configuration: machine)
+            info.timeLeft = timeLeft.map { Milliseconds($0) }
+            return VirtualMachineToolbox.describe(info).description
+        }
+        #expect(!info().contains("idle minutes") && !info().contains("ime limit"))
+
+        machine.creator = "team:EXAMPLE123"
+        machine.suspendsAfterIdle = 30
+        #expect(info().contains("Suspends after 30 idle minutes; an agent's next call to it resumes it."))
+        machine.timeLimit = MachineTimeLimit(hours: 48)
+        #expect(info(.seconds(30 * 3600)).contains("Time limit: "))
+        #expect(info(.seconds(20)).contains(", under a minute left. It is turned off then"))
+        machine.timeLimit?.reachedAt = .now
+        #expect(info(.seconds(3600)).contains("is over, and only the person starts it again. It is deleted once"))
+        machine.timeLimit?.runUnaccounted = true
+        #expect(!info().contains("deleted once"))
+    }
+
     // Only when it is on, with what it costs (ADR-0157); Vulkan on Apple Virtualization needs the guest's Linux 7.2 and
     // Mesa 26.2.4 (ADR-0223).
     @Test func saysWhenAMachineHasAcceleration() {

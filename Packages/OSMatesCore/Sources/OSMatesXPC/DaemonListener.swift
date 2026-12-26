@@ -47,6 +47,9 @@ public final class DaemonListener: Sendable {
     // Takes the login job's request and returns before the machines start (ADR-0123 point 6).
     public typealias LoginStart = @Sendable () async -> Void
 
+    // A machine a person's request uses, by name or identifier, before the request is served (ADR-0289).
+    public typealias PersonUse = @Sendable (String) async -> Void
+
     // One XPC session per agent session; `detached` runs when it ends (ADR-0150).
     public struct Remote: Sendable {
         public typealias Opener =
@@ -141,6 +144,7 @@ public final class DaemonListener: Sendable {
         auditExports: (any AuditExportService)? = nil,
         images: (any OrganizationImageService)? = nil,
         launchers: (any LauncherCatalog)? = nil,
+        personUses: @escaping PersonUse = { _ in },
         exit: @escaping @Sendable () -> Void
     ) throws {
         let restart = Restart(exit: exit)
@@ -153,7 +157,7 @@ public final class DaemonListener: Sendable {
             tpmKeys: tpmKeys, roaming: roaming, editions: editions, account: account, teamReports: teamReports,
             policy: policy,
             ciRunners: ciRunners,
-            auditExports: auditExports, images: images, launchers: launchers)
+            auditExports: auditExports, images: images, launchers: launchers, personUses: personUses)
         // A session ends with its process, not with a connection (ADR-0143).
         whenAgentSessionsEnd { await router.agentSessionEnded($0) }
         func listen(_ role: PeerRole) throws -> XPCListener {
@@ -476,6 +480,7 @@ struct Router: Sendable {
     var images: (any OrganizationImageService)? = nil
     // The launchers of the guests' apps, which workers report and open (ADR-0249 point 12).
     var launchers: (any LauncherCatalog)? = nil
+    var personUses: DaemonListener.PersonUse = { _ in }
     let agentInputs = AgentInputs()
     let deviceSignIns = DeviceSignIns()
     let workerConnections = WorkerConnections()
@@ -704,6 +709,9 @@ struct Router: Sendable {
             let file = source?.file
             let caller = peer.caller
             guard request.allowedCallers.contains(caller) else { throw Self.refusal(of: request, by: caller) }
+            if caller != .agent, let machine = request.usedMachine {
+                await personUses(machine)
+            }
             if case .openAgentSession(let hello) = request {
                 guard isFirst else {
                     throw ServiceError.invalidInput("An agent's session opens with the connection's first message.")

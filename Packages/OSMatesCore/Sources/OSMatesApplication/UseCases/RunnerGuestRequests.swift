@@ -106,6 +106,22 @@ extension VirtualMachineRunner {
         }
     }
 
+    // Asks about each program started here until one still runs. An agent that gives no answer leaves it running.
+    func runsAProgram() async -> Bool {
+        guard !startedProcesses.isEmpty else { return false }
+        guard case .ready(let agent, _) = agent, agent.isConnected else { return true }
+        for process in startedProcesses.filter({ $0.value.lost == nil }).keys {
+            do {
+                guard try await agent.waitForProcess(process, upTo: .zero).isRunning else { continue }
+            } catch ServiceError.noSuchGuestProcess {
+                continue
+            } catch {}
+            startedProcesses[process]?.askedAt = guestNow
+            return true
+        }
+        return false
+    }
+
     private func aboutProcess<Result: Sendable>(
         _ process: String, _ body: (any GuestAgent) async throws -> Result
     ) async throws -> Result {

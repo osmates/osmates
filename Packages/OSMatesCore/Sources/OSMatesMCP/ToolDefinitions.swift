@@ -55,6 +55,13 @@ extension VirtualMachineToolbox {
     private static let usbSerial = string("If two share the ID.")
     private static let queue = boolean(
         "Waits while two macOS machines run, Apple's limit; false refuses. Default true.")
+    // osmatesd says why one outside 5 to 1440 is refused (ADR-0289).
+    private static let idleSuspend = integer(
+        "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it "
+            + "resumes it.", 0...IdleSuspend.minutes.upperBound)
+    private static let timeLimit = integer(
+        "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+        MachineTimeLimit.hours)
     private static let waitSeconds = integer("Seconds to wait before answering with a job; default 20.", 0...30)
     private static let coordinateSpace = string(
         "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot "
@@ -251,6 +258,8 @@ extension VirtualMachineToolbox {
                             "mode": string("Default open.", EgressMode.allCases.map(\.rawValue)),
                             "allow": strings("allowlist's rules, such as \"example.com\" or \"preset:packages\"."),
                         ], required: ["mode"], description: "Its network access from its first boot."),
+                    "idle_suspend_minutes": idleSuspend,
+                    "time_limit_hours": timeLimit,
                     "wait_seconds": waitSeconds,
                 ], required: ["name"]),
             annotations: annotations(readOnly: false, openWorld: true), supportsTasks: true),
@@ -315,6 +324,8 @@ extension VirtualMachineToolbox {
                         "The source's rules, or a sandbox's, under a narrower mode; default the source's network "
                             + "access, or a sandbox's.",
                         ["allowlist", "blocked"]),
+                    "idle_suspend_minutes": idleSuspend,
+                    "time_limit_hours": timeLimit,
                     "force": boolean("Go ahead even if it may stall Windows; default false."),
                     // tpmChoiceRequired says what each keeps, within tools/list's budget.
                     "tpm": string("For a Windows source.", TPMChoice.allCases.map(\.rawValue)),

@@ -574,10 +574,10 @@ final class AppsOnlyController {
     private func received(_ message: HostMessage, _ files: [FileHandle], from session: LauncherHostSession) {
         let host = Host.launcher(app: session.app)
         guard sessions[host] === session else { return }
-        if case .open(let opened) = message {
-            return take(files, opened, for: session.app)
-        }
         received(message, from: host)
+        if case .open(let opened) = message {
+            take(files, opened, for: session.app)
+        }
     }
 
     // An app with a launcher showed a window while its launcher is not running: osmatesd opens it without activating
@@ -620,6 +620,10 @@ final class AppsOnlyController {
     }
 
     func received(_ message: HostMessage, from host: Host) {
+        if message.isPersons {
+            let model = model
+            Task { await model.personActed() }
+        }
         switch message {
         case .hello, .open:
             break
@@ -711,6 +715,8 @@ final class AppsOnlyController {
     func forceQuit() {
         guard let target = forceQuitTarget, ForceQuitAlert.confirms(target.title) else { return }
         forceQuitName = target.title
+        let model = model
+        Task { await model.personActed() }
         run { $0.forceQuit(.worker, app: target.app, at: .now) }
     }
 

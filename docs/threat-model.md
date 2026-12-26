@@ -1320,6 +1320,13 @@ in an hour; the fourth time the machine stays stopped with one notice. Only the 
 for a temporary machine, and a clone does not take it
 ([ADR-0158](adr/0158-watchdog-restarts-unresponsive-machines.md)).
 
+A guest can keep its own machine from being suspended when idle, with a program that never ends, and can't have another
+one suspended. It has no say in an agent's time limit: the hours count on the Mac's clock in osmatesd's own record, and
+a guest that ignores the shutdown is turned off, a Windows at work on updates after 2 hours at most. Deletion depends on
+nothing a guest sends. It needs a limit set as an agent made the machine, no use by a person since, and every run
+accounted for by its worker, so a guest that crashes its worker only has its machine kept
+([ADR-0289](adr/0289-idle-suspend-and-time-limits.md)).
+
 A macOS guest lists its own updates to osmatesd. A label reaches softwareupdate's arguments only when it is printable,
 at most 128 bytes and never starts with `-`; titles are guest text; versions are checked numbers. A guest that lists
 fake updates gets at most one snapshot every 6 hours, which the policy's Keep bounds. Update macOS…, the person's

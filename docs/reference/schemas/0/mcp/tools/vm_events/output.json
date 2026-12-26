@@ -746,6 +746,14 @@
     "StatedReason": {
       "type": "string"
     },
+    "TimeLimitDeletion": {
+      "enum": [
+        "atStop",
+        "afterADayOff",
+        "never"
+      ],
+      "type": "string"
+    },
     "USBDetachReason": {
       "enum": [
         "asked",
@@ -2769,6 +2777,67 @@
                 },
                 "required": [
                   "watchdogRefused"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "idleSuspended": {
+                    "properties": {
+                      "minutes": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "minutes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "idleSuspended"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "idleSuspendRefused": {
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "idleSuspendRefused"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "timeLimitReached": {
+                    "properties": {
+                      "deletion": {
+                        "$ref": "#/$defs/TimeLimitDeletion"
+                      },
+                      "hours": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "deletion",
+                      "hours"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "timeLimitReached"
                 ],
                 "type": "object"
               },

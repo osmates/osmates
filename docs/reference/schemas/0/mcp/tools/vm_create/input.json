@@ -86,6 +86,12 @@
       ],
       "type": "string"
     },
+    "idle_suspend_minutes": {
+      "description": "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it resumes it.",
+      "maximum": 1440,
+      "minimum": 0,
+      "type": "integer"
+    },
     "image": {
       "description": "A catalog image (default debian-13), the https URL of an arm64 Linux disk image (qcow2, RAW, xz or ASIF), or its absolute path on this Mac, which asks the person.",
       "type": "string"
@@ -135,6 +141,12 @@
     "start": {
       "description": "Default false.",
       "type": "boolean"
+    },
+    "time_limit_hours": {
+      "description": "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+      "maximum": 720,
+      "minimum": 1,
+      "type": "integer"
     },
     "time_zone": {
       "description": "An IANA time zone, such as Europe/Berlin, or for windows a Windows one; default the Mac's.",

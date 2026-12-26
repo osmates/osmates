@@ -314,6 +314,8 @@ extension MachineLibrary {
             imported: record, dataDisks: dataDisks.isEmpty ? nil : dataDisks,
             diskBus: system == .linux ? survey.disk.controller?.bus : nil,
             egress: request.egress.flatMap { $0 == .open ? nil : $0 })
+        // Its data is another app's machine's, so no time limit deletes it (ADR-0289).
+        machine.take(request.agentTerms.map { AgentMachineTerms(suspendsAfterIdle: $0.suspendsAfterIdle) })
         if machine.takesSound {
             machine.sound = Self.newSound(muted: request.creator != nil)
         }

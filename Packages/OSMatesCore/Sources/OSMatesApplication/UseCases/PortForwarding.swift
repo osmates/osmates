@@ -187,6 +187,11 @@ public actor PortForwarding {
         }
     }
 
+    // Every connection and UDP peer the Mac's side holds, ssh's included.
+    public func openConnections() -> Int {
+        connections.count + flows.count
+    }
+
     public func stop() async {
         isStopped = true
         let listeners = order.compactMap { detach($0) }

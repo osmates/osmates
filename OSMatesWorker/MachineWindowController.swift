@@ -186,6 +186,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // A click on the Dock icon.
     func personCame() {
+        let model = model
+        Task { await model.personActed() }
         capture?.personCame()
         stoppedKeys?.personCame()
     }
@@ -1424,6 +1426,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     private func run(failure message: String, _ body: @escaping (MachineWindowModel) async throws -> Void) {
         let model = model
         Task {
+            await model.personActed()
             do {
                 try await body(model)
             } catch {

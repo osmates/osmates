@@ -14,6 +14,7 @@ extension DeviceMachines {
             throw ServedProblem.wrong([.init("/path", "This path is too long or can’t be read.")])
         }
         let machine = try await find(place.machine)
+        await service.personUses(machine.id)
         try machine.check(action)
         let session = try await saying { try await service.sessionState(of: machine.id) }
         // A server without a screen has nobody at one, and its files are its own account's.

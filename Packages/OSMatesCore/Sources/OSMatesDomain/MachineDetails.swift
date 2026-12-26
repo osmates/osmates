@@ -45,6 +45,8 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var keepsMacAwake: Bool?
     public var startsAtLogin: Bool?
     public var watchdog: Bool?
+    public var suspendsAfterIdle: Int?
+    public var timeLimit: MachineTimeLimit?
     public var windowsDrivers: WindowsDriverRecord?
     public var windowsDriversUndone: String?
     public var rosetta: Bool?
@@ -111,6 +113,8 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         keepsMacAwake = configuration.keepsMacAwake
         startsAtLogin = configuration.startsAtLogin
         watchdog = configuration.watchdog
+        suspendsAfterIdle = configuration.suspendsAfterIdle
+        timeLimit = configuration.timeLimit
         windowsDrivers = configuration.windowsDrivers
         windowsDriversUndone = configuration.windowsDriversUndone
         rosetta = configuration.rosetta

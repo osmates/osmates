@@ -331,6 +331,7 @@ extension VirtualMachineToolbox {
             if machine.watchdog == true {
                 lines.append(HostText(host: describe(watchdog: true)))
             }
+            lines += describe(lifetimeOf: machine, timeLeft: info.timeLeft).map { HostText(host: $0) }
             if machine.hasAcceleratedGraphics {
                 lines.append(
                     HostText(
@@ -641,6 +642,42 @@ extension VirtualMachineToolbox {
             ? "Restarts when its guest agent doesn't answer for 3 minutes while it runs and the Mac is awake, at most "
                 + "3 times an hour; the fourth time it stays stopped and the person is notified."
             : "Doesn't restart when its guest agent stops answering."
+    }
+
+    public static func describe(suspendsAfterIdle minutes: Int?) -> String {
+        guard let minutes else { return "Doesn't suspend by itself." }
+        return "Suspends after \(minutes) idle minutes; an agent's next call to it resumes it."
+    }
+
+    public static func describe(lifetimeOf machine: MachineDetails, timeLeft: Milliseconds?) -> [String] {
+        var lines = machine.suspendsAfterIdle.map { [describe(suspendsAfterIdle: $0)] } ?? []
+        guard let limit = machine.timeLimit else { return lines }
+        let hours = Wording.english.duration(limit.duration)
+        // Whole minutes, as osmatesd counts each minute.
+        let left = timeLeft.map { left in
+            left.duration < .seconds(60)
+                ? "under a minute" : Wording.english.duration(.seconds(left.duration.components.seconds / 60 * 60))
+        }
+        if limit.reachedAt == nil {
+            lines.append(
+                "Time limit: \(hours)" + (left.map { ", \($0) left" } ?? "")
+                    + ". It is turned off then, and deleted once this Mac was awake for 24 more hours, unless the "
+                    + "person used it.")
+        } else {
+            lines.append(
+                "Its time limit of \(hours) is over, and only the person starts it again."
+                    + (left.map { " It is deleted once this Mac was awake for \($0) more." } ?? ""))
+        }
+        return lines
+    }
+
+    private static func terms(_ arguments: [String: JSONValue]) throws -> AgentMachineTerms? {
+        let terms = AgentMachineTerms(
+            suspendsAfterIdle: arguments["idle_suspend_minutes"]?.intValue,
+            timeLimitHours: arguments["time_limit_hours"]?.intValue)
+        guard terms != AgentMachineTerms() else { return nil }
+        try terms.validate()
+        return terms
     }
 
     // `vm info` and `vm_info` say it only when it is on; `vm set` says either. Only the person turns it on or answers
@@ -1567,6 +1604,7 @@ extension VirtualMachineToolbox {
         if let egress = arguments["egress"] {
             request.egress = try Self.policy(egress)
         }
+        request.agentTerms = try Self.terms(arguments)
         request.installationFileName = media?.name
         request.password = arguments["password"]?.stringValue
         request.enablesRemoteLogin = arguments["remote_login"]?.boolValue ?? false
@@ -1722,7 +1760,7 @@ extension VirtualMachineToolbox {
             name: try Self.string(arguments, "name"), isEphemeral: arguments["ephemeral"]?.boolValue ?? false,
             boundToSession: arguments["bind_to_session"]?.boolValue ?? false, clipboard: .off, preset: preset,
             keepsIdentifier: arguments["keep_identifier"]?.boolValue ?? false,
-            force: arguments["force"]?.boolValue ?? false)
+            force: arguments["force"]?.boolValue ?? false, agentTerms: try Self.terms(arguments))
         if let text = arguments["tpm"]?.stringValue {
             guard let choice = TPMChoice(rawValue: text) else { throw ToolError("tpm is copy or replace.") }
             request.tpm = choice
@@ -1757,6 +1795,7 @@ extension VirtualMachineToolbox {
             }
         }
         if clone.isEphemeral { notes.append("It is deleted when it stops.") }
+        notes += Self.describe(lifetimeOf: clone, timeLeft: nil)
         if clone.owner != nil { notes.append("It stops when this session ends.") }
         if let note = MacICloud.cloneNote(clone, forAgent: true) { notes.append(note) }
         if let forwards, !forwards.isEmpty {

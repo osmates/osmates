@@ -648,6 +648,16 @@ public final class FakeMachineControl: MachineControl {
                 throw ServiceError.guestProcessLost(reason)
             }
         }
+        do {
+            return try await answer(request)
+        } catch ServiceError.guestAgentUnavailable where request.isRepeatable {
+            // As the worker, which has its caller ask again.
+            throw ServiceError.guestAgentSilent(
+                GuestSilence(agentSilentFor: .zero, quietFor: .zero, answeredSinceStart: true))
+        }
+    }
+
+    private func answer(_ request: GuestRequest) async throws -> GuestReply {
         switch request {
         case .startProcess(let process, let id, let again):
             return .process(try await guest.startProcess(process, id: id, again: again))

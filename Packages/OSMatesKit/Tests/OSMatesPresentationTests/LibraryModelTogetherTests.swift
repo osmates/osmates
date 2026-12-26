@@ -116,6 +116,7 @@ extension LibraryModelTests {
         #expect(machines.targets(of: .takeSnapshot).count == 2 && machines.targets(of: .tags).count == 2)
         #expect(machines.targets(of: .delete).isEmpty, "all or none")
         #expect(machines.targets(of: .forceStop).isEmpty)
+        #expect(machines.targets(of: .showConsole).isEmpty, "a console is one machine's")
     }
 
     @Test func aRoamingMachineIsDeletedAlone() throws {

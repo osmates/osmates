@@ -11,7 +11,7 @@ public struct ReportsSheet: View {
     @Environment(ReportsModel.self) private var reports
     @Environment(\.dismiss) private var dismiss
     @State private var selection: UUID?
-    @State private var finder = ReportFinder()
+    @State private var finder = TextFinder()
     // The arrows move in the reports as soon as they show.
     @FocusState private var listFocused: Bool
 
@@ -136,29 +136,15 @@ public struct ReportsSheet: View {
     }
 }
 
-// Edit > Find calls it: SwiftUI's menu has no AppKit Find item that would reach the text view.
-@MainActor
-final class ReportFinder {
-    weak var textView: NSTextView?
-
-    func showFindBar() {
-        guard let textView else { return }
-        textView.window?.makeFirstResponder(textView)
-        let action = NSMenuItem()
-        action.tag = NSTextFinder.Action.showFindInterface.rawValue
-        textView.performTextFinderAction(action)
-    }
-}
-
 struct ReportTextView: NSViewRepresentable {
     let json: String
-    let finder: ReportFinder
+    let finder: TextFinder
 
     func makeNSView(context: Context) -> NSScrollView {
         Self.scrollView(finder: finder)
     }
 
-    static func scrollView(finder: ReportFinder) -> NSScrollView {
+    static func scrollView(finder: TextFinder) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
         guard let view = scroll.documentView as? NSTextView else { return scroll }
         finder.textView = view

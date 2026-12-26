@@ -160,6 +160,26 @@ extension AppsOnlyState {
         return mains.map { .act($0.handle, .close) } + windowsChanged(at: now)
     }
 
+    // Force Quit, answered yes: the programs of the app's own windows, never those of another whose dialogs it owns
+    // (ADR-0288). A launcher asks for its own app alone.
+    public mutating func forceQuit(_ host: Host, app: String, at now: ContinuousClock.Instant) -> [Effect] {
+        guard phase == .on, let list, !app.isEmpty, self.host(ofApp: app) == host else { return [] }
+        let windows = SeamlessPolicy.shown(list).filter { $0.app == app }
+        guard !windows.isEmpty else { return [] }
+        if case .launcher = host {
+            quitting[app] = now + Self.quitWait
+        }
+        return [.forceQuit(host, windows.map { EndedWindow(handle: $0.handle, process: $0.process) })]
+    }
+
+    // The app of the key window in the worker's own host, which the worker's menu can force quit.
+    public var workersKeyApp: String? {
+        guard let keyAppWindow, let window = list?.window(keyAppWindow), !window.app.isEmpty,
+            host(ofApp: window.app) == .worker
+        else { return nil }
+        return window.app
+    }
+
     // MARK: - The hosts' windows
 
     // Each host's windows as the latest list has them, sent where they changed.

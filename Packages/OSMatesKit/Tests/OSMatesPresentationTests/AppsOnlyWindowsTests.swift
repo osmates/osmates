@@ -171,6 +171,33 @@ import Testing
         #expect(ended.contains(.endHost(.launcher(app: "Paint"), reason: nil)))
     }
 
+    // Force Quit names the app's own windows with the process each runs in, and not a dialog of another program that
+    // it owns (ADR-0288).
+    @Test func forceQuitEndsTheAppsOwnWindows() {
+        let launcher = AppsOnlyState.Host.launcher(app: "Paint")
+        var paint = Tests.window(1, z: 0, app: "Paint")
+        paint.process = 11
+        var second = Tests.window(2, z: 1, app: "Paint")
+        second.process = 12
+        var dialog = Tests.window(3, z: 2, kind: .owned, ownedBy: 1, app: "Picker")
+        dialog.process = 13
+        let notepad = Tests.window(4, z: 3, app: "Notepad")
+        var (state, _) = Tests.on([paint, second, dialog, notepad])
+        _ = state.launchersChanged(["Paint"], at: Tests.at(20))
+        _ = state.sessionConnected(app: "Paint", at: Tests.at(30))
+
+        #expect(state.forceQuit(launcher, app: "Notepad", at: Tests.at(40)).isEmpty, "another host's app")
+        #expect(state.forceQuit(.worker, app: "Paint", at: Tests.at(40)).isEmpty)
+        #expect(state.forceQuit(.worker, app: "", at: Tests.at(40)).isEmpty)
+        #expect(
+            state.forceQuit(launcher, app: "Paint", at: Tests.at(40)) == [
+                .forceQuit(launcher, [.init(handle: 1, process: 11), .init(handle: 2, process: 12)])
+            ])
+        let ended = state.listed(FakeGuestDesktop.list([notepad], generation: 2), at: Tests.at(60))
+        #expect(ended.contains(.endHost(launcher, reason: nil)), "without the wait of an app that closed its windows")
+        #expect(state.forceQuit(launcher, app: "Paint", at: Tests.at(70)).isEmpty, "gone")
+    }
+
     // MARK: - The guest's own foreground (ADR-0249 point 9)
 
     @Test func aWindowTheGuestRaisesComesToTheFront() {

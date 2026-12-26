@@ -96,6 +96,8 @@ pub enum Action {
     Restore,
     Maximize,
     Close,
+    // Ends the window's program (ADR-0288).
+    End,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,12 +107,20 @@ pub struct ActParams {
     pub action: Action,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outer: Option<Frame>,
+    // The process the host's list named for the window, so that a handle used again never ends another program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process: Option<u32>,
 }
 
 impl ActParams {
     pub fn check(&self) -> Result<(), RpcError> {
         if self.handle == 0 {
             return Err(RpcError::invalid_params("\"handle\" names a window"));
+        }
+        if (self.action == Action::End) != self.process.is_some_and(|process| process != 0) {
+            return Err(RpcError::invalid_params(
+                "\"end\", and nothing else, takes the window's \"process\"",
+            ));
         }
         match (self.action, self.outer) {
             (Action::Place, Some(outer)) if !outer.is_empty() && outer.in_range() => Ok(()),
@@ -251,6 +261,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_end_takes_a_process() {
+        let act = |value: Value| serde_json::from_value::<ActParams>(value).unwrap().check();
+        assert!(act(json!({ "handle": 1, "action": "end", "process": 6276 })).is_ok());
+        for refused in [
+            json!({ "handle": 1, "action": "end" }),
+            json!({ "handle": 1, "action": "end", "process": 0 }),
+            json!({ "handle": 0, "action": "end", "process": 6276 }),
+            json!({ "handle": 1, "action": "close", "process": 6276 }),
+        ] {
+            assert_eq!(act(refused).unwrap_err().code, RpcError::INVALID_PARAMS);
+        }
+    }
+
     #[cfg(not(windows))]
     #[test]
     fn only_windows_lists_orders_and_acts_on_windows() {
@@ -263,6 +287,7 @@ mod tests {
             handle: 1,
             action: Action::Focus,
             outer: None,
+            process: None,
         });
         for outcome in [watch, arrange, act] {
             assert_eq!(outcome.unwrap_err().code, RpcError::UNAVAILABLE);

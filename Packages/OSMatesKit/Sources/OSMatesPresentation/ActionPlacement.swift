@@ -119,8 +119,8 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 shown(.action(.checkpoint), .action(.park), .action(.moveHere)),
                 shown(.template, .action(.newFromTemplate), .action(.keep)),
                 shown(
-                    .action(.openSettings), .action(.isolate), .action(.showActivity), .action(.showRecordings),
-                    .action(.askAgent)),
+                    .action(.openSettings), .action(.isolate), .action(.showConsole), .action(.showActivity),
+                    .action(.showRecordings), .action(.askAgent)),
                 shown(
                     .action(.rename), .action(.duplicate), .action(.tags), .action(.showInFinder),
                     .action(.moveToVolume)),
@@ -141,7 +141,9 @@ public enum ActionPlacement: String, Hashable, Sendable, CaseIterable {
                 shown(.primary, .action(.suspend), .action(.shutDown), .action(.restart), .action(.forceStop)),
                 shown(.action(.takeSnapshot), .action(.showSnapshots), .action(.keep)),
                 shown(.action(.openSettings), .action(.isolate)),
-                shown(.action(.showInLibrary), .action(.showActivity), .action(.showRecordings), .action(.askAgent)),
+                shown(
+                    .action(.showInLibrary), .action(.showConsole), .action(.showActivity), .action(.showRecordings),
+                    .action(.askAgent)),
                 shown(
                     .action(.takeControl), .action(.resumeAgent), .action(.endAgentSession),
                     .action(.undoAgentSession)),

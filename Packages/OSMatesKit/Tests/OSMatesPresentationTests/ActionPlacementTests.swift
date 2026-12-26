@@ -130,7 +130,7 @@ import Testing
                 [.takeSnapshot, .updateMacOS, .insertDisc, .ejectDisc, .compactDisk, .exportDisk],
                 [.checkpoint, .park, .moveHere],
                 [.makeTemplate, .newFromTemplate, .keep],
-                [.openSettings, .isolate, .showActivity, .showRecordings, .askAgent],
+                [.openSettings, .isolate, .showConsole, .showActivity, .showRecordings, .askAgent],
                 [.rename, .duplicate, .tags, .showInFinder, .moveToVolume],
                 [.delete],
             ])

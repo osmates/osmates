@@ -362,3 +362,5 @@ date: 2026-12-09
 - Points 5, 12 and 13 are amended by [ADR-0283](0283-files-open-on-both-sides-of-a-windows-machine.md) on 2026-12-26: `apps/list` names the file types of its apps,
   a launcher's `Info.plist` claims them without taking a default, and a launcher hands the worker the files the person
   opens with it.
+- Points 4, 5 and 12 are amended by [ADR-0288](0288-console-float-screens-and-force-quit.md) on 2026-12-26: `windows/act` takes `end` with
+  a `process`, the window dwm.exe draws over a hung one is listed as the hung program's, and the menus have Force Quit.

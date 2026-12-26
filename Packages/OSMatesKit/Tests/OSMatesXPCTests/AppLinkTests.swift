@@ -33,7 +33,8 @@ import Testing
         let base = "osmates://machine/\(machine)"
         #expect(AppLink(try #require(URL(string: "\(base)/activity")))?.destination == .activity)
         #expect(AppLink(try #require(URL(string: "\(base)/recordings")))?.destination == .recordings)
-        for destination in [AppLink.Destination.activity, .recordings] {
+        #expect(AppLink(try #require(URL(string: "\(base)/console")))?.destination == .console)
+        for destination in [AppLink.Destination.console, .activity, .recordings] {
             let link = AppLink(machine: machine, destination: destination)
             #expect(AppLink(link.url) == link)
         }
@@ -59,14 +60,16 @@ import Testing
         }
     }
 
-    @Test(arguments: ["activity?machine=other", "recordings?id=rec-0123456789ab", "activity/extra", "recordings#x"])
+    @Test(arguments: [
+        "activity?machine=other", "recordings?id=rec-0123456789ab", "activity/extra", "recordings#x", "console?last=9",
+    ])
     func refusesAQueryOnThem(_ suffix: String) throws {
         #expect(AppLink(try #require(URL(string: "osmates://machine/\(VirtualMachineID())/\(suffix)"))) == nil)
     }
 
     @Test func buildsWhatItParses() {
         for destination in [
-            AppLink.Destination.library, .snapshots, .settings(pane: nil), .activity, .recordings, .agent,
+            AppLink.Destination.library, .snapshots, .settings(pane: nil), .console, .activity, .recordings, .agent,
         ]
             + MachineSettingsPane.allCases.map({ .settings(pane: $0) })
         {

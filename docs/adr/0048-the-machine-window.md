@@ -437,3 +437,5 @@ size, as the test guest's does.
   the guest's screen. While the page shows, the window asks for no display size.
 - Point 15 is amended by [ADR-0271](0271-a-persons-shut-down-only-asks.md): the library, Settings, Snapshots, Shortcuts,
   a person's Quit, an update and a paired device ask the guest as the window's Shut Down does.
+- Points 3 and 12 are amended by [ADR-0288](0288-console-float-screens-and-force-quit.md) (2026-12-26): the Machine menu has Show
+  Console, and the View menu Float on Top and Displays for Full Screen.

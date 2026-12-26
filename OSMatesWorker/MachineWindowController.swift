@@ -152,6 +152,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         voiceOver = NSWorkspace.shared.observe(\.isVoiceOverEnabled) { [weak self] _, _ in
             Task { @MainActor in self?.captureCueChanged() }
         }
+        followFloatOnTop()
         observeModel()
         modelChanged()
         captureCueChanged()
@@ -469,6 +470,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         let pointer = AgentPointerOverlay(parent: display.displayWindow)
         displayWindows[display.index] = (WeakDisplayWindow(display), pointer)
         capture?.add(window: display.displayWindow, container: display.container, input: input)
+        followFloatOnTop()
         followDisplayPointers()
         return pointer
     }
@@ -538,6 +540,42 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     @objc func toggleFullScreenOnAllDisplays(_ sender: Any?) {
         allDisplays?.choose()
+    }
+
+    @objc func toggleScreenForFullScreen(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        allDisplays?.toggleScreen(id)
+    }
+
+    private func fillScreens(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for screen in allDisplays?.screenItems ?? [] {
+            let item = NSMenuItem(
+                title: screen.title, action: #selector(toggleScreenForFullScreen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = screen.id
+            item.state = screen.isOn ? .on : .off
+            item.setAccessibilityValue(item.state == .on ? 1 : 0)
+            item.isEnabled = screen.isEnabled
+            menu.addItem(item)
+        }
+    }
+
+    // MARK: - Float on Top (ADR-0288)
+
+    @objc func toggleFloatOnTop(_ sender: Any?) {
+        floatOnTop.isOn.toggle()
+        followFloatOnTop()
+    }
+
+    func followFloatOnTop() {
+        for window in machineWindows {
+            window.floatOnTop(floatOnTop.isOn)
+        }
+    }
+
+    private var floatOnTop: FloatOnTopPreference {
+        FloatOnTopPreference(machine: model.spec.id)
     }
 
     // MARK: - Apps only (ADR-0249 point 2)
@@ -995,6 +1033,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // Saved, a hide outlived a worker that ended in full screen.
         machineWindow.toolbar?.autosavesConfiguration = false
         machineWindow.toolbar?.isVisible = FullScreenToolbarPreference().isOn
+        machineWindow.floatOnTop(false)
     }
 
     @objc func toggleToolbarInFullScreen(_ sender: Any?) {
@@ -1015,6 +1054,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowDidExitFullScreen(_ notification: Notification) {
         restoreToolbar()
+        followFloatOnTop()
         displayWindowFullScreenChanged()
         followAgentPointer()
         sizer.fullScreenChanged()
@@ -1023,6 +1063,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         restoreToolbar()
+        followFloatOnTop()
         allDisplays?.windowFailedToEnter(0)
     }
 
@@ -1145,6 +1186,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // The app's views of the machine, opened by link; a link never changes the machine (ADR-0079, ADR-0107).
         case .showSnapshots: openLink(AppLink(machine: model.spec.id, destination: .snapshots))
         case .openSettings: openLink(AppLink(machine: model.spec.id, destination: .settings(pane: nil)))
+        case .showConsole: openLink(AppLink(machine: model.spec.id, destination: .console))
         case .showActivity: openLink(AppLink(machine: model.spec.id, destination: .activity))
         case .showRecordings: openLink(AppLink(machine: model.spec.id, destination: .recordings))
         case .showInLibrary: openLink(AppLink(machine: model.spec.id, destination: .library))
@@ -1450,6 +1492,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(toggleToolbarInFullScreen(_:)):
             menuItem?.state = FullScreenToolbarPreference().isOn ? .on : .off
             return true
+        case #selector(toggleFloatOnTop(_:)):
+            menuItem?.state = floatOnTop.isOn ? .on : .off
+            return !isInFullScreen && appsOnly?.isOn != true
         // Dimmed with its reason for a machine of one display or a Mac of one screen (ADR-0226).
         case #selector(toggleFullScreenOnAllDisplays(_:)):
             menuItem?.title = allDisplays?.title ?? MachineWindowWords.enterFullScreenOnAllDisplays
@@ -1506,6 +1551,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             MachineMenus.fillCamera(menu, report: model.camera, target: self)
         case MainMenu.usbMenu:
             MachineMenus.fillUSB(menu, listing: model.usb, target: self)
+        case MainMenu.screensMenu:
+            fillScreens(menu)
         default:
             break
         }

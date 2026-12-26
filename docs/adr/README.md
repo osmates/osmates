@@ -294,3 +294,4 @@ and 0137 to 0140 were never used.
 | 0285 | [The guest agent lists the guest's listening ports when asked, and a forward still starts only by request](0285-listening-ports-of-a-guest.md) | accepted |
 | 0286 | [A start without saving changes runs a temporary copy, and several snapshots are deleted at once](0286-a-start-without-saving-changes.md) | proposed |
 | 0287 | [`osmates vm create` takes a machine's shares, forwards, network and nested virtualization, and the shells complete names](0287-a-machine-ready-in-one-command.md) | accepted |
+| 0288 | [The console in a window of the app, Float on Top, the screens of full screen on all displays, and Force Quit for a Windows app](0288-console-float-screens-and-force-quit.md) | accepted |

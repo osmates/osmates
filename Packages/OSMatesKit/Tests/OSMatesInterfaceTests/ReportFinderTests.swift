@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite struct ReportFinderTests {
     @Test func findOpensTheReportsFindBar() throws {
-        let finder = ReportFinder()
+        let finder = TextFinder()
         let scroll = ReportTextView.scrollView(finder: finder)
         let view = try #require(finder.textView)
         #expect(view.enclosingScrollView === scroll && view.usesFindBar && !view.isEditable)

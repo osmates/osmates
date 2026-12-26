@@ -221,3 +221,5 @@ On the Mac:
   Linux and macOS machines on Virtualization.framework's own path.
 - Amended by [ADR-0282](0282-one-yes-for-each-machine.md) on 2026-12-24: a forward needs a yes for the
   machine in place of scope `network`, and each added port still asks.
+- Amended by [ADR-0285](0285-listening-ports-of-a-guest.md): a request's additions go before its removals (point 8), the app's Network pane
+  adds, changes and removes forwards, and a listing gives the guest's listening ports too (point 9).

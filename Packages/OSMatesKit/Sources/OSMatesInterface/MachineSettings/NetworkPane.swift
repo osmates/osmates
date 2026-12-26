@@ -8,6 +8,7 @@ struct NetworkPane: View {
     @Environment(ManagedPolicyModel.self) private var policy: ManagedPolicyModel?
     @State private var newNetwork: NetworkSpec.Mode?
     @State private var addsDestination = false
+    @State private var forward: ForwardSubject?
 
     var body: some View {
         Form {
@@ -52,27 +53,10 @@ struct NetworkPane: View {
                 Text(MachineSettingsItem.identity.title)
             }
             .settingsItem(.identity)
-            // Forwards change through the command line and agents, which ask the person for each (ADR-0084).
-            Section {
-                if model.forwards.isEmpty {
-                    Text("None", bundle: .module)
-                }
-                ForEach(model.forwards, id: \.forward.key) { status in
-                    LabeledContent {
-                        ForwardState(status: status)
-                    } label: {
-                        Text(verbatim: MachineSettingsWords.forwardFrom(status.forward))
-                        Text(verbatim: MachineSettingsWords.forwardTo(status.forward))
-                    }
-                    .textSelection(.enabled)
-                }
-            } header: {
-                Text(MachineSettingsItem.portForwards.title)
-            } footer: {
-                Text("Only this Mac reaches them. Add forwards with the osmates command.", bundle: .module)
-                    .foregroundStyle(.primary)
+            if model.offersForwards {
+                PortForwardsSection(model: model, subject: $forward)
+                ListeningPortsSection(model: model, subject: $forward)
             }
-            .settingsItem(.portForwards)
         }
         .formStyle(.grouped)
         .sheet(isPresented: Binding(get: { newNetwork != nil }, set: { if !$0 { newNetwork = nil } })) {
@@ -82,6 +66,9 @@ struct NetworkPane: View {
         }
         .sheet(isPresented: $addsDestination) {
             AddDestinationSheet(model: model)
+        }
+        .sheet(item: $forward) { subject in
+            ForwardSheet(model: model, subject: subject)
         }
         .task { await policy?.refresh() }
     }
@@ -142,25 +129,6 @@ struct NetworkPane: View {
         if let waits = MachineSettingsWords.networkWaits(model) {
             Text(verbatim: waits)
                 .accessibilityIdentifier("settings.networkWaits")
-        }
-    }
-}
-
-private struct ForwardState: View {
-    let status: ForwardStatus
-
-    var body: some View {
-        if case .unavailable = status.state {
-            Label {
-                Text(verbatim: MachineSettingsWords.forwardState(status))
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .accessibilityHidden(true)
-            }
-        } else {
-            Text(verbatim: MachineSettingsWords.forwardState(status))
-                .foregroundStyle(.primary)
         }
     }
 }

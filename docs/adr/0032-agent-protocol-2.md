@@ -146,3 +146,4 @@ copy into the guest ran at 4 MB/s, and often stopped.
 - [ADR-0249](0249-windows-apps-in-mac-windows.md) on 2026-12-09: `windows/watch` lists every window of the person's desktop for the apps-only view, and the
   Windows agent adds `windows/arrange`, `windows/act`, `apps/list`, `apps/icon` (with its pixels beside the JSON) and
   `apps/open`; the Linux and macOS agents answer them with -32007.
+- [ADR-0285](0285-listening-ports-of-a-guest.md) adds `ports/listening`, the TCP ports programs in the guest listen on.

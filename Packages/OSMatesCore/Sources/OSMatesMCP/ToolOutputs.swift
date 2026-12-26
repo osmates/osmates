@@ -34,7 +34,11 @@ public enum ToolOutputs {
         case "vm_info":
             root = try parts.info()
         case "vm_forward":
-            root = .object(["forwards": .array(try parts.plain(ForwardStatus.self))], required: ["forwards"])
+            root = .object(
+                [
+                    "forwards": .array(try parts.plain(ForwardStatus.self)),
+                    "listening": try parts.agents(ListeningPorts.self, marking: GuestFields.listeningPorts),
+                ], required: ["forwards"])
         case "vm_egress":
             root = .object(
                 ["egress": try parts.agents(EgressStatus.self, marking: GuestFields.egress)], required: ["egress"])

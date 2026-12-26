@@ -37,6 +37,8 @@ public protocol GuestAgent: Sendable {
     // Connects to each target ("a.b.c.d:port") and closes without data, at once, each within `timeout`; with `lookup`,
     // also asks up to three of the guest's own name servers for the root zone's name servers (ADR-0078).
     func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck
+    // The TCP ports programs in the guest listen on now (ADR-0285).
+    func listeningPorts() async throws -> ListeningPorts
     func sessionState() async throws -> GuestSessionState
     // The heartbeat, whose reply may come up to `timeout` late (ADR-0071).
     func sessionState(within timeout: Duration) async throws -> GuestSessionState

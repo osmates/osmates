@@ -44,6 +44,8 @@ extension IntegrationTests {
                     environment.cli, "vm", "set", name, "--unforward", "12222", "--unforward", "15310/udp")
             }
 
+            let ports = try environment.listeningPorts(of: name).ports
+            #expect(ports.first { $0.port == 22 }?.system == true, "\(ports)")
             for address in ["127.0.0.1", "::1"] {
                 let banner = try LoopbackClient(address, port: 12222).receive()
                 #expect(banner.map { String(decoding: $0, as: UTF8.self) }?.hasPrefix("SSH-2.0-") == true, "\(address)")

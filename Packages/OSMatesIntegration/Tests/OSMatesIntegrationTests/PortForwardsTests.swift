@@ -137,6 +137,16 @@ extension IntegrationTests {
             }
             try await waitForGuestPort(5300, udp: true, in: name, environment)
 
+            // The guest's ports with their programs, before anything listens on the Mac for them (ADR-0285).
+            let found = try environment.listeningPorts(of: name)
+            for port in [UInt16(8000), 9000, 9001, 8080] {
+                let row = try #require(found.ports.first { $0.port == port }, "\(port) in \(found.ports)")
+                #expect(row.guest == .localhost && row.program?.hasPrefix("python3") == true, "\(row)")
+            }
+            #expect(found.ports.first { $0.port == 8081 }?.guest == ForwardTarget(address))
+            #expect(found.ports.contains { $0.port == 22 } && !found.ports.contains { $0.port == 5300 })
+            #expect(LoopbackClient.refuses("127.0.0.1", port: 8000), "seeing a port opens nothing")
+
             let listed = try set(
                 name, "--forward", "18000:8000", "--forward", "18001:[::1]:9000", "--forward", "18002:8080",
                 "--forward", "18003:\(address):8081", "--forward", "15300:5300/udp", environment: environment)
@@ -353,5 +363,12 @@ extension IntegrationTests {
             #expect(errors.contains("through its guest agent"), "\(errors)")
             print("ssh went through the agent \(ContinuousClock.now - started) after the start, with the link down.")
         }
+    }
+}
+
+extension IntegrationEnvironment {
+    func listeningPorts(of machine: String) throws -> ListeningPorts {
+        try PublishedJSON.decoder().decode(
+            ListeningPorts.self, from: Data(try run(cli, "vm", "ports", machine, "--json").utf8))
     }
 }

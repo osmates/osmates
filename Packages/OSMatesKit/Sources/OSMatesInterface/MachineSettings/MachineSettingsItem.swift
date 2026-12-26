@@ -13,6 +13,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case mute, microphone
     case keepMacAwake, startAtLogin, watchdog
     case connection, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity, portForwards
+    case listeningPorts
     case clipboard, dragAndDrop, sharedFolders
     case camera, macCamera, securityKey
     case usbDevices
@@ -39,7 +40,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .mute, .microphone: .sound
         case .keepMacAwake, .startAtLogin, .watchdog: .power
         case .connection, .networkAccess, .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations, .identity,
-            .portForwards:
+            .portForwards, .listeningPorts:
             .network
         case .clipboard, .dragAndDrop, .sharedFolders: .sharing
         case .camera, .macCamera, .securityKey: .devices
@@ -51,8 +52,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
 
     public var kind: SettingsEntryKind {
         switch self {
-        case .reach, .roaming, .engine, .firmware, .disk, .identity, .portForwards, .sharedFolders, .usbDevices,
-            .permissions, .credentials:
+        case .reach, .roaming, .engine, .firmware, .disk, .identity, .portForwards, .listeningPorts, .sharedFolders,
+            .usbDevices, .permissions, .credentials:
             .section
         default: .row
         }
@@ -93,6 +94,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .allowedDestinations: LocalizedStringResource("Allowed Destinations", bundle: Self.bundle)
         case .identity: LocalizedStringResource("Identity", bundle: Self.bundle)
         case .portForwards: LocalizedStringResource("Port Forwards", bundle: Self.bundle)
+        case .listeningPorts: LocalizedStringResource("Open Ports in the Machine", bundle: Self.bundle)
         case .clipboard: LocalizedStringResource("Clipboard", bundle: Self.bundle)
         case .dragAndDrop: LocalizedStringResource("Drag and Drop", bundle: Self.bundle)
         case .sharedFolders: LocalizedStringResource("Shared Folders", bundle: Self.bundle)
@@ -311,6 +313,12 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("ports", bundle: Self.bundle),
                 LocalizedStringResource("localhost", bundle: Self.bundle),
             ]
+        case .listeningPorts:
+            [
+                LocalizedStringResource("listening", bundle: Self.bundle),
+                LocalizedStringResource("servers", bundle: Self.bundle),
+                LocalizedStringResource("localhost", bundle: Self.bundle),
+            ]
         case .clipboard:
             [
                 LocalizedStringResource("copy", bundle: Self.bundle),
@@ -421,9 +429,10 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         return switch self {
         case .name, .hostName, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .watchdog,
             .connection,
-            .networkAccess, .identity, .portForwards, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
+            .networkAccess, .identity, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
             .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .permissions:
             true
+        case .portForwards, .listeningPorts: model.offersForwards
         case .processorName: model.processorName != nil
         case .firmware: model.firmware.isOffered
         case .rosetta: model.hasRosetta

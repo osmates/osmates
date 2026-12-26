@@ -144,6 +144,18 @@ extension MachineSettingsWords {
         String(localized: "To \(forward.guest.endpoint(forward.guestPort)) in the machine", bundle: .module)
     }
 
+    // A port, with the address it listens on when that is not the machine's localhost.
+    static func listeningAt(_ port: ListeningPort) -> String {
+        switch port.guest {
+        case .localhost, nil: String(port.port)
+        case .address?: port.guest?.endpoint(port.port) ?? String(port.port)
+        }
+    }
+
+    static func forward(_ port: ListeningPort) -> String {
+        String(localized: "Forward Port \(String(port.port))…", bundle: .module)
+    }
+
     static func forwardState(_ status: ForwardStatus, in words: Wording = .app) -> String {
         switch status.state {
         case .listening where status.connections > 0:

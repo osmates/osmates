@@ -9811,6 +9811,28 @@
         }
       }
     },
+    "Add Port Forward" : {
+      "comment" : "A button, and the sheet it opens",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm chuyển tiếp cổng"
+          }
+        }
+      }
+    },
+    "Address in the Machine" : {
+      "comment" : "A field's label",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ trong máy ảo"
+          }
+        }
+      }
+    },
     "API keys" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -17263,6 +17285,17 @@
         }
       }
     },
+    "Edit Port Forward" : {
+      "comment" : "A sheet's heading",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa chuyển tiếp cổng"
+          }
+        }
+      }
+    },
     "EDK2" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -18393,12 +18426,34 @@
         }
       }
     },
+    "Forward Port %@…" : {
+      "comment" : "A button: opens a sheet to forward the port",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển tiếp cổng %@…"
+          }
+        }
+      }
+    },
     "Forward ports" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển tiếp cổng"
+          }
+        }
+      }
+    },
+    "Forward…" : {
+      "comment" : "A button: opens a sheet to forward a port",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển tiếp…"
           }
         }
       }
@@ -23764,6 +23819,17 @@
         }
       }
     },
+    "listening" : {
+      "comment" : "A search word for ports",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lắng nghe"
+          }
+        }
+      }
+    },
     "Listening on port %@" : {
       "localizations" : {
         "vi" : {
@@ -24023,6 +24089,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang tìm máy Mac trên mạng này…"
+          }
+        }
+      }
+    },
+    "Looking for open ports…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tìm cổng đang mở…"
           }
         }
       }
@@ -24906,6 +24982,16 @@
         }
       }
     },
+    "More ports are open than OSMates shows." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có nhiều cổng đang mở hơn số OSMates hiển thị."
+          }
+        }
+      }
+    },
     "More than one of its disks starts a system, and nothing says which one is the machine's." : {
       "localizations" : {
         "vi" : {
@@ -25299,6 +25385,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NAT"
+          }
+        }
+      }
+    },
+    "Not reachable from this Mac" : {
+      "comment" : "A port in the machine that no forward reaches",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không truy cập được từ máy Mac này"
           }
         }
       }
@@ -27140,6 +27237,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Only this Mac reaches them, at localhost." : {
+      "comment" : "Under a machine's port forwards",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy Mac này truy cập được, tại localhost."
+          }
+        }
+      }
+    },
+    "Open Ports in the Machine" : {
+      "comment" : "Ports programs in the machine listen on",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng đang mở trong máy ảo"
+          }
+        }
+      }
+    },
+    "Opened by the System" : {
+      "comment" : "Ports the machine's own operating system listens on",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do hệ thống mở"
           }
         }
       }
@@ -29063,16 +29193,6 @@
         }
       }
     },
-    "Only this Mac reaches them. Add forwards with the osmates command." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ máy Mac này truy cập được. Thêm chuyển tiếp cổng bằng lệnh osmates."
-          }
-        }
-      }
-    },
     "Open" : {
       "comment" : "A button: shows a machine's window, or a file",
       "localizations" : {
@@ -30283,6 +30403,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển tiếp cổng vẫn bật: %@"
+          }
+        }
+      }
+    },
+    "Port in the Machine" : {
+      "comment" : "A field's label",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng trong máy ảo"
+          }
+        }
+      }
+    },
+    "Port on This Mac" : {
+      "comment" : "A field's label",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng trên máy Mac này"
           }
         }
       }
@@ -32012,6 +32154,17 @@
         }
       }
     },
+    "Remove Port Forward" : {
+      "comment" : "A button",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa chuyển tiếp cổng"
+          }
+        }
+      }
+    },
     "Remove Shared Folder" : {
       "localizations" : {
         "vi" : {
@@ -33579,6 +33732,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "S3"
+          }
+        }
+      }
+    },
+    "servers" : {
+      "comment" : "A search word for ports",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "máy chủ"
           }
         }
       }
@@ -37305,6 +37469,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TCP và UDP"
+          }
+        }
+      }
+    },
+    "This Mac reaches a port here only once you forward it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này chỉ truy cập được một cổng ở đây sau khi bạn chuyển tiếp cổng đó."
           }
         }
       }

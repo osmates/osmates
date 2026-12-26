@@ -1241,8 +1241,10 @@ placeholder ([ADR-0160](adr/0160-proxy-credentials.md)).
 Port forwards are worker listeners on host loopback whose streams pass through the guest agent. They do not require
 stable guest addresses or vmnet port-forward rules. SSH can try direct guest connectivity within a budget and fall back
 to that transport. Remote MCP listeners belong to the remote helper and use their own authentication; they are distinct
-from forwarding a guest port ([ADR-0056](adr/0056-ssh.md),
+from forwarding a guest port. The guest agent lists the guest's listening ports only when a client asks, and a listed
+port opens nothing on the Mac ([ADR-0056](adr/0056-ssh.md),
 [ADR-0084](adr/0084-port-forwards-through-the-guest-agent.md),
+[ADR-0285](adr/0285-listening-ports-of-a-guest.md),
 [ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)).
 
 ## Account

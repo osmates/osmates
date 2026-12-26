@@ -158,6 +158,12 @@ extension VirtualMachineService {
         return state
     }
 
+    // The TCP ports programs in a running machine's guest listen on now (ADR-0285).
+    public func listeningPorts(in id: VirtualMachineID) async throws -> ListeningPorts {
+        guard case .listeningPorts(let ports) = try await guest(.listeningPorts, in: id) else { throw unexpected() }
+        return ports
+    }
+
     public func clipboardState(in id: VirtualMachineID) async throws -> GuestClipboardState {
         guard case .clipboardState(let state) = try await guest(.clipboardState, in: id) else { throw unexpected() }
         return state

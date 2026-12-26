@@ -30,6 +30,8 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     case accessibilityTree(AccessibilityReadRequest)
     case elementAction(ElementAction)
     case homeFiles(HomeFileRequest)
+    // The TCP ports programs in the guest listen on (ADR-0285).
+    case listeningPorts
 
     // A process the guest ran before a pause goes on after it, so requests about it wait for the guest while the
     // machine is paused; every other request needs the guest now and is refused (ADR-0046). A start sent again is
@@ -40,7 +42,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess(_, _, let again): again
         case .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction, .homeFiles: false
+        case .accessibilityTree, .elementAction, .homeFiles, .listeningPorts: false
         }
     }
 
@@ -51,7 +53,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess: true
         case .signalProcess, .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction, .homeFiles: false
+        case .accessibilityTree, .elementAction, .homeFiles, .listeningPorts: false
         }
     }
 
@@ -76,7 +78,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .accessibilityTree(let request): (request.timeout + .seconds(15)) * 2
         case .elementAction(let action): action.timeout + .seconds(15)
         case .signalProcess, .releaseProcess, .readFile, .writeFile, .fileStatus, .info, .sessionState,
-            .clipboardState, .stageClipboard, .homeFiles:
+            .clipboardState, .stageClipboard, .homeFiles, .listeningPorts:
             .seconds(30)
         }
     }
@@ -118,7 +120,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             try chunk.validate()
         case .fileStatus(let path), .fileDigest(let path):
             try GuestFile.validate(path: path)
-        case .info, .sessionState, .clipboardState:
+        case .info, .sessionState, .clipboardState, .listeningPorts:
             break
         case .loginFocus(let wait):
             guard wait >= .zero, wait <= LoginFocus.maximumWait else { throw GuestRequestError.invalidWait(wait) }
@@ -173,5 +175,6 @@ public enum GuestReply: Codable, Hashable, Sendable {
     case accessibilityTree(AccessibilityRead)
     case elementAction(ElementActionResult)
     case homeFiles(HomeFileReply)
+    case listeningPorts(ListeningPorts)
     case done
 }

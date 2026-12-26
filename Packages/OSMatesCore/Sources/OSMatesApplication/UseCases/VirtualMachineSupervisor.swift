@@ -2027,8 +2027,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A forward change binds in the worker, which probes a port in use for up to a second on each address.
     static let forwardChangeAnswer = Duration.seconds(11)
 
-    // Removals first, then additions, checked whole against the machine's forwards before any goes in; each then goes
-    // as a setting change, so that the worker binds first and only then is it recorded.
+    // Checked whole against the machine's forwards before any goes in; each then goes as a setting change, so that the
+    // worker binds first and only then is it recorded.
     public func changeForwards(of name: String, adding: [PortForward], removing: [PortForward.Key]) async throws
         -> [ForwardStatus]
     {
@@ -2057,7 +2057,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             } catch {
                 throw ServiceError.invalidForward(FailureReason(error))
             }
-            let changes = removing.map(MachineSettingChange.unforward) + adding.map(MachineSettingChange.forward)
+            let changes = PortForward.steps(from: current.forwards ?? [], adding: adding, removing: removing)
             var made: [MachineSettingChange] = []
             for change in changes {
                 do {

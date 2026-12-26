@@ -28031,7 +28031,14 @@
       }
     },
     "OSMates offers no nested virtualization for FreeBSD machines." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không hỗ trợ ảo hóa lồng nhau cho máy ảo FreeBSD."
+          }
+        }
+      }
     },
     "OSMates pastes text while the machine types through an input method." : {
       "localizations" : {
@@ -43938,7 +43945,14 @@
       }
     },
     "This creation ends as a template, whose settings don’t change." : {
-
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá trình tạo này cho ra một mẫu, mà cài đặt của mẫu thì không thay đổi được."
+          }
+        }
+      }
     },
     "This edition installs Pro and upgrades at the first sign-in with Microsoft's setup key; enter your product key in Settings > System > Activation once Windows runs." : {
       "localizations" : {

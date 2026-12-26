@@ -165,3 +165,8 @@ node's `interrupts` with the maintenance interrupt, PPI 9, and the MADT's GICC s
     suspend and a start.
 - Point 1 is amended by [ADR-0287](0287-a-machine-ready-in-one-command.md) (2026-12-26): `osmates vm create
   --nested-virtualization` turns it on for a new machine, from its first start. It stays off otherwise.
+- 2026-12-26, point 3. Hypervisor.framework leaves `ID_AA64PFR0_EL1.EL2` at 0 on a vCPU with EL2: a guest at
+  CurrentEL 2 read `0x1101000011110011`. Windows 11 26300 logged "Hypervisor launch failed; EL2 not present" at such a
+  start and ran without its hypervisor. Linux doesn't show it, as KVM goes by the level its kernel starts at. The vCPU now
+  reports 1, AArch64 only, through `hv_vcpu_set_sys_reg`, and the guest reads it back. Whether Windows' hypervisor then
+  starts is not tried yet.

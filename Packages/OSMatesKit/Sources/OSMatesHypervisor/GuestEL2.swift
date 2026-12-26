@@ -36,10 +36,12 @@ struct GuestEL2: Equatable, Sendable {
         cpsr & 0b1100 == 0b1000
     }
 
-    // Apple's EL2 has no SME beside it, so a vCPU does not report it, as QEMU's hvf code does not.
-    static let hiddenFeatures: [(register: hv_sys_reg_t, name: String, mask: UInt64)] = [
-        (HV_SYS_REG_ID_AA64PFR1_EL1, "ID_AA64PFR1_EL1", 0xF << 24),
-        (HV_SYS_REG_ID_AA64SMFR0_EL1, "ID_AA64SMFR0_EL1", .max),
+    // What a vCPU with EL2 reports otherwise than Hypervisor.framework gives it. Its ID_AA64PFR0_EL1.EL2 stays 0 with
+    // EL2 on, and Windows starts no hypervisor then. Apple's EL2 has no SME beside it, as QEMU's hvf code has it.
+    static let features: [(register: hv_sys_reg_t, name: String, mask: UInt64, value: UInt64)] = [
+        (HV_SYS_REG_ID_AA64PFR0_EL1, "ID_AA64PFR0_EL1", 0xF << 8, 1 << 8),
+        (HV_SYS_REG_ID_AA64PFR1_EL1, "ID_AA64PFR1_EL1", 0xF << 24, 0),
+        (HV_SYS_REG_ID_AA64SMFR0_EL1, "ID_AA64SMFR0_EL1", .max, 0),
     ]
 
     // Hypervisor.framework traps the guest's accesses to these and keeps their values for the vCPU, which QEMU's hvf

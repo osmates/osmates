@@ -49,7 +49,7 @@
       "type": "object"
     },
     "edition": {
-      "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education or enterprise; the last four install Pro and upgrade at its first sign-in.",
+      "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education or enterprise; the last four upgrade Pro at its first sign-in.",
       "type": "string"
     },
     "egress": {
@@ -87,7 +87,7 @@
       "type": "string"
     },
     "idle_suspend_minutes": {
-      "description": "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it resumes it.",
+      "description": "Suspend after this many minutes without use, at least 5; 0 never. Default 30. The next call resumes it.",
       "maximum": 1440,
       "minimum": 0,
       "type": "integer"
@@ -123,7 +123,7 @@
       "type": "string"
     },
     "password": {
-      "description": "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; SSH takes keys only.",
+      "description": "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27. linux: hashed, never kept; required for a desktop; SSH takes keys only.",
       "type": "string"
     },
     "product_key": {

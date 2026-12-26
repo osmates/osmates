@@ -35,10 +35,11 @@ guest is untrusted: it must not outlast a limit, nor have another machine suspen
    | a program started through OSMates that still runs | the worker, from the guest agent |
    | a recording, the Mac's microphone or camera in use | the worker |
 
-   A look at the guest's ports ([ADR-0285](0285-listening-ports-of-a-guest.md)) is no use, nor is a forward nobody
-   connects to, whether it was made with the machine or later. The minutes count from the last use on a clock that
-   stands still while the Mac sleeps, and begin again with `osmatesd`. A worker that gives no answer leaves its machine
-   in use. `osmatesd` asks itself again as the last step before the suspend.
+   A look at the guest's ports ([ADR-0285](0285-listening-ports-of-a-guest.md)) is no use, nor is an open Console window
+   ([ADR-0288](0288-console-float-screens-and-force-quit.md)), nor a forward nobody connects to, whether it was made
+   with the machine or later. The minutes count from the last use on a clock that stands still while the Mac sleeps, and
+   begin again with `osmatesd`. A worker that gives no answer leaves its machine in use. `osmatesd` asks itself again as
+   the last step before the suspend.
 2. **What can't suspend goes on.** One event a run says why, and it is tried again after as many minutes. It is never
    stopped instead.
 3. **It comes back by itself.** `config.json` keeps which suspension was `osmatesd`'s own. An agent's call that needs
@@ -58,8 +59,9 @@ guest is untrusted: it must not outlast a limit, nor have another machine suspen
    - an agent made it, with the limit, so no machine from before this version is touched;
    - no person used it since. Use is a start or a change they or their paired device asked for, a tag included; a
      duplicate or a temporary copy of it; its unfinished creation resumed; its window opened from the library; an app or
-     a Mac file opened through its launcher; a click, a key or a menu command in its window. The first of these removes
-     the limit for good, before the request acts. A launcher the view opened for a window the guest made isn't theirs;
+     a Mac file opened, a paste, Quit or Force Quit through a launcher; a click, a key or a menu command in its window.
+     The first of these removes the limit for good, before the request acts. A launcher the view opened for a window the
+     guest made isn't theirs;
    - every run of it is accounted for. A start marks the machine, and only the worker's last report that nobody used the
      window clears the mark. After a crash the mark stays, and so does the machine, turned off;
    - it is off, not busy, no template, not roaming, and holds no workspace.

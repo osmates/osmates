@@ -147,6 +147,11 @@ public final class FakeGuestDesktop: Sendable {
             case .restore: list.windows[index].state = .normal
             case .maximize: list.windows[index].state = .maximized
             case .close: list.windows.remove(at: index)
+            case .end(let process):
+                guard list.windows[index].process == process else {
+                    return GuestWindowActResult(done: false, foreground: list.foreground)
+                }
+                list.windows.removeAll { $0.process == process }
             }
             list.generation += 1
             state.windows = list

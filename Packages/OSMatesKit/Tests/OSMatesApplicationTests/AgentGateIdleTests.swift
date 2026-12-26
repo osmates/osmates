@@ -79,6 +79,7 @@ import Testing
         #expect(try await gate.info(of: machine.name).status.state == .suspended)
         _ = try await gate.events(after: nil, of: machine.name, waiting: .zero)
         _ = try await gate.thumbnail(of: machine.id)
+        _ = try await gate.log(.console, of: machine.name, limit: 1024)
         _ = try await gate.changeForwards(of: machine.name, adding: [], removing: [])
         await #expect(throws: ServiceError.self) { _ = try await gate.guest(.listeningPorts, in: machine.id) }
         #expect(world.launcher.launched.isEmpty)

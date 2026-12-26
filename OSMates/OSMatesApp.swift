@@ -604,6 +604,21 @@ struct OSMatesApp: App {
         .handlesExternalEvents(matching: [])
         .commandsRemoved()
 
+        // A machine's console, a window each, for a machine without a window or that is off too (ADR-0288).
+        WindowGroup("Console", id: ConsoleWindow.id, for: VirtualMachineID.self) { $machine in
+            if let machine {
+                ConsoleWindow(machine: machine)
+                    .environment(library)
+                    .environment(\.daemon, daemon)
+            }
+        }
+        .defaultSize(width: ConsoleView.idealSize.width, height: ConsoleView.idealSize.height)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commandsRemoved()
+
         // A paired Mac's machine, a window each, opened from Remote Macs and never at launch (ADR-0174).
         WindowGroup("Remote Machine", id: RemoteMachineWindow.id, for: RemoteMachineWindow.Key.self) { $key in
             if let key {

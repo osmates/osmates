@@ -299,6 +299,8 @@ struct LibraryView: View {
                 requests.requestPane(pane, of: link.machine)
             }
             openWindow(id: MachineSettingsWindow.id, value: link.machine)
+        case .console:
+            openWindow(id: ConsoleWindow.id, value: link.machine)
         case .activity:
             navigation.show(.activity, machine: link.machine)
         case .recordings:

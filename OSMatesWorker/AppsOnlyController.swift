@@ -42,6 +42,8 @@ final class AppsOnlyController {
     private var waitingFiles: [String: [OpenedFiles.Handed]] = [:]
     // Whether an app window was key when the machine window last heard, for the clipboard.
     private var toldKey = false
+    // The name in the question, for the alert when it failed.
+    private var forceQuitName = ""
     // The screen the view took, by its UUID.
     private var screen: String?
     // The guest's windows past the 64 the view shows, as the log last said.
@@ -272,6 +274,7 @@ final class AppsOnlyController {
         case .openApp(let app): open(app)
         case .arrange(let order): arrange(order)
         case .act(let window, let action): act(on: window, action)
+        case .forceQuit(let host, let windows): forceQuit(windows, of: host)
         case .readMacOrder: readMacOrder()
         case .pointer(let input): send(input)
         case .keys(let transitions):
@@ -571,10 +574,10 @@ final class AppsOnlyController {
     private func received(_ message: HostMessage, _ files: [FileHandle], from session: LauncherHostSession) {
         let host = Host.launcher(app: session.app)
         guard sessions[host] === session else { return }
-        if case .open(let opened) = message {
-            return take(files, opened, for: session.app)
-        }
         received(message, from: host)
+        if case .open(let opened) = message {
+            take(files, opened, for: session.app)
+        }
     }
 
     // An app with a launcher showed a window while its launcher is not running: osmatesd opens it without activating
@@ -617,6 +620,10 @@ final class AppsOnlyController {
     }
 
     func received(_ message: HostMessage, from host: Host) {
+        if message.isPersons {
+            let model = model
+            Task { await model.personActed() }
+        }
         switch message {
         case .hello, .open:
             break
@@ -648,6 +655,9 @@ final class AppsOnlyController {
             run { $0.windowAction(host, window: window, AppsOnlyWire.action(action)) }
         case .quitApp:
             run { $0.quitApp(host, at: .now) }
+        case .forceQuit:
+            guard case .launcher(let app) = host else { break }
+            run { $0.forceQuit(host, app: app, at: .now) }
         case .released(let slot, let number):
             frames.released(by: host, slot: slot, number: number)
         case .leave:
@@ -689,6 +699,47 @@ final class AppsOnlyController {
                 self?.appsOnlyCheck?.acted(on: window, action, done: result?.done)
             #endif
             self?.run { $0.acted(on: window, action, result) }
+        }
+    }
+
+    // MARK: - Force Quit (ADR-0288)
+
+    // The app of the worker's key app window. A launcher asks in its own process.
+    var forceQuitTarget: AppsOnlyApps.MenuItem? {
+        guard workerWindowIsKey, let app = state.workersKeyApp, app != WireKeys.fileExplorer else { return nil }
+        let window = state.list?.windows.first { $0.app == app }
+        return AppsOnlyApps.menu(apps).first { $0.app == app }
+            ?? AppsOnlyApps.menu([GuestApp(id: app, name: window?.image ?? app, icon: "")]).first
+    }
+
+    func forceQuit() {
+        guard let target = forceQuitTarget, ForceQuitAlert.confirms(target.title) else { return }
+        forceQuitName = target.title
+        let model = model
+        Task { await model.personActed() }
+        run { $0.forceQuit(.worker, app: target.app, at: .now) }
+    }
+
+    // One by one: a program's other windows go with the first, which the guest then no longer lists.
+    private func forceQuit(_ windows: [AppsOnlyState.EndedWindow], of host: Host) {
+        let runner = runner
+        Task { [weak self] in
+            var ended = false
+            for window in windows {
+                do {
+                    let result = try await runner.act(onGuestWindow: window.handle, .end(process: window.process))
+                    ended = result.done || ended
+                } catch {
+                    self?.log("The guest did not end a window's program: \(error)")
+                    break
+                }
+            }
+            guard !ended, let self else { return }
+            if host == .worker {
+                ForceQuitAlert.failed(forceQuitName)
+            } else {
+                sessions[host]?.send(.forceQuitFailed)
+            }
         }
     }
 

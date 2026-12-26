@@ -114,6 +114,8 @@ public struct AppsOnlyState {
         case openApp(String)
         case arrange([UInt64])
         case act(UInt64, GuestWindowAction)
+        // The program of each of these windows ends, and the host hears when none did (ADR-0288).
+        case forceQuit(Host, [EndedWindow])
         // The worker reads the Mac's order of windows and hands it to `macOrder`.
         case readMacOrder
         case pointer(AppsOnlyPointer)
@@ -130,6 +132,16 @@ public struct AppsOnlyState {
         case personUsed
         // The view is on or off after a request, with the reason when it did not start.
         case settled
+    }
+
+    public struct EndedWindow: Equatable, Sendable {
+        public var handle: UInt64
+        public var process: UInt32
+
+        public init(handle: UInt64, process: UInt32) {
+            self.handle = handle
+            self.process = process
+        }
     }
 
     struct HeldKeys {

@@ -57,6 +57,26 @@
         }
       }
     },
+    "Cancel" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hủy"
+          }
+        }
+      }
+    },
+    "Choose View > Show Desktop, then end it in Task Manager." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn Xem > Hiển thị màn hình nền rồi kết thúc ứng dụng trong Task Manager."
+          }
+        }
+      }
+    },
     "Close" : {
       "comment" : "A menu command",
       "localizations" : {
@@ -68,6 +88,16 @@
         }
       }
     },
+    "Do you want to force “%@” to quit?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn có muốn bắt buộc “%@” phải thoát không?"
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "A menu bar item's menu",
       "localizations" : {
@@ -75,6 +105,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sửa"
+          }
+        }
+      }
+    },
+    "Force Quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc thoát"
+          }
+        }
+      }
+    },
+    "Force Quit %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc thoát %@…"
           }
         }
       }
@@ -229,6 +279,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cửa sổ"
+          }
+        }
+      }
+    },
+    "You will lose any unsaved changes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn sẽ mất bất kỳ thay đổi nào chưa lưu."
+          }
+        }
+      }
+    },
+    "“%@” could not be force quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bắt buộc “%@” thoát"
           }
         }
       }

@@ -455,6 +455,16 @@
         }
       }
     },
+    "Console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển"
+          }
+        }
+      }
+    },
     "Create a machine from this file" : {
       "localizations" : {
         "vi" : {

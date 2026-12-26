@@ -168,7 +168,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         var desktopLayoutRefusal: ServiceError?
         var arrangements: [[DesktopPlace]] = []
         var keepsItsLayout = false
-        var widestLayout: Int?
+        var tallestLayout: Int?
         var layoutWatches = 0
         var shownDisplay: (width: Int, height: Int)?
         // What display/set had each display after the first show.
@@ -573,10 +573,10 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         set { state.withLock { $0.keepsItsLayout = newValue } }
     }
 
-    // display/arrange refuses a layout wider than this, as X11's screen of at most 8192 pixels does.
-    public var widestLayout: Int? {
-        get { state.withLock { $0.widestLayout } }
-        set { state.withLock { $0.widestLayout = newValue } }
+    // display/arrange refuses a layout taller than this, as X11's screen of at most 8192 pixels does.
+    public var tallestLayout: Int? {
+        get { state.withLock { $0.tallestLayout } }
+        set { state.withLock { $0.tallestLayout = newValue } }
     }
 
     public var layoutWatches: Int {
@@ -2033,7 +2033,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
                 layout.displays[index].x = place.x
                 layout.displays[index].y = place.y
             }
-            if let widest = state.widestLayout, let bounds = layout.bounds, bounds.width > widest {
+            if let tallest = state.tallestLayout, let bounds = layout.bounds, bounds.height > tallest {
                 throw .guestRequestFailed("xrandr failed: exit status: 1")
             }
             layout.generation += 1

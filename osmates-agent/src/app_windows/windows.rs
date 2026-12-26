@@ -21,8 +21,9 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    QueryFullProcessImageNameW,
+    GetCurrentProcess, GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
+    TerminateProcess,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -35,13 +36,13 @@ use windows_sys::Win32::UI::Shell::{
     FOLDERID_Windows,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GW_HWNDNEXT, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW,
-    GetDesktopWindow, GetForegroundWindow, GetTopWindow, GetWindow, GetWindowLongPtrW,
-    GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, HWND_TOP,
-    HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE,
-    SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-    SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindowAsync,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_SYSCOMMAND,
+    FindWindowExW, GA_ROOT, GW_HWNDNEXT, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor,
+    GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetTopWindow, GetWindow,
+    GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, HWND_TOP, HWND_TOPMOST, IsHungAppWindow, IsIconic, IsWindow,
+    IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+    SetWindowPos, ShowWindowAsync, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_SYSCOMMAND,
 };
 
 use super::popups::PopupReader;
@@ -57,6 +58,8 @@ use crate::protocol::RpcError;
 // Bumped by the hooks' callback, which takes no context, and by an arrangement.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 const MAX_CHAIN: usize = 4096;
+const FRAME_HOST_IMAGE: &str = "ApplicationFrameHost.exe";
+const CORE_WINDOW: *const u16 = windows_sys::w!("Windows.UI.Core.CoreWindow");
 // A window whose thread does not take the activation by then is a refused focus.
 const FOCUS_WAIT: Duration = Duration::from_millis(250);
 // PKEY_AppUserModel_ID.
@@ -259,7 +262,8 @@ impl Watcher {
     pub fn act(&mut self, params: &ActParams) -> Result<serde_json::Value, RpcError> {
         let listed = self.listed()?;
         let window = params.handle as *mut c_void;
-        let done = listed.iter().any(|listed| listed.handle == params.handle)
+        let found = listed.iter().find(|listed| listed.handle == params.handle);
+        let done = found.is_some_and(|found| params.action != Action::End || Some(found.process) == params.process)
             // SAFETY: the window was listed just now; a gone one fails each call.
             && unsafe {
                 match (params.action, params.outer) {
@@ -283,6 +287,9 @@ impl Watcher {
                     (Action::Close, _) => {
                         PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE as usize, 0) != 0
                     }
+                    (Action::End, _) => found.is_some_and(|found| {
+                        end(found.stands_for.unwrap_or(found.handle) as *mut c_void, &found.image)
+                    }),
                 }
             };
         Ok(serde_json::json!({
@@ -377,6 +384,76 @@ fn focus(window: *mut c_void) -> bool {
     }
 }
 
+// Ends the window's program as the person at the helper's integrity, so Windows keeps those run as administrator and
+// other people's out of reach (ADR-0288). The shell and this helper stay.
+fn end(window: *mut c_void, image: &str) -> bool {
+    let window = if image.eq_ignore_ascii_case(FRAME_HOST_IMAGE) {
+        core_window(window)
+    } else {
+        window
+    };
+    let process = process_of(window);
+    // SAFETY: neither takes memory; without a shell its process is 0.
+    let kept = unsafe { [0, GetCurrentProcessId(), process_of(GetShellWindow())] };
+    if kept.contains(&process) {
+        return false;
+    }
+    // SAFETY: the handle is closed below.
+    let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, process) };
+    if handle.is_null() {
+        return false;
+    }
+    // The open handle keeps the id from another process, so a window still of that id is still of this program.
+    // SAFETY: the handle is open and owned here.
+    unsafe {
+        let ended = process_of(window) == process && TerminateProcess(handle, 1) != 0;
+        CloseHandle(handle);
+        ended
+    }
+}
+
+// One process holds the frames of every packaged app. The app's own window is in its frame, or, while the frame is
+// minimized, a top-level one of the process with the frame's AppUserModelID. Null when neither is there.
+fn core_window(frame: *mut c_void) -> *mut c_void {
+    // SAFETY: the class name ends in a null, and a gone frame has no children.
+    let inside = unsafe { FindWindowExW(frame, ptr::null_mut(), CORE_WINDOW, ptr::null()) };
+    if !inside.is_null() {
+        return inside;
+    }
+    let Some(app) = window_app(frame as u64) else {
+        return ptr::null_mut();
+    };
+    let mut window = ptr::null_mut();
+    for _ in 0..MAX_CHAIN {
+        // SAFETY: as above, and a window that went ends the walk.
+        window = unsafe { FindWindowExW(ptr::null_mut(), window, CORE_WINDOW, ptr::null()) };
+        if window.is_null() || app_of(process_of(window)).as_ref() == Some(&app) {
+            return window;
+        }
+    }
+    ptr::null_mut()
+}
+
+fn app_of(process: u32) -> Option<String> {
+    // SAFETY: the handle is closed below.
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process) };
+    if handle.is_null() {
+        return None;
+    }
+    let app = packaged_app(handle);
+    // SAFETY: the handle is open and owned here.
+    unsafe { CloseHandle(handle) };
+    app
+}
+
+// 0 for no window or one that is gone.
+fn process_of(window: *mut c_void) -> u32 {
+    let mut process = 0;
+    // SAFETY: the out value is valid; a gone window leaves it 0.
+    unsafe { GetWindowThreadProcessId(window, &mut process) };
+    process
+}
+
 fn thread_of(window: *mut c_void) -> u32 {
     // SAFETY: reads a window handle, which may be gone; then it answers 0.
     unsafe { GetWindowThreadProcessId(window, ptr::null_mut()) }
@@ -438,6 +515,7 @@ fn chained(handle: *mut c_void, corners: bool) -> Chained {
                 .then(|| dwm::<u32>(handle, DWMWA_WINDOW_CORNER_PREFERENCE))
                 .flatten(),
             monitor: monitor_rect(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST)).0,
+            hung: IsHungAppWindow(handle) != 0,
         }
     }
 }

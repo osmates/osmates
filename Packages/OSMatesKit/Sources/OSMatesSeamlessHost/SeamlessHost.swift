@@ -32,6 +32,7 @@ public final class SeamlessHost {
     // Once, when the worker ends the session or it fails; not after `stop`.
     public var ended: (_ reason: String?) -> Void = { _ in }
     public var windowsChanged: (_ count: Int) -> Void = { _ in }
+    public var forceQuitFailed: () -> Void = {}
 
     private let transport: any SeamlessHostTransport
     private let hello: Hello
@@ -168,6 +169,8 @@ public final class SeamlessHost {
             NSSound.beep()
         case .attention:
             NSApp.requestUserAttention(.informationalRequest)
+        case .forceQuitFailed:
+            forceQuitFailed()
         case .end(let reason):
             finish(reason)
         }

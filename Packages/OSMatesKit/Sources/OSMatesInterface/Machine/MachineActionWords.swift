@@ -42,6 +42,7 @@ extension MachineAction {
         case .stopCreating: String(localized: "Stop Creating…", bundle: .module)
         case .resumeCreation: String(localized: "Resume", bundle: .module)
         case .delete: String(localized: "Delete Machine…", bundle: .module)
+        case .showConsole: String(localized: "Show Console", bundle: .module)
         case .showActivity: String(localized: "Show Agent Activity", bundle: .module)
         case .showRecordings: String(localized: "Show Recordings", bundle: .module)
         case .showInLibrary: String(localized: "Show in Library", bundle: .module)
@@ -104,6 +105,7 @@ extension MachineAction {
         case .stopCreating: String(localized: "Stop creating the machine", bundle: .module)
         case .resumeCreation: String(localized: "Go on creating the machine", bundle: .module)
         case .delete: String(localized: "Delete the machine and its snapshots", bundle: .module)
+        case .showConsole: String(localized: "Show what the machine wrote to its console", bundle: .module)
         case .showActivity: String(localized: "Show what agents did on the machine", bundle: .module)
         case .showRecordings:
             String(localized: "Show the recordings of agents’ sessions on the machine", bundle: .module)

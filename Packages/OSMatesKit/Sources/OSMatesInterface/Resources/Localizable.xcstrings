@@ -15687,6 +15687,26 @@
         }
       }
     },
+    "Console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển"
+          }
+        }
+      }
+    },
+    "Console of “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển của “%@”"
+          }
+        }
+      }
+    },
     "Content the panel doesn’t show." : {
       "localizations" : {
         "vi" : {
@@ -17610,6 +17630,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Màn hình"
+          }
+        }
+      }
+    },
+    "Displays for Full Screen" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màn hình dùng cho toàn màn hình"
           }
         }
       }
@@ -27898,6 +27928,17 @@
         }
       }
     },
+    "Nothing Written" : {
+      "comment" : "A machine's console has no text",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa ghi gì"
+          }
+        }
+      }
+    },
     "Nothing allowed" : {
       "localizations" : {
         "vi" : {
@@ -30005,6 +30046,16 @@
         }
       }
     },
+    "One screen is on in View > Displays for Full Screen. Turn on another to use this." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ một màn hình đang bật trong Xem > Màn hình dùng cho toàn màn hình. Bật thêm một màn hình để dùng tính năng này."
+          }
+        }
+      }
+    },
     "Only %@ copies Xcode into its machine." : {
       "localizations" : {
         "vi" : {
@@ -30241,6 +30292,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ hiển thị %lld dòng đầu tiên."
+          }
+        }
+      }
+    },
+    "Only the last lines are shown" : {
+      "comment" : "A console window's subtitle, when the machine wrote more than the window shows",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ hiển thị các dòng cuối"
           }
         }
       }
@@ -36073,6 +36135,16 @@
         }
       }
     },
+    "Show Console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị bảng điều khiển"
+          }
+        }
+      }
+    },
     "Show Credentials" : {
       "localizations" : {
         "vi" : {
@@ -36461,6 +36533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiển thị những gì agent đã làm trên máy ảo"
+          }
+        }
+      }
+    },
+    "Show what the machine wrote to its console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị nội dung máy ảo đã ghi ra bảng điều khiển"
           }
         }
       }
@@ -40364,6 +40446,16 @@
         }
       }
     },
+    "The console can’t be read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc bảng điều khiển"
+          }
+        }
+      }
+    },
     "The console input's %@ is empty or holds a control character." : {
       "localizations" : {
         "vi" : {
@@ -42379,6 +42471,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo dừng ngay lập tức, như máy tính bị mất điện. Dữ liệu chưa lưu trong máy ảo sẽ mất."
+          }
+        }
+      }
+    },
+    "The machine was deleted" : {
+      "comment" : "A console window's subtitle; what the machine wrote last still shows",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo đã bị xóa"
           }
         }
       }
@@ -48731,6 +48834,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Những nơi máy ảo truy cập sẽ hiển thị ở đây ngay khi diễn ra."
+          }
+        }
+      }
+    },
+    "What the machine writes to its console as it runs shows here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nội dung máy ảo ghi ra bảng điều khiển khi chạy sẽ hiển thị ở đây."
           }
         }
       }

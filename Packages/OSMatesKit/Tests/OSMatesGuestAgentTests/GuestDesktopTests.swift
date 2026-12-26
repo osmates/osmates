@@ -153,9 +153,18 @@ import Testing
         let client = try await client("windows/act", answering: ["done": true, "foreground": 12345]) { params in
             #expect(params["handle"] as? Int == 12345)
             #expect(params["action"] as? String == name)
-            #expect(params["outer"] == nil)
+            #expect(params["outer"] == nil && params["process"] == nil)
         }
         #expect(try await client.act(on: 12345, action) == GuestWindowActResult(done: true, foreground: 12345))
+    }
+
+    @Test func endsAWindowsProgramByTheProcessItListed() async throws {
+        let client = try await client("windows/act", answering: ["done": true, "foreground": 4]) { params in
+            #expect(params["handle"] as? Int == 12345)
+            #expect(params["action"] as? String == "end")
+            #expect(params["process"] as? Int == 6276)
+        }
+        #expect(try await client.act(on: 12345, .end(process: 6276)).done)
     }
 
     @Test func placesAWindowByItsOuterFrame() async throws {
@@ -174,6 +183,9 @@ import Testing
         }
         await #expect {
             _ = try await client.act(on: 0, .focus)
+        } throws: { Self.isInvalid($0) }
+        await #expect {
+            _ = try await client.act(on: 1, .end(process: 0))
         } throws: { Self.isInvalid($0) }
         await #expect {
             _ = try await client.act(on: 1, .place(Frame(left: 0, top: 0, right: 40000, bottom: 10)))

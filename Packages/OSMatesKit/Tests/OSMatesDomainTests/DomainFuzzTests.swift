@@ -489,7 +489,9 @@ enum AsciicastTextFuzz {
     ) { bytes in
         var input = FuzzInput(bytes)
         let isCut = input.flag()
-        guard let text = try? AsciicastText.render(Data(input.rest()), isCut: isCut, limit: limit, lineLimit: lineLimit)
+        let data = Data(input.rest())
+        check(ConsoleText(log: String(decoding: data, as: UTF8.self)).text.unicodeScalars.filter { $0 != "\n" })
+        guard let text = try? AsciicastText.render(data, isCut: isCut, limit: limit, lineLimit: lineLimit)
         else { return }
         var total = 0
         for line in text.lines {
@@ -498,18 +500,22 @@ enum AsciicastTextFuzz {
             case .text(let words): shown = words
             case .marker(let words): shown = words
             }
-            for scalar in shown.unicodeScalars {
-                let value = scalar.value
-                guard value != 0x1B, value >= 0x20 || value == 0x09, !(0x7F...0x9F).contains(value),
-                    !scalar.properties.isBidiControl
-                else { fatalError("cast-text: a line holds U+\(String(value, radix: 16))") }
-            }
+            check(Array(shown.unicodeScalars))
             if case .text = line, shown.utf8.count > lineLimit + AsciicastText.lineCutMark.utf8.count {
                 fatalError("cast-text: a line past its limit")
             }
             total += shown.utf8.count
         }
         guard total <= limit else { fatalError("cast-text: text past its limit") }
+    }
+
+    private static func check(_ line: [Unicode.Scalar]) {
+        for scalar in line {
+            let value = scalar.value
+            guard value != 0x1B, value >= 0x20 || value == 0x09, !(0x7F...0x9F).contains(value),
+                !scalar.properties.isBidiControl
+            else { fatalError("cast-text: a line holds U+\(String(value, radix: 16))") }
+        }
     }
 
     static func cast(_ events: [(String, String)], cut: Bool = false) -> [UInt8] {

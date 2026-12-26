@@ -285,6 +285,25 @@ extension VirtualMachineSupervisorTests {
         #expect(await supervisor.uses.last[machine.id] != before)
     }
 
+    // The app's Console window reads the log each second while it's open (ADR-0288).
+    @Test func anOpenConsoleWindowIsNoUse() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await agents(supervisor)
+        try await run(machine, in: supervisor)
+        guard case .unused(let since) = await supervisor.use(of: machine.id) else {
+            Issue.record("in use")
+            return
+        }
+        for _ in 0..<3 {
+            _ = try await supervisor.log(.console, of: machine.id.description, limit: ConsoleText.readLimit)
+        }
+        #expect(await supervisor.use(of: machine.id) == .unused(since: since))
+        #expect(try await configuration(machine).timeLimit != nil)
+        await store.suspend(machine.id, Self.suspension)
+        _ = try await supervisor.log(.console, of: machine.id.description, limit: ConsoleText.readLimit)
+        #expect(launcher.launched == [machine.id], "it starts nothing")
+    }
+
     @Test func aForwardNobodyConnectsToIsNoUse() async throws {
         let supervisor = makeSupervisor()
         let machine = try await agents(supervisor)

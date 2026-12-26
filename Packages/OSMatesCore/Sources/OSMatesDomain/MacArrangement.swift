@@ -5,7 +5,8 @@ import Foundation
 // left at the origin. A desktop that lays out in logical pixels takes points, as each display's scale is its screen's;
 // one that lays out in pixels, as X11 does, takes points times the machine's one scale, so that every edge still meets.
 // A display smaller than its screen, as one past the largest size the guest takes, starts where its neighbour on the
-// left or above ends, so that displays whose screens touch still touch (ADR-0226).
+// left or above ends, so that displays whose screens touch still touch (ADR-0226). Screens left with a gap between them,
+// as one there is turned off, close up (ADR-0288).
 public struct MacArrangement: Hashable, Sendable {
     public typealias Size = (width: Int, height: Int)
 
@@ -19,7 +20,12 @@ public struct MacArrangement: Hashable, Sendable {
     // `sizes` gives each display's size in the layout's units as the desktop reports it; without one, a display is its
     // screen's size.
     public func places(units: DesktopLayout.Units, scale: Int, sizes: [Int: Size] = [:]) -> [DesktopPlace] {
-        let areas = screens.mapValues(\.fullScreenArea)
+        let frames = ScreenGaps.closed(screens.mapValues(\.frame))
+        let areas = screens.reduce(into: [Int: MacRect]()) { areas, entry in
+            var screen = entry.value
+            screen.frame = frames[entry.key] ?? screen.frame
+            areas[entry.key] = screen.fullScreenArea
+        }
         guard let top = areas.values.map(\.maxY).max(), let left = areas.values.map(\.x).min() else { return [] }
         let factor = units == .pixels ? Double(max(scale, 1)) : 1
         // The screens from the layout's top left, y down, in points.

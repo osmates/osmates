@@ -39,6 +39,7 @@ public final class AgentPointerOverlay: AgentPointerPresenter {
         window.contentView = content
         window.setFrame(area, display: false)
         if window.parent == nil {
+            window.level = parent.level
             parent.addChildWindow(window, ordered: .above)
         }
         window.orderFront(nil)

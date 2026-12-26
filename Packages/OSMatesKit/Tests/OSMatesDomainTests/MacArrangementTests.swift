@@ -33,6 +33,13 @@ import Testing
         #expect(Self.places(below) == [[0, 0, 0], [1, 300, 1080]])
     }
 
+    // The screen between them is off (ADR-0288).
+    @Test func placesScreensWithAGapSideBySide() {
+        let far = MacArrangement(screens: [0: Self.screen(0, 0, 1920, 1200), 1: Self.screen(-3000, 0, 1280, 800)])
+        #expect(Self.places(far) == [[0, 1280, 0], [1, 0, 400]])
+        #expect(Self.places(far, .pixels, scale: 2) == [[0, 2560, 0], [1, 0, 800]])
+    }
+
     // The fake set of the full-screen guest check: a Retina menu bar screen, one right, one above, a portrait one left.
     @Test func placesFourScreensAsTheGuestCheckHasThem() {
         let arrangement = MacArrangement(screens: [

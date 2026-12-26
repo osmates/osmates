@@ -37,6 +37,7 @@ import Testing
         .changeForwards(machine: "dev", add: [], remove: []),
         .launcherApps(machine: id, list: GuestAppList(digest: "", apps: [])),
         .openLauncher(machine: id, app: "a"),
+        .log(.console, machine: "dev", limit: ConsoleText.readLimit), .log(.egress, machine: "dev", limit: 1024),
         .startJob(.deleteMachine("dev"), source: nil), .report(WorkerReport(.stopped, worker: 7), machine: id),
     ]
 

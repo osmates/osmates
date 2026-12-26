@@ -225,6 +225,8 @@ public enum GuestWindowAction: Hashable, Sendable {
     case restore
     case maximize
     case close
+    // Ends the program of the window, which the list said runs in `process` (ADR-0288).
+    case end(process: UInt32)
 }
 
 public struct GuestWindowActResult: Codable, Hashable, Sendable {

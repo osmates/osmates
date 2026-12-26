@@ -32,6 +32,8 @@ public enum MachineAction: String, Hashable, Sendable, CaseIterable {
     case tags
     case stopCreating, resumeCreation, delete
     case showActivity, showRecordings, showInLibrary
+    // What the machine writes to its console, in the app's Console window (ADR-0288).
+    case showConsole
     // The person's own agent in the app's Agent window for the machine (ADR-0200).
     case askAgent
     // A shut-down machine becomes a template, a template a machine again, and the creator makes a machine from one
@@ -66,6 +68,8 @@ public enum MachineActionRefusal: Hashable, Sendable {
     case noDiscDrive
     case noDisc
     case notMacOS
+    // macOS writes no console log.
+    case noConsole
     // A roaming machine that isn't on this Mac (ADR-0260 points 10 and 12).
     case roaming(RoamingPlace)
     // A roaming machine is never a template (ADR-0260 point 17).
@@ -219,6 +223,10 @@ public struct MachineActions: Hashable, Sendable {
         case .delete: deleteRefusal
         case .showActivity, .showRecordings:
             condition.phase.isCreation || condition.origin == .installation ? .origin(.installation) : nil
+        case .showConsole:
+            first(
+                condition.phase.isCreation || condition.origin == .installation ? .origin(.installation) : nil,
+                unchanging, condition.system == .macOS ? .noConsole : nil)
         // A template never runs, and a creation is no machine yet.
         case .askAgent:
             first(condition.phase.isCreation ? .origin(.installation) : nil, origin(in: [.library, .temporary]))

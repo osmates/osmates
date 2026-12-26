@@ -64,12 +64,26 @@ import XPC
             .paste(WirePaste(text: "hello", image: Self.png, files: ["/Users/me/a.txt"])),
             .act(window: 7, action: .minimize),
             .quitApp,
+            .forceQuit,
             .released(slot: 2, number: 99),
             .leave,
         ]
         for message in messages {
             #expect(try HostMessage.decoded(from: message.encoded()).message == message, "\(message)")
         }
+    }
+
+    // One that began in the guest would end an agent's time limit (ADR-0289).
+    @Test func onlyWhatAPersonAsksForIsTheirs() {
+        let persons: [HostMessage] = [
+            .open([WireOpenedFile(isWritable: true)]), .forceQuit, .quitApp, .leave, .paste(WirePaste(text: "a")),
+        ]
+        let others: [HostMessage] = [
+            .hello(build: "b", app: "a", opened: false), .windows([]), .active(true), .act(window: 1, action: .focus),
+            .released(slot: 0, number: 1),
+        ]
+        #expect(persons.map(\.isPersons) == Array(repeating: true, count: persons.count))
+        #expect(others.map(\.isPersons) == Array(repeating: false, count: others.count))
     }
 
     @Test func workerMessagesComeBackTheSame() throws {
@@ -85,6 +99,7 @@ import XPC
             .keySteps(serial: 4, menus: true),
             .beep,
             .attention,
+            .forceQuitFailed,
             .end(reason: "The machine stopped."),
             .end(reason: nil),
         ]

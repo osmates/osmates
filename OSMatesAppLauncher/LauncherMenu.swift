@@ -38,6 +38,7 @@ enum LauncherMenu {
         add(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:)), to: menu)
         menu.addItem(.separator())
         add(String(localized: "Quit \(name)"), #selector(NSApplication.terminate(_:)), "q", to: menu)
+        add(String(localized: "Force Quit \(name)…"), #selector(LauncherAppDelegate.forceQuit(_:)), to: menu)
         return menu
     }
 

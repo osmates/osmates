@@ -239,7 +239,8 @@ window of its own. It keeps the machine, the guest's window list and the display
 IOSurfaces to each window host: its own, for apps without a launcher, and each app's launcher, which reaches it on an
 endpoint osmatesd hands over. Every host draws its windows' crops and sends back the person's pointer, keys and window
 actions, which the worker maps through the desktop's layout to the machine's input and the agent's window methods
-([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
+([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)). Force Quit asks the person in the host that shows the app, and
+the agent then ends the app's programs ([ADR-0288](adr/0288-console-float-screens-and-force-quit.md)).
 
 ### Launchers
 

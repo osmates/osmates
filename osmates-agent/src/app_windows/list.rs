@@ -48,6 +48,7 @@ const SHELL_CLASSES: [&str; 4] = [
     "Shell_TrayWnd",
     "Shell_SecondaryTrayWnd",
 ];
+const DWM_IMAGE: &str = "dwm.exe";
 const MENU_CLASS: &str = "#32768";
 const TIP_CLASS: &str = "tooltips_class32";
 // XAML's popups, whose windows leave room around the menu or tooltip for the shadow it draws itself.
@@ -144,6 +145,9 @@ pub struct Window {
     pub enabled: bool,
     pub corners: Corners,
     pub elevated: bool,
+    // The window of a program that hangs, when this is the one Windows draws in its place.
+    #[serde(skip)]
+    pub stands_for: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +248,8 @@ pub struct Chained {
     pub corner_preference: Option<u32>,
     // The rectangle of the monitor MonitorFromWindow names.
     pub monitor: Frame,
+    // IsHungAppWindow, true of the stand-in too.
+    pub hung: bool,
 }
 
 // The Start menu, Search and the other windows of the shell's own bands are in neither GetTopWindow's chain nor
@@ -266,6 +272,33 @@ pub struct Program {
     pub elevated: bool,
 }
 
+// DWM draws a window of its own over one whose program stopped answering, at the same rectangle, once the person uses it
+// (measured on Windows 11 26H2). It takes the program of the window it stands for, which is then not listed itself
+// (ADR-0288).
+fn stand_ins(chain: &[Chained], programs: &HashMap<u32, Program>) -> HashMap<u64, usize> {
+    let is_dwms = |window: &Chained| {
+        programs
+            .get(&window.process)
+            .is_some_and(|program| program.image.eq_ignore_ascii_case(DWM_IMAGE))
+    };
+    let mut stand_ins = HashMap::new();
+    let mut taken = HashSet::new();
+    for window in chain.iter().filter(|window| window.hung && is_dwms(window)) {
+        let hung = chain.iter().position(|other| {
+            other.hung
+                && !other.cloaked
+                && !is_dwms(other)
+                && other.outer == window.outer
+                && !taken.contains(&other.handle)
+        });
+        if let Some(hung) = hung {
+            taken.insert(chain[hung].handle);
+            stand_ins.insert(window.handle, hung);
+        }
+    }
+    stand_ins
+}
+
 // `window_app` is asked only of listed windows; one that went while read, or that the host would refuse, is left out.
 pub fn select(
     chain: &[Chained],
@@ -277,6 +310,8 @@ pub fn select(
 ) -> Vec<Window> {
     let mut windows = Vec::new();
     let mut seen = HashSet::new();
+    let stand_ins = stand_ins(chain, programs);
+    seen.extend(stand_ins.values().map(|hung| chain[*hung].handle));
     for (z, window) in chain.iter().enumerate() {
         if windows.len() >= MAX_WINDOWS {
             break;
@@ -301,7 +336,9 @@ pub fn select(
         let Some((frame, outer)) = fitted else {
             continue;
         };
-        let program = programs.get(&window.process);
+        let stands_for = stand_ins.get(&window.handle).map(|hung| &chain[*hung]);
+        let source = stands_for.unwrap_or(window);
+        let program = programs.get(&source.process);
         let kind = kind(window);
         let state = if window.minimized {
             State::Minimized
@@ -310,7 +347,7 @@ pub fn select(
         } else {
             State::Normal
         };
-        let app = window_app(window.handle)
+        let app = window_app(source.handle)
             .filter(|app| !app.is_empty())
             .or_else(|| {
                 program.map(|program| {
@@ -324,7 +361,7 @@ pub fn select(
         let (title, title_cut) = cut_units(&window.title, MAX_TITLE_UNITS);
         windows.push(Window {
             handle: window.handle,
-            process: window.process,
+            process: source.process,
             image: cut_text(
                 program.map_or("", |program| &program.image),
                 MAX_IMAGE_UNITS,
@@ -345,6 +382,7 @@ pub fn select(
             enabled: window.enabled,
             corners: corners(kind, state, window.corner_preference, build),
             elevated: program.is_some_and(|program| program.elevated),
+            stands_for: stands_for.map(|hung| hung.handle),
         });
     }
     break_loops(&mut windows);
@@ -1005,6 +1043,61 @@ mod tests {
             windows.iter().map(|w| w.elevated).collect::<Vec<_>>(),
             [true, false]
         );
+    }
+
+    // As measured: a hung Notepad, and DWM's window over it with the same rectangle and "(Not Responding)" in its title.
+    #[test]
+    fn the_window_over_a_hung_one_is_its_programs() {
+        let mut programs = programs();
+        programs.insert(
+            90,
+            Program {
+                image: "dwm.exe".into(),
+                ..Program::default()
+            },
+        );
+        let list = |chain: &[Chained]| {
+            select(
+                chain,
+                &programs,
+                &Shortcuts::default(),
+                Some(GPU),
+                ROUNDED_BUILD,
+                |_| None,
+            )
+        };
+        let mut hung = window(1, 10, (100, 100, 900, 700));
+        hung.hung = true;
+        let mut over = hung.clone();
+        over.handle = 2;
+        over.process = 90;
+        over.class = "Ghost".into();
+        let other = window(3, 20, (100, 100, 900, 700));
+
+        let windows = list(&[over.clone(), hung.clone(), other.clone()]);
+        assert_eq!(
+            windows
+                .iter()
+                .map(|window| (window.handle, window.process, window.stands_for))
+                .collect::<Vec<_>>(),
+            [(2, 10, Some(1)), (3, 20, None)]
+        );
+        assert_eq!(windows[0].app, "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App");
+        assert_eq!(windows[0].image, "Notepad.exe");
+
+        // Before the person uses it Windows draws nothing over it.
+        let alone = list(&[hung.clone(), other.clone()]);
+        assert_eq!((alone[0].handle, alone[0].stands_for), (1, None));
+
+        // One that moved apart, or a window that answers, is not the one it stands for.
+        let mut moved = hung.clone();
+        moved.outer = rect(0, 0, 500, 500);
+        let mut answers = hung.clone();
+        answers.hung = false;
+        for beneath in [moved, answers] {
+            let windows = list(&[over.clone(), beneath]);
+            assert_eq!((windows.len(), windows[0].stands_for), (2, None));
+        }
     }
 
     #[test]

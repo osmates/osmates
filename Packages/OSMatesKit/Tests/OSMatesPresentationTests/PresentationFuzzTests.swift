@@ -73,7 +73,8 @@ enum AppLinksFuzz {
         name: "app-links", maximumSize: 1024,
         tokens: [
             "osmates://", "OSMATES://", "update", "machine/", "/snapshots", "/settings",
-            "/activity", "/recordings", "/agent", "?pane=", "#", "@", ":80", "%2F", "%00", machine.description, "?",
+            "/console", "/activity", "/recordings", "/agent", "?pane=", "#", "@", ":80", "%2F", "%00",
+            machine.description, "?",
             "&", "=", "~", ".", "%7E", "+", "cloud-client/", "cns-",
             "cns-0123456789ab", "account", "/sign-in", "sign-in", "%2D",
             "device/", device.uuidString,

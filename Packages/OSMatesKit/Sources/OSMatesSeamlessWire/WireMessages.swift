@@ -156,11 +156,22 @@ public enum HostMessage: Codable, Hashable, Sendable {
     case paste(WirePaste)
     case act(window: UInt64, action: WireWindowAction)
     case quitApp
+    // The person confirmed it (ADR-0288).
+    case forceQuit
     case released(slot: Int, number: UInt64)
     case leave
     // Files the person opened with the launcher, whose descriptors ride beside the message in the same order
     // (ADR-0283).
     case open([WireOpenedFile])
+
+    // What no change in the guest brings about, so it is a person's use of the machine (ADR-0289). Clicks and keys count
+    // where they are routed.
+    public var isPersons: Bool {
+        switch self {
+        case .paste, .quitApp, .forceQuit, .leave, .open: true
+        case .hello, .windows, .active, .pointer, .key, .act, .released: false
+        }
+    }
 }
 
 public struct WireOpenedFile: Codable, Hashable, Sendable {
@@ -246,6 +257,8 @@ public enum WorkerMessage: Codable, Hashable, Sendable {
     case beep
     // Bounce the Dock tile once: the guest brought a window of this app forward while another Mac app is active.
     case attention
+    // The guest ended none of the app's programs.
+    case forceQuitFailed
     case end(reason: String?)
 }
 
@@ -278,6 +291,8 @@ public enum WireKeys {
     public static let teamInfoKey = "OSMatesTeam"
     public static let daemonIdentifier = "com.osmates.OSMates.Daemon"
     public static let workerIdentifier = "com.osmates.OSMates.Worker"
+    // File Explorer's id in Windows, which Force Quit leaves alone: it runs the desktop too (ADR-0288).
+    public static let fileExplorer = "Microsoft.Windows.Explorer"
     // What osmatesd passes a launcher it opens for windows the guest showed, so that it does not open the app again.
     public static let shownArgument = "--shown-by-osmates"
 }

@@ -357,6 +357,17 @@ import Testing
             "an installation has no agent history", M(state: .running, origin: .installation), .showActivity,
             library: nil, window: false),
         Gate(
+            "a machine that is off keeps its console", M(state: .stopped), .showConsole, library: true, window: true),
+        Gate(
+            "a machine whose start failed has its console", M(state: .failed), .showConsole, library: true,
+            window: true),
+        Gate(
+            "a macOS machine writes no console", M(state: .running, system: .macOS), .showConsole, library: false,
+            window: false),
+        Gate(
+            "an installation has no console", M(state: .running, origin: .installation), .showConsole, library: nil,
+            window: false),
+        Gate(
             "a library machine is shown in the library", M(state: .stopped), .showInLibrary, library: nil,
             window: true),
         Gate(

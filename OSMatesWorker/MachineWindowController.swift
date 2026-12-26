@@ -1138,6 +1138,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // The app's views of the machine, opened by link; a link never changes the machine (ADR-0079, ADR-0107).
         case .showSnapshots: openLink(AppLink(machine: model.spec.id, destination: .snapshots))
         case .openSettings: openLink(AppLink(machine: model.spec.id, destination: .settings(pane: nil)))
+        case .showConsole: openLink(AppLink(machine: model.spec.id, destination: .console))
         case .showActivity: openLink(AppLink(machine: model.spec.id, destination: .activity))
         case .showRecordings: openLink(AppLink(machine: model.spec.id, destination: .recordings))
         case .showInLibrary: openLink(AppLink(machine: model.spec.id, destination: .library))

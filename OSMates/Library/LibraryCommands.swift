@@ -128,6 +128,7 @@ struct LibraryPerformer {
         case .stopCreating: Task { await Confirmation.cancel(entry, in: model) }
         case .resumeCreation: Task { await model.resume(entry) }
         case .delete: Task { await Confirmation.delete(entry, in: model) }
+        case .showConsole: openWindow(id: ConsoleWindow.id, value: entry.id)
         case .showActivity: navigation.show(.activity, machine: entry.id)
         case .showRecordings: navigation.show(.recordings, machine: entry.id)
         case .askAgent: openWindow(id: LocalAgentWindow.machineID, value: entry.id)

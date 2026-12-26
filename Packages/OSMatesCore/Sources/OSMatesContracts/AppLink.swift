@@ -8,6 +8,8 @@ public struct AppLink: Hashable, Sendable {
         case library
         case snapshots
         case settings(pane: MachineSettingsPane?)
+        // The app's Console window for the machine, which reads its console log (ADR-0288).
+        case console
         case activity
         case recordings
         // The app's Agent window for the machine, which starts nothing by itself (ADR-0200).
@@ -40,6 +42,8 @@ public struct AppLink: Hashable, Sendable {
         case .settings(let pane):
             components.path = "/\(machine)/settings"
             components.queryItems = pane.map { [URLQueryItem(name: "pane", value: $0.rawValue)] }
+        case .console:
+            components.path = "/\(machine)/console"
         case .activity:
             components.path = "/\(machine)/activity"
         case .recordings:
@@ -81,6 +85,8 @@ public struct AppLink: Hashable, Sendable {
                 let pane = query[0].value.flatMap(MachineSettingsPane.init(rawValue:))
             else { return nil }
             destination = .settings(pane: pane)
+        case "console" where components.query == nil:
+            destination = .console
         case "activity" where components.query == nil:
             destination = .activity
         case "recordings" where components.query == nil:

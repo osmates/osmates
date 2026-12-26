@@ -15077,6 +15077,26 @@
         }
       }
     },
+    "Console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển"
+          }
+        }
+      }
+    },
+    "Console of “%@”" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển của “%@”"
+          }
+        }
+      }
+    },
     "Content the panel doesn’t show." : {
       "localizations" : {
         "vi" : {
@@ -26769,6 +26789,17 @@
         }
       }
     },
+    "Nothing Written" : {
+      "comment" : "A machine's console has no text",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa ghi gì"
+          }
+        }
+      }
+    },
     "Nothing allowed" : {
       "localizations" : {
         "vi" : {
@@ -29049,6 +29080,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chỉ hiển thị %lld dòng đầu tiên."
+          }
+        }
+      }
+    },
+    "Only the last lines are shown" : {
+      "comment" : "A console window's subtitle, when the machine wrote more than the window shows",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ hiển thị các dòng cuối"
           }
         }
       }
@@ -34807,6 +34849,16 @@
         }
       }
     },
+    "Show Console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị bảng điều khiển"
+          }
+        }
+      }
+    },
     "Show Credentials" : {
       "localizations" : {
         "vi" : {
@@ -35195,6 +35247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiển thị những gì agent đã làm trên máy ảo"
+          }
+        }
+      }
+    },
+    "Show what the machine wrote to its console" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị nội dung máy ảo đã ghi ra bảng điều khiển"
           }
         }
       }
@@ -38784,6 +38846,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kết nối với phần mềm hỗ trợ trong máy ảo đã đóng."
+          }
+        }
+      }
+    },
+    "The console can’t be read" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc bảng điều khiển"
           }
         }
       }
@@ -47069,6 +47141,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Những nơi máy ảo truy cập sẽ hiển thị ở đây ngay khi diễn ra."
+          }
+        }
+      }
+    },
+    "What the machine writes to its console as it runs shows here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nội dung máy ảo ghi ra bảng điều khiển khi chạy sẽ hiển thị ở đây."
           }
         }
       }

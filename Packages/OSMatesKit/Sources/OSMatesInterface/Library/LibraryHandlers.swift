@@ -152,6 +152,7 @@ extension MachineAction {
         case .rename: "pencil"
         case .stopCreating: "xmark.circle"
         case .delete: "trash"
+        case .showConsole: "text.page"
         case .showActivity: "list.bullet.rectangle"
         case .showRecordings: "record.circle"
         case .showInLibrary: "sidebar.left"

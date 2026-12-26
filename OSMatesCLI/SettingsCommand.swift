@@ -29,6 +29,14 @@ struct RecordingArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { RecordingSetting.allCases.map(\.rawValue) }
 }
 
+extension MachineTag {
+    static func argument(_ text: String) throws -> String {
+        let tag = normalized(text)
+        if let problem = problem(of: tag) { throw ValidationError(problem.description) }
+        return tag
+    }
+}
+
 struct PresetArgument: ExpressibleByArgument {
     var preset: MachinePreset
 
@@ -145,6 +153,19 @@ extension VirtualMachineCommand {
 
         @Argument(help: MachineArgument.help)
         var machine: String
+
+        @Option(
+            help: ArgumentHelp(
+                "A tag to add, such as work; repeat for more.",
+                discussion: """
+                    Tags group machines in the library's search and in `osmates vm list --tag`. A template takes them \
+                    too. Clones you make keep them; machines from a template don't.
+                    """),
+            transform: MachineTag.argument)
+        var tag: [String] = []
+
+        @Option(help: ArgumentHelp("A tag to take off.", valueName: "tag"), transform: MachineTag.argument)
+        var untag: [String] = []
 
         @Option(
             help: ArgumentHelp(
@@ -485,7 +506,7 @@ extension VirtualMachineCommand {
                     || camera != nil || cameraDevice != nil
                     || keepAwake != nil || startAtLogin != nil || watchdog != nil || rosetta != nil
                     || graphics3D != nil || secureBoot != nil || securityKey != nil || displays != nil
-                    || nestedVirtualization != nil || hdr != nil
+                    || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty
             else { throw ValidationError("Name a setting to change, such as --cpus, --clipboard or --forward.") }
             guard !readOnly || !share.isEmpty else { throw ValidationError("--read-only goes with --share.") }
             if address != nil, network?.choice.network == nil {
@@ -498,8 +519,10 @@ extension VirtualMachineCommand {
         }
 
         func run() async throws {
+            let tags = MachineTagEdit(adding: tag, removing: untag)
             let changes =
-                unshare.map { MachineSettingChange.unshare(name: $0) }
+                (tags == MachineTagEdit() ? [] : [MachineSettingChange.tags(tags)])
+                + unshare.map { MachineSettingChange.unshare(name: $0) }
                 + share.map {
                     .share(SharedFolder(name: $0.name, folder: $0.folder, readOnly: readOnly, events: !noEvents))
                 }
@@ -569,6 +592,10 @@ extension VirtualMachineCommand {
                 info.forwards = forwards
             }
             var lines: [String] = []
+            if tags != MachineTagEdit() {
+                let left = info.configuration?.tags ?? []
+                lines.append(left.isEmpty ? "Tags: none." : "Tags: \(left.joined(separator: ", ")).")
+            }
             if clipboard != nil, let status = info.clipboard {
                 lines.append(VirtualMachineToolbox.describe(status).description)
             }

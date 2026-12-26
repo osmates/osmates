@@ -61,7 +61,7 @@ struct LibraryCommands: Commands {
             if let remoteMachine {
                 RemoteMachineMenuItems(model: remoteMachine)
             } else {
-                MachineActionItems(selected, in: .machineMenu)
+                MachineActionItems(library?.model.selectedItems ?? [], in: .machineMenu)
                     .environment(\.libraryHandlers, library?.handlers ?? LibraryHandlers(isAvailable: false))
             }
         }
@@ -120,6 +120,8 @@ struct LibraryPerformer {
         case .exportDisk: ExportDiskPanel.run(for: entry, in: model)
         case .moveToVolume: requests.requestMoveSheet(of: entry.id)
         case .rename: model.beginRenaming(entry)
+        case .duplicate: Task { await Confirmation.duplicate(entry, in: model) }
+        case .tags: model.newTagMachines = [entry.id]
         case .updateMacOS: requests.requestUpdateMacOSSheet(of: entry.id)
         case .showInFinder:
             if let bundle = entry.bundle {
@@ -139,6 +141,16 @@ struct LibraryPerformer {
         case .moveHere: Task { await model.moveHere(entry) { await Confirmation.forcedMove($0) } }
         // The library is where this is.
         case .showInLibrary: break
+        }
+    }
+
+    func perform(_ action: MachineAction, on entries: [LibraryEntry]) {
+        Task {
+            if action == .delete {
+                await Confirmation.delete(entries, in: model)
+            } else {
+                await model.perform(action, on: entries)
+            }
         }
     }
 

@@ -64,6 +64,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var macOS: MacOSRecord?
     public var pulledFrom: PulledImage?
     public var usbDevices: [USBDeviceKey]?
+    public var tags: [String]?
     // Read-only: only `roam` changes it (ADR-0260 point 24).
     public var roaming: MachineRoaming?
     // Its pointer as this Mac last read it, which a listing and `vm info` add.
@@ -132,6 +133,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         macOS = configuration.macOS
         pulledFrom = configuration.pulledFrom
         usbDevices = configuration.usbDevices
+        tags = configuration.tags
         roaming = configuration.roaming
     }
 }

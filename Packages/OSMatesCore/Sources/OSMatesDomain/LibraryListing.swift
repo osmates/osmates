@@ -58,6 +58,15 @@ public struct LibraryListing: Codable, Hashable, Sendable {
         self.volumes = volumes
     }
 
+    // The machines that have every one of `tags`, and nothing else of the library.
+    public func tagged(_ tags: [String]) -> LibraryListing {
+        let wanted = Set(tags.map(MachineTag.key))
+        return LibraryListing(
+            machines: machines.filter { machine in
+                wanted.isSubset(of: (machine.configuration?.tags ?? []).map(MachineTag.key))
+            })
+    }
+
     // The library's names as a client sees them, offline machines among its machines (ADR-0235 point 4).
     public var nameIndex: MachineNameIndex {
         MachineNameIndex(

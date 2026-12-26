@@ -23,6 +23,10 @@ public enum MachineAction: String, Hashable, Sendable, CaseIterable {
     case moveToVolume, showInFinder
     // A new name, edited in place in the library's sidebar (ADR-0235).
     case rename
+    // A copy with a new identity, from the disk as it is now (ADR-0284).
+    case duplicate
+    // Its tags, for one machine or several.
+    case tags
     case stopCreating, resumeCreation, delete
     case showActivity, showRecordings, showInLibrary
     // The person's own agent in the app's Agent window for the machine (ADR-0200).
@@ -47,6 +51,7 @@ public enum MachineActionRefusal: Hashable, Sendable {
     case moving
     case starting
     case snapshotPending
+    case duplicating
     case cannotSuspendNow
     case noAgent
     case agentPaused
@@ -197,10 +202,11 @@ public struct MachineActions: Hashable, Sendable {
             first(phase(in: [.stopped, .failed]), origin(in: [.library]), busy)
         case .showInFinder: origin(in: [.library, .temporary])
         // A creation has no name to change until it is a machine.
-        case .rename:
+        case .rename, .tags:
             first(
                 condition.phase.isCreation ? .origin(.installation) : nil,
                 origin(in: [.library, .temporary, .template]))
+        case .duplicate: duplicateRefusal
         case .stopCreating: stopCreatingRefusal
         case .resumeCreation: phase(is: .creationInterrupted)
         case .delete: deleteRefusal
@@ -286,13 +292,21 @@ public struct MachineActions: Hashable, Sendable {
 
     // One rule for the library, the Snapshots view and the window: never a temporary machine, nor one the host holds.
     private var snapshotRefusal: MachineActionRefusal? {
-        let state: MachineActionRefusal? =
-            switch condition.phase {
-            case .running, .stopped, .failed, .suspended: nil
-            case .paused: condition.isPausedByThePerson ? nil : hold
-            default: .phase(condition.phase)
-            }
-        return first(origin(in: [.library]), state, condition.isSnapshotPending ? .snapshotPending : nil)
+        first(origin(in: [.library]), settled, condition.isSnapshotPending ? .snapshotPending : nil)
+    }
+
+    // A template's copies are machines, which New Machine from Template makes (ADR-0161).
+    private var duplicateRefusal: MachineActionRefusal? {
+        first(origin(in: [.library]), settled, busy, condition.isDuplicating ? .duplicating : nil)
+    }
+
+    // Between starts and stops, and not held by the host: its disk can be copied.
+    private var settled: MachineActionRefusal? {
+        switch condition.phase {
+        case .running, .stopped, .failed, .suspended: nil
+        case .paused: condition.isPausedByThePerson ? nil : hold
+        default: .phase(condition.phase)
+        }
     }
 
     // A disk is exported from a shut-down machine, not a suspended one (ADR-0147 point 8).
@@ -341,10 +355,10 @@ public struct MachineActions: Hashable, Sendable {
         return switch action {
         case .checkpoint, .park: first(away, unknown, job)
         case .moveHere: place.movesHere ? job : .roaming(place)
-        case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .insertDisc, .ejectDisc,
-            .compactDisk, .exportDisk, .updateMacOS:
+        case .start, .startWithBasicDisplay, .startInRecovery, .resume, .takeSnapshot, .duplicate, .insertDisc,
+            .ejectDisc, .compactDisk, .exportDisk, .updateMacOS:
             first(away, job)
-        case .openSettings, .isolate, .rename: away
+        case .openSettings, .isolate, .rename, .tags: away
         case .makeTemplate: away ?? .roams
         case .moveToVolume, .delete: job
         default: nil

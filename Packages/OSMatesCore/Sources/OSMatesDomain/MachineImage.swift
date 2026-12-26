@@ -282,7 +282,7 @@ extension MachineConfiguration {
     // What an image carries of a template: its system, hardware and the guest's settings. What is the person's or this
     // Mac's stays behind, as a clone leaves it: shares, grants, forwards, the workspace, the owner, login and keep-awake
     // settings, the disc, the recording, the camera, the security key, the USB devices, the network this Mac names,
-    // where it came from, its sealed TPM and where it roams.
+    // where it came from, its sealed TPM, where it roams and its tags.
     public func forImage() -> MachineConfiguration {
         var image = self
         image.network = network.map { .nat(macAddress: $0.macAddress) }
@@ -309,10 +309,19 @@ extension MachineConfiguration {
         image.pulledFrom = nil
         image.sealedTPM = nil
         image.roaming = nil
+        image.tags = nil
         return image
     }
 
-    // A roaming machine's settings once a checkpoint arrives in its bundle: the ones that travel, as `forImage()` gave
+    // What a checkpoint carries: an image's settings and the tags, an empty list for none, so that a Mac tells no tags
+    // from an earlier OSMates, which sends no list (ADR-0284).
+    public func forCheckpoint() -> MachineConfiguration {
+        var settings = forImage()
+        settings.tags = tags ?? []
+        return settings
+    }
+
+    // A roaming machine's settings once a checkpoint arrives in its bundle: the ones that travel, as `forCheckpoint()` gave
     // them on the Mac that sent it, and this Mac's own for its names and what `forImage()` leaves out (ADR-0260 point 8
     // step 6).
     public func receiving(_ travelled: MachineConfiguration) -> MachineConfiguration {
@@ -345,6 +354,8 @@ extension MachineConfiguration {
         received.usbDevices = usbDevices
         received.seedHoldsPassword = seedHoldsPassword
         received.lastBuild = lastBuild
+        received.tags = travelled.tags ?? tags
+        if received.tags?.isEmpty == true { received.tags = nil }
         return received
     }
 

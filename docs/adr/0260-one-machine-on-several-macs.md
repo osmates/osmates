@@ -934,8 +934,9 @@ date: 2026-12-17
       `tpm/`, and `template pull` drops the `tpm/` of an image pushed before this decision.
     - **`vm clone` of a machine with a TPM** needs `--tpm copy` or `--tpm replace`, with no default, and
       `tpmChoiceRequired` says what each choice keeps. `vm_clone` takes `tpm` with the same two values, required for
-      such a source. The app has no clone command: it makes machines from templates in its creator
-      ([ADR-0176](0176-macos-clones-that-keep-the-machine-identifier.md)'s alternatives), and those get a new TPM.
+      such a source, and the app's Duplicate asks for one of them
+      ([ADR-0284](0284-duplicate-tags-and-several-machines.md)). A machine the app's creator makes from a template
+      gets a new TPM.
       - **Copy:** the state is opened with the source's key and sealed with the clone's own new machine key and
         identifier, as every copy is, since the identifier is in the associated data. The clone sees every secret of
         its source's TPM, BitLocker's key and Hello's included.

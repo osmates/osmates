@@ -335,6 +335,98 @@ final class LibraryUITests: UITestCase {
         app.typeKey(.escape, modifierFlags: [])
     }
 
+    @MainActor
+    private func select(_ first: String, and second: String) {
+        select(first)
+        XCUIElement.perform(withKeyModifiers: .command) { app.row(second).click() }
+        XCTAssertTrue(app.staticTexts["2 Machines Selected"].waitForExistence(timeout: 5))
+    }
+
+    // Command-D copies a shut-down Linux machine without a question, and selects the copy (ADR-0284).
+    @MainActor
+    func testDuplicateMakesACopy() throws {
+        let name = try machine()
+        made.append("\(name) copy")
+        select(name)
+
+        app.typeKey("d", modifierFlags: .command)
+
+        XCTAssertTrue(app.row("\(name) copy").waitForExistence(timeout: 30))
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        XCTAssertNotNil(UITestSupport.status(of: "\(name) copy"))
+    }
+
+    @MainActor
+    func testANewTagFindsTheMachine() throws {
+        let tagged = try machine()
+        let other = try machine()
+        select(tagged)
+
+        let menu = app.menuBars.menuBarItems["Machine"]
+        menu.click()
+        menu.menuItems["Tags"].hover()
+        let newTag = menu.menuItems["New Tag…"]
+        XCTAssertTrue(newTag.waitForExistence(timeout: 5))
+        newTag.click()
+        let field = app.textFields["newTag.name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["newTag.add"].isEnabled)
+        field.click()
+        field.typeText("uitest")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !field.exists })
+
+        let listed = try UITestSupport.osmates("vm", "list", "--tag", "uitest")
+        XCTAssertTrue(listed.contains(tagged) && !listed.contains(other), listed)
+        let search = app.searchFields.firstMatch
+        search.click()
+        search.typeText("uitest")
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 5) { !self.app.row(other).exists })
+        XCTAssertTrue(app.row(tagged).exists)
+    }
+
+    // Two machines have a page of their own, and Command-Delete does nothing.
+    @MainActor
+    func testSeveralMachinesAreDeletedOnlyByTheirQuestion() throws {
+        let first = try machine()
+        let second = try machine()
+        let kept = try machine()
+        select(first, and: second)
+
+        app.typeKey(.delete, modifierFlags: .command)
+        XCTAssertFalse(app.sheets.firstMatch.waitForExistence(timeout: 2), "no shortcut deletes several")
+
+        app.buttons["machines.delete"].click()
+        let alert = app.sheets.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts["Delete 2 machines?"].exists)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(alert.exists, "no button is the default")
+        alert.buttons["Delete 2 Machines"].click()
+
+        XCTAssertTrue(
+            UITestSupport.waitUntil(timeout: 20) { !self.app.row(first).exists && !self.app.row(second).exists })
+        XCTAssertNil(UITestSupport.status(of: first))
+        XCTAssertNil(UITestSupport.status(of: second))
+        XCTAssertNotNil(UITestSupport.status(of: kept))
+    }
+
+    @MainActor
+    func testTheMachineMenuActsOnSeveral() throws {
+        let first = try machine()
+        let second = try machine()
+        select(first, and: second)
+
+        let menu = app.menuBars.menuBarItems["Machine"]
+        menu.click()
+        XCTAssertTrue(menu.menuItems["Start 2 Machines"].isEnabled)
+        XCTAssertTrue(menu.menuItems["Delete 2 Machines…"].isEnabled)
+        XCTAssertFalse(menu.menuItems["Force Stop…"].isEnabled)
+        XCTAssertFalse(menu.menuItems["Duplicate"].isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        try UITestSupport.audit(app, window: app.windows["library"])
+    }
+
     // Help has Known Issues (ADR-0155).
     @MainActor
     func testKnownIssuesIsInHelp() throws {

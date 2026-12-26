@@ -312,7 +312,10 @@ The library window writes them back to user defaults.
 Bind a destination's `.inspector` to `isInspectorShown`. The toolbar's Inspector button and ⌃⌘I toggle that value.
 `destinationSearch` is Permissions' search text, used by `PermissionsModel.waiting(_:matching:)` and `groups(matching:)`.
 `scope` selects what the window's search field filters. Moving to another scope clears the previous scope's text.
-The library model keeps the selection: a machine, or `destination` for another row.
+The library model keeps the selection: machines, or `destination` for another row. `selectedMachines` has them all.
+`selection` and `selectedItem` are the one machine, nil with several, so a command for one machine reads those. An action
+for several goes in `SeveralMachines.actions` and runs through `perform(_:on:)`, one machine after another
+([ADR-0284](../adr/0284-duplicate-tags-and-several-machines.md)).
 
 Overview, the Info inspector and a creation's detail are `OSMatesInterface` views over values,
 never over the model. `LibraryModel.overviewFacts(of:)` gives a `MachineOverviewFacts`: the row, osmatesd's info,

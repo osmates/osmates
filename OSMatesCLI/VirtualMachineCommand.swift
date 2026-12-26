@@ -191,10 +191,16 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 shared and host-only networks, the machines on each and whether it runs.
                 """)
 
+        @Option(
+            help: "Only the machines with this tag; repeat for those that have every one.",
+            transform: MachineTag.argument)
+        var tag: [String] = []
+
         @OptionGroup var output: OutputOptions<LibraryListing>
 
         func run() async throws {
-            let listing = try await makeService().library(includingSpace: true)
+            let all = try await makeService().library(includingSpace: true)
+            let listing = tag.isEmpty ? all : all.tagged(tag)
             if output.json {
                 try output.printJSON(listing)
                 return
@@ -218,9 +224,11 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 let space = Self.space(of: machine).map { "  \($0)" } ?? ""
                 let volume = machine.volume.map { "  (on \($0))" } ?? ""
                 let template = machine.configuration?.isTemplate == true ? "  (template)" : ""
+                let tags = machine.configuration?.tags.map { "  (tagged \($0.joined(separator: ", ")))" } ?? ""
                 let named = machine.configuration.map(MachineNameArguments.named) ?? status.name
                 print(
-                    "\(status.id)  \(state)  \(named)\(space)\(template)\(volume)\(reason)\(compaction)\(control)")
+                    "\(status.id)  \(state)  \(named)\(space)\(template)\(tags)\(volume)\(reason)\(compaction)\(control)"
+                )
             }
             for creation in listing.creations {
                 switch creation.state {

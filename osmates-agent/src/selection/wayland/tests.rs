@@ -298,6 +298,7 @@ fn two_programs_copy_from_each_other_under_either_protocol() {
             Some(Received::TooLarge(bytes, _)) if bytes > 1000
         ));
 
+        let seen = program.changes().unwrap();
         let taken = helper
             .offer(
                 crate::selection::offer(&crate::selection::Given {
@@ -314,7 +315,9 @@ fn two_programs_copy_from_each_other_under_either_protocol() {
         assert_eq!(taken, before + 1, "the helper's own offer is no change");
         assert_eq!(helper.changes().unwrap(), taken);
         assert!(helper.owns());
-        wait_for(|| !program.owns());
+        // The old source is cancelled before the new selection is told.
+        wait_for(|| program.changes().unwrap() == seen + 1);
+        assert!(!program.owns());
         let copied = read(&*program, soon()).unwrap();
         assert_eq!(copied.text, Some(Text::Bytes(b"from the Mac".to_vec())));
         assert_eq!((copied.mark, copied.concealed), (Some(Mark::Mac), true));

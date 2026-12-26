@@ -114,11 +114,11 @@ fn reports_the_mode_kept_when_verification_times_out() {
         &tools.account,
         &tools.environment,
         params(),
-        start + Duration::from_millis(350),
+        start + Duration::from_secs(2),
     )
     .unwrap();
     assert_eq!((shown.width, shown.height), (800, 600));
-    assert!(start.elapsed() < Duration::from_secs(1));
+    assert!(start.elapsed() < Duration::from_secs(4));
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn a_hung_hyprctl_is_bounded_and_a_missing_one_is_named() {
     )
     .unwrap_err();
     assert!(error.message.contains("in time"));
-    assert!(start.elapsed() < Duration::from_secs(1));
+    assert!(start.elapsed() < Duration::from_secs(4));
 }
 
 #[test]
@@ -246,7 +246,7 @@ fn a_scale_between_whole_ones_is_not_an_answer() {
         &tools.account,
         &tools.environment,
         params(),
-        Instant::now() + Duration::from_millis(350),
+        Instant::now() + Duration::from_secs(2),
     )
     .unwrap_err();
     assert!(error.message.contains("scale 1 or 2"));

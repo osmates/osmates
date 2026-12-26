@@ -1223,6 +1223,9 @@
       ],
       "type": "object"
     },
+    "MacOSVersion": {
+      "type": "string"
+    },
     "MachineCreation": {
       "properties": {
         "failure": {
@@ -1348,6 +1351,9 @@
         },
         "locale": {
           "$ref": "#/$defs/LocaleChoices"
+        },
+        "macOSVersion": {
+          "$ref": "#/$defs/MacOSVersion"
         },
         "memorySize": {
           "minimum": 0,

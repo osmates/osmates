@@ -221,7 +221,7 @@ public enum WelcomeWords {
         case .needsMacOS(let version):
             return String(
                 localized:
-                    "This Mac doesn’t install or run macOS \(version.major), which needs macOS 26.6 or later. Update this Mac, or choose an IPSW file of macOS 26 in Other Systems.",
+                    "This Mac doesn’t install or run macOS \(version.major), which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems.",
                 bundle: .module)
         case .ready where offer.asksPassword:
             return String(

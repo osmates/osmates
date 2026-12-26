@@ -4466,12 +4466,12 @@
         }
       }
     },
-    "%@ needs an IPSW of macOS 27 or later, whose first boot makes the account and installs the guest agent that sets Xcode up." : {
+    "%@ needs macOS 27 or later, whose first boot makes the account and installs the guest agent that sets Xcode up." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ cần IPSW của macOS 27 trở lên, vì lần khởi động đầu tiên sẽ tạo tài khoản và cài đặt phần mềm hỗ trợ để thiết lập Xcode."
+            "value" : "%@ cần macOS 27 trở lên, vì lần khởi động đầu tiên sẽ tạo tài khoản và cài đặt phần mềm hỗ trợ để thiết lập Xcode."
           }
         }
       }
@@ -9285,12 +9285,12 @@
         }
       }
     },
-    "A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its IPSW or this Mac is older than macOS 27." : {
+    "A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its macOS or this Mac's is older than macOS 27." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Máy ảo macOS hỏi ngôn ngữ, vùng, bàn phím và múi giờ trong Trợ lý thiết lập khi IPSW hoặc máy Mac này cũ hơn macOS 27."
+            "value" : "Máy ảo macOS hỏi ngôn ngữ, vùng, bàn phím và múi giờ trong Trợ lý thiết lập khi macOS của máy ảo hoặc của máy Mac này cũ hơn macOS 27."
           }
         }
       }
@@ -13240,6 +13240,16 @@
         }
       }
     },
+    "Build %@, downloaded from Apple." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản dựng %@, tải về từ Apple."
+          }
+        }
+      }
+    },
     "Built into OSMates" : {
       "localizations" : {
         "vi" : {
@@ -14691,6 +14701,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn tên khác hoặc thay đổi thông tin đăng nhập đó."
+          }
+        }
+      }
+    },
+    "Choose another version." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn phiên bản khác."
           }
         }
       }
@@ -19872,6 +19892,16 @@
         }
       }
     },
+    "Give a version of macOS or an IPSW file, not both." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ chọn một phiên bản macOS hoặc một tệp IPSW, không chọn cả hai."
+          }
+        }
+      }
+    },
     "Give an https URL." : {
       "localizations" : {
         "vi" : {
@@ -24813,6 +24843,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang lắng nghe"
+          }
+        }
+      }
+    },
+    "Newest" : {
+      "comment" : "The newest macOS, in a pop-up of versions",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất"
+          }
+        }
+      }
+    },
+    "Newest (%@)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất (%@)"
+          }
+        }
+      }
+    },
+    "OSMates has no macOS %@. It has %@. For another one, use its IPSW file." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates has no macOS %1$@. It has %2$@. For another one, use its IPSW file."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không có macOS %1$@. Các phiên bản hiện có: %2$@. Với phiên bản khác, hãy dùng tệp IPSW của phiên bản đó."
+          }
+        }
+      }
+    },
+    "Only a macOS machine takes a version of macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo macOS mới chọn được phiên bản macOS."
+          }
+        }
+      }
+    },
+    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn macOS 26 trong Hệ thống khác."
+          }
+        }
+      }
+    },
+    "This version asks for these in Setup Assistant." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản này hỏi các mục này trong Trợ lý thiết lập."
+          }
+        }
+      }
+    },
+    "Update this Mac in System Settings > General > Software Update, or install an older macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc cài đặt bản macOS cũ hơn."
           }
         }
       }
@@ -34880,6 +34987,16 @@
         }
       }
     },
+    "macOS asks for these in Setup Assistant when its version or this Mac’s is older than macOS 27." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi phiên bản này hoặc macOS của máy Mac này cũ hơn macOS 27."
+          }
+        }
+      }
+    },
     "servers" : {
       "comment" : "A search word for ports",
       "localizations" : {
@@ -44560,16 +44677,6 @@
         }
       }
     },
-    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose an IPSW file of macOS 26 in Other Systems." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn tệp IPSW của macOS 26 trong Hệ thống khác."
-          }
-        }
-      }
-    },
     "This Mac doesn’t install or run macOS 27, which needs macOS 26.6 or later." : {
       "localizations" : {
         "vi" : {
@@ -47416,16 +47523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cập nhật vi chương trình của “%@”?"
-          }
-        }
-      }
-    },
-    "Update this Mac in System Settings > General > Software Update, or use an IPSW of an older macOS." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc dùng IPSW của bản macOS cũ hơn."
           }
         }
       }
@@ -54076,16 +54173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS hỏi tài khoản trong Trợ lý thiết lập, còn bạn cài đặt phần mềm hỗ trợ từ My Shared Files trong máy ảo."
-          }
-        }
-      }
-    },
-    "macOS asks for these in Setup Assistant when its IPSW or this Mac is older than macOS 27." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi IPSW hoặc máy Mac này cũ hơn macOS 27."
           }
         }
       }

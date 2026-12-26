@@ -1610,6 +1610,12 @@ extension VirtualMachineToolbox {
         }
         request.agentTerms = try Self.terms(arguments)
         request.installationFileName = media?.name
+        if let text = arguments["macos_version"]?.stringValue {
+            guard let version = MacOSVersion(text) else {
+                throw ToolError("macos_version is a version such as 26.6.2, not \(text).")
+            }
+            request.macOSVersion = version
+        }
         request.password = arguments["password"]?.stringValue
         request.enablesRemoteLogin = arguments["remote_login"]?.boolValue ?? false
         // What the ISO or the Mac holds decides; osmatesd refuses a choice it lacks before anything is copied (ADR-0115,

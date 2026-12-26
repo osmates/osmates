@@ -179,3 +179,5 @@ date: 2026-12-03
   the host-side tests on GitHub's `macos-26` runner, macOS 26.7.2, for every pull request and push to `main`, and opens
   the Debug app there to its library window. Disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the
   import readers, seed images and the private mount folder are checked on macOS 26 itself, not only by testers.
+- [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27 offers the releases of the current macOS
+  and the previous one for a new machine.

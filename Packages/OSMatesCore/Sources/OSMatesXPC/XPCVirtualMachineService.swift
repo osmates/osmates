@@ -257,11 +257,12 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
 
     public func storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?
+        volume: String?, macOSVersion: MacOSVersion?
     ) async throws -> StorageEstimate {
         try await send(
             .storageEstimate(
-                template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume),
+                template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume,
+                macOSVersion: macOSVersion),
             "storageEstimate"
         ) { if case .estimate(let estimate) = $0 { estimate } else { nil } }
     }

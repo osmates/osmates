@@ -458,13 +458,14 @@ extension AgentGate: VirtualMachineService {
     // An image's URL has the Mac ask its server for the size.
     public func storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?
+        volume: String?, macOSVersion: MacOSVersion?
     ) async throws -> StorageEstimate {
         if imageURL != nil {
             try await authorize(.makeMachine(.create))
         }
         return try await supervisor.storageEstimate(
-            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume)
+            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume,
+            macOSVersion: macOSVersion)
     }
 
     // An agent's clone is its own, with no shares, the clipboard off (ADR-0077 point 4) and its source's recording

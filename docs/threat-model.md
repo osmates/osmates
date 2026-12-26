@@ -509,7 +509,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 ### Downloaded images and signatures
 
 - What crosses: cloud images and their checksum lists and signatures, Debian's InRelease, Packages and firmware
-  package, Apple's restore images.
+  package, Apple's restore images, the newest or a release from the list OSMates ships, whose addresses are Apple's
+  ([ADR-0292](adr/0292-choose-the-macos-version.md)).
 - Entry points: `OSMatesImages/OpenPGP.swift` (v4 RSA keys, SHA-256 to SHA-512), `DebianArchive.swift`,
   `OSMatesDomain/ImageChecksum.swift`; then the unpacker: `QCOW2Reader.swift`, `TarReader.swift`, `ByteSource.swift`
   (xz through Compression), `ImageUnpacker.swift`, `OSMatesDomain/EFIBootCheck.swift` (the loader and its file) and

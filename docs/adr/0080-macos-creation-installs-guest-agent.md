@@ -198,3 +198,5 @@ date: 2026-10-24
 - Point 2 is rewritten in place on 2026-12-12: a Mac whose password policy asks for 8 characters with a
   digit, a letter and no runs refused the account only at the set-up boot, after the download and install
   (osmates/osmates#589), so the account is checked with Virtualization's `validate()` first.
+- Amended by [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27: a chosen release older than
+  macOS 27 is set up by the person, as an IPSW of it is.

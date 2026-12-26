@@ -120,7 +120,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // On the volume a creation would go on (ADR-0159).
     case storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?)
+        volume: String?, macOSVersion: MacOSVersion?)
     case cloneMachine(CloneRequest)
     // The person's, from the app or the command line (ADR-0161).
     case makeTemplate(machine: String)

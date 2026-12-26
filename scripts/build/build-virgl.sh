@@ -12,7 +12,7 @@ set -eu
 
 DEPLOYMENT_TARGET=26.4
 # gclient comes from the depot_tools commit ANGLE's DEPS pins as third_party/depot_tools.
-DEPOT_TOOLS_REVISION=3de62e5b4fe72ecae5eff72356d0527eccb3b8c0
+DEPOT_TOOLS_REVISION=dcb7182a75ac8d151e6fafb9022f69dd8d443c22
 ANGLE_DISK_GB=30
 # The Vulkan headers of the loader's own release, which it builds against; they put no code of their own into it.
 VULKAN_HEADERS_SHA256=4a078be12bef21cfebc09d878b77a63cff9d68f899254a0b00d0e37ef73e7f7e

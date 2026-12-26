@@ -221,6 +221,16 @@
         }
       }
     },
+    "Choose View > Show Desktop, then end it in Task Manager." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn Xem > Hiển thị màn hình nền rồi kết thúc ứng dụng trong Task Manager."
+          }
+        }
+      }
+    },
     "Choose an ISO or CDR image for the DVD drive of %@." : {
       "localizations" : {
         "vi" : {
@@ -367,6 +377,16 @@
         }
       }
     },
+    "Do you want to force “%@” to quit?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn có muốn bắt buộc “%@” phải thoát không?"
+          }
+        }
+      }
+    },
     "Dropping %lld items in the guest" : {
       "localizations" : {
         "en" : {
@@ -459,6 +479,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nổi trên đầu"
+          }
+        }
+      }
+    },
+    "Force Quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc thoát"
+          }
+        }
+      }
+    },
+    "Force Quit %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bắt buộc thoát %@…"
           }
         }
       }
@@ -1277,6 +1317,16 @@
         }
       }
     },
+    "You will lose any unsaved changes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn sẽ mất bất kỳ thay đổi nào chưa lưu."
+          }
+        }
+      }
+    },
     "Zoom" : {
       "comment" : "A menu command",
       "localizations" : {
@@ -1305,6 +1355,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "agent"
+          }
+        }
+      }
+    },
+    "“%@” could not be force quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bắt buộc “%@” thoát"
           }
         }
       }

@@ -64,6 +64,7 @@ import XPC
             .paste(WirePaste(text: "hello", image: Self.png, files: ["/Users/me/a.txt"])),
             .act(window: 7, action: .minimize),
             .quitApp,
+            .forceQuit,
             .released(slot: 2, number: 99),
             .leave,
         ]
@@ -85,6 +86,7 @@ import XPC
             .keySteps(serial: 4, menus: true),
             .beep,
             .attention,
+            .forceQuitFailed,
             .end(reason: "The machine stopped."),
             .end(reason: nil),
         ]

@@ -970,9 +970,10 @@ public final class GuestAgentClient: GuestAgent {
         case .restore: params = WindowActParams(handle: window, action: "restore", outer: nil)
         case .maximize: params = WindowActParams(handle: window, action: "maximize", outer: nil)
         case .close: params = WindowActParams(handle: window, action: "close", outer: nil)
+        case .end(let process): params = WindowActParams(handle: window, action: "end", outer: nil, process: process)
         }
         let coordinates = GuestWindowList.coordinates
-        guard window != 0,
+        guard window != 0, params.process != 0,
             params.outer.map({
                 [$0.left, $0.top, $0.right, $0.bottom].allSatisfy(coordinates.contains) && $0.width > 0
                     && $0.height > 0
@@ -1149,6 +1150,7 @@ private struct WindowActParams: Encodable {
     let handle: UInt64
     let action: String
     let outer: GuestWindowList.Frame?
+    var process: UInt32?
 }
 
 private struct AppsListParams: Encodable {

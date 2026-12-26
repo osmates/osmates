@@ -706,8 +706,17 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         appsOnly?.pasteInWorkerWindow()
     }
 
+    @objc func forceQuitApp(_ sender: Any?) {
+        appsOnly?.forceQuit()
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(forceQuitApp(_:)):
+            let target = appsOnly?.forceQuitTarget
+            menuItem.isHidden = target == nil
+            menuItem.title = ForceQuitAlert.title(target?.title ?? "")
+            return target != nil
         case #selector(toggleAppsOnly(_:)):
             menuItem.title = appsOnly?.title ?? MachineWindowWords.showAppsOnly
             return appsOnly?.isAvailable == true

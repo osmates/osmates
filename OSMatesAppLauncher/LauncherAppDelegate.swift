@@ -86,6 +86,7 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             hello: SeamlessHost.Hello(build: identity.build, app: identity.app, opened: identity.opened))
         host.ended = { [weak self] reason in self?.ended(reason) }
         host.windowsChanged = { [weak self] count in self?.windowsChanged(count) }
+        host.forceQuitFailed = { [weak self] in self?.forceQuitFailed() }
         do {
             try host.start()
         } catch {
@@ -157,6 +158,28 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         NSApp.terminate(nil)
     }
 
+    // MARK: - Force Quit (ADR-0288)
+
+    // For an app that no longer answers its Quit, whose unsaved changes go.
+    @objc func forceQuit(_ sender: Any?) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Do you want to force “\(identity.name)” to quit?")
+        alert.informativeText = String(localized: "You will lose any unsaved changes.")
+        let quit = alert.addButton(withTitle: String(localized: "Force Quit"))
+        quit.hasDestructiveAction = true
+        quit.keyEquivalent = ""
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        host?.send(.forceQuit)
+    }
+
+    private func forceQuitFailed() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "“\(identity.name)” could not be force quit")
+        alert.informativeText = String(localized: "Choose View > Show Desktop, then end it in Task Manager.")
+        alert.runModal()
+    }
+
     // MARK: - Menus
 
     @objc func paste(_ sender: Any?) {
@@ -173,6 +196,8 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             return host?.hasKeyWindow == true && SeamlessPaste.canRead(from: .general)
         case #selector(showDesktop(_:)):
             return host != nil
+        case #selector(forceQuit(_:)):
+            return (host?.windowCount ?? 0) > 0 && identity.app != WireKeys.fileExplorer
         default:
             return true
         }

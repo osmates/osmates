@@ -79,7 +79,7 @@ extension HostMessage {
             try paste.validate()
         case .released(let slot, _):
             try WireCoding.check(slot: slot)
-        case .active, .act, .quitApp, .leave:
+        case .active, .act, .quitApp, .forceQuit, .leave:
             break
         }
     }
@@ -166,7 +166,7 @@ extension WorkerMessage {
             try cursor?.validate()
         case .end(let reason):
             try WireCoding.check(reason, WireLimits.reason, "reason")
-        case .surface, .activate, .keySteps, .beep, .attention:
+        case .surface, .activate, .keySteps, .beep, .attention, .forceQuitFailed:
             break
         }
     }

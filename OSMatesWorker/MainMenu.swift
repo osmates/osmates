@@ -18,7 +18,7 @@ enum MainMenu {
     @MainActor
     static func make(traits: MachineTraits, offersAppsOnly: Bool, submenuDelegate: NSMenuDelegate) -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(item(with: applicationMenu()))
+        menu.addItem(item(with: applicationMenu(offersAppsOnly: offersAppsOnly)))
         menu.addItem(item(with: fileMenu()))
         menu.addItem(item(with: editMenu()))
         menu.addItem(item(with: viewMenu(offersAppsOnly: offersAppsOnly, submenuDelegate: submenuDelegate)))
@@ -60,7 +60,7 @@ enum MainMenu {
         menu.addItem(item)
     }
 
-    private static func applicationMenu() -> NSMenu {
+    private static func applicationMenu(offersAppsOnly: Bool) -> NSMenu {
         let menu = NSMenu(title: "OSMates")
         add(String(localized: "About OSMates"), #selector(WorkerAppDelegate.showAbout(_:)), to: menu)
         menu.addItem(.separator())
@@ -70,6 +70,10 @@ enum MainMenu {
             [.command, .option], to: menu)
         add(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:)), to: menu)
         menu.addItem(.separator())
+        // Shown for the app of a key app window alone (ADR-0288).
+        if offersAppsOnly {
+            add(ForceQuitAlert.title(""), #selector(WorkerAppDelegate.forceQuitApp(_:)), to: menu)
+        }
         add(String(localized: "Quit OSMates"), #selector(NSApplication.terminate(_:)), "q", to: menu)
         return menu
     }

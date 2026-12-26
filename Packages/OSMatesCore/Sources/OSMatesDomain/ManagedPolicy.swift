@@ -450,11 +450,11 @@ public struct ManagedPolicy: Codable, Hashable, Sendable {
         result.mode != current.mode || Set(result.rules) != Set(current.rules)
     }
 
-    // A new machine's request: a clipboard or network access it names that the organization forbids, or the template
-    // for Xcode work, whose set-up shares the Mac's Xcode (ADR-0179).
+    // A new machine's request: the shares, clipboard or network access it names that the organization forbids, or the
+    // template for Xcode work, whose set-up shares the Mac's Xcode (ADR-0179).
     public func refusal(of request: MachineRequest, sharesXcode: Bool) -> ManagedKey? {
         if let clipboard = request.clipboard, clipboard != .off, !allows(.allowClipboard) { return .allowClipboard }
-        if sharesXcode, !allows(.allowShares) { return .allowShares }
+        if sharesXcode || request.shares?.isEmpty == false, !allows(.allowShares) { return .allowShares }
         return request.egress.flatMap(refusal(of:))
     }
 

@@ -19,6 +19,8 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case engine
         // The folders a new machine shares (ADR-0201).
         case shares
+        // The rest of what `vm set` changes later (ADR-0287).
+        case forwards, network, nestedVirtualization
         // The start once the machine is ready (ADR-0233).
         case start
     }
@@ -157,6 +159,9 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case shareNeedsFolder(String)
         // A creation that ends as a template, which no start runs (ADR-0233).
         case startNotForTemplate
+        // What `vm set` would refuse on the finished machine, which a template refuses whole (ADR-0287).
+        case settingRefused(FailureReason)
+        case settingsNotForTemplate
         // Warnings.
         case memoryLeavesTheMacLittle(left: UInt64)
         case diskLargerThanFreeSpace(available: UInt64)
@@ -369,6 +374,10 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
             words("\(HostMacOS.unavailable(feature, in: words)) The OSMates engine has it.")
         case .shareRefused(let error):
             error.description(in: words)
+        case .settingRefused(let reason):
+            reason.description(in: words)
+        case .settingsNotForTemplate:
+            words("This creation ends as a template, whose settings don’t change.")
         case .shareNeedsFolder(let name):
             words("Choose a folder for the share \"\(name)\", or remove it.")
         case .secureBootNeedsSignedLoader:
@@ -517,6 +526,50 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
 }
 
 extension MachineRequest {
+    // The rules of `settings`, on the template as the request's engine makes it (ADR-0287).
+    public func settingProblems(template: MachineTemplate, host: HostCapacity) -> [MachineRequestProblem] {
+        var problems: [MachineRequestProblem] = []
+        func check(_ field: MachineRequestProblem.Field, _ rule: () throws -> Void) {
+            guard !template.becomesTemplate else {
+                problems.append(MachineRequestProblem(field, .settingsNotForTemplate))
+                return
+            }
+            do {
+                try rule()
+            } catch let error as SharedFolderError {
+                problems.append(MachineRequestProblem(field, .shareRefused(error)))
+            } catch {
+                problems.append(MachineRequestProblem(field, .settingRefused(FailureReason(error))))
+            }
+        }
+        if let shares, !shares.isEmpty {
+            check(.shares) {
+                guard template.system.hasGuestAgent else { throw NoGuestAgentError.shares }
+                try SharedFolder.validate(shares)
+            }
+        }
+        if let forwards, !forwards.isEmpty {
+            check(.forwards) {
+                guard template.system.hasGuestAgent else { throw NoGuestAgentError.forwards }
+                try PortForward.validate(forwards)
+            }
+        }
+        if let network {
+            check(.network) { try network.validate() }
+        }
+        if let nestedVirtualization {
+            check(.nestedVirtualization) {
+                guard template.engine.takesNestedVirtualization(template.system) else {
+                    throw NestedVirtualizationError.notOn(template.system)
+                }
+                guard !nestedVirtualization || host.limits(for: template.engine).nestedVirtualization else {
+                    throw NestedVirtualizationError.notOnThisMac
+                }
+            }
+        }
+        return problems
+    }
+
     // Every problem with the request for its template on this Mac. `restoreImage` raises macOS's minimums to what an
     // IPSW asks; `freeSpace` is the library volume's, for a warning about the disk; `taken` holds the names of the
     // machines and creations there are; `imageSize` is a disk image's, once it is known.
@@ -612,13 +665,7 @@ extension MachineRequest {
                 MachineRequestProblem(.installationFile, template.needsDisc ? .discRequired : .discNotForTemplate))
         }
         problems += importProblems(template: template)
-        if let shares {
-            do {
-                try SharedFolder.validate(shares)
-            } catch let error as SharedFolderError {
-                problems.append(MachineRequestProblem(.shares, .shareRefused(error)))
-            } catch {}
-        }
+        problems += settingProblems(template: template, host: host)
         if start != nil, template.becomesTemplate {
             problems.append(MachineRequestProblem(.start, .startNotForTemplate))
         }

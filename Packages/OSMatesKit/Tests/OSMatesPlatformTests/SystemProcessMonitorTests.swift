@@ -37,6 +37,12 @@ import Testing
         #expect(monitor.parent(of: owner) == nil)
     }
 
+    // launchd runs cfprefsd for every user.
+    @Test func findsAProgramLaunchdRuns() {
+        #expect(ProcessStart.isLaunched("cfprefsd"))
+        #expect(!ProcessStart.isLaunched("cfprefs") && !ProcessStart.isLaunched("osmates-nothing"))
+    }
+
     @Test func aProcessWithAnotherStartTimeHasNoParent() throws {
         let process = try child()
         defer { process.terminate() }

@@ -122,6 +122,10 @@ public enum AuditDetail {
         if let secureBoot = request.secureBoot {
             detail["secureBoot"] = AuditValue(secureBoot)
         }
+        // As the change of each would read (ADR-0287).
+        if !request.settings.isEmpty {
+            detail["settings"] = .list(request.settings.map { AuditValue($0.description) })
+        }
         return detail
     }
 

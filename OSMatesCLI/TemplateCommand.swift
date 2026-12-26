@@ -36,7 +36,7 @@ struct TemplateCommand: AsyncParsableCommand {
                 start.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<MachineDetails>
@@ -156,7 +156,7 @@ struct TemplateCommand: AsyncParsableCommand {
                 made before apart.
                 """)
 
-        @Argument(help: "The template's name, host name or identifier.")
+        @Argument(help: "The template's name, host name or identifier.", completion: .names(.templates))
         var template: String
 
         @OptionGroup var output: OutputOptions<MachineDetails>
@@ -185,7 +185,7 @@ struct TemplateCommand: AsyncParsableCommand {
                 a template needs OSMates Pro.
                 """)
 
-        @Argument(help: "The template's name, host name or identifier.")
+        @Argument(help: "The template's name, host name or identifier.", completion: .names(.templates))
         var template: String
 
         @Argument(help: "Where it goes: registry/repository:tag, as ghcr.io/acme/base:1.0; latest without a tag.")

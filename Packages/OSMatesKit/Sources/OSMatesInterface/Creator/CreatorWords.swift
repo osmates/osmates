@@ -460,6 +460,10 @@ public enum CreatorWords {
             CreatorWords.needsMacOS(feature)
         case .shareRefused(let error):
             error.description(in: words)
+        case .settingRefused(let reason):
+            reason.description(in: words)
+        case .settingsNotForTemplate:
+            String(localized: "This creation ends as a template, whose settings don’t change.", bundle: .module)
         case .shareNeedsFolder(let name):
             String(localized: "Choose a folder for “\(name)”, or remove it.", bundle: .module)
         case .secureBootNeedsSignedLoader:

@@ -25,7 +25,7 @@ enum AgentScreenCommands {
 }
 
 struct AgentMachine: ParsableArguments {
-    @Argument(help: "Machine name, host name or identifier.")
+    @Argument(help: "Machine name, host name or identifier.", completion: .names(.machines))
     var machine: String
 }
 

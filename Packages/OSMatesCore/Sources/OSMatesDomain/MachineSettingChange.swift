@@ -200,7 +200,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .securityKey:
             guard spec.takesSecurityKey else { throw SecurityKeyError.notOnThisMachine }
         case .nestedVirtualization(let on):
-            guard spec.takesNestedVirtualization else { throw NestedVirtualizationError.notOnMacOS }
+            guard spec.takesNestedVirtualization else {
+                throw NestedVirtualizationError.notOn(spec.guestSystem)
+            }
             // Turning it off needs no check, as on a Mac the bundle moved to.
             if on, limits?.nestedVirtualization == false { throw NestedVirtualizationError.notOnThisMac }
         case .egress(let edit):
@@ -516,6 +518,39 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
 
     public var description: String {
         network.map { "\($0.mode.label):\($0.name)" } ?? "nat"
+    }
+}
+
+extension NetworkChoice: EncodedCases {
+    public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
+        case nat, shared, hostOnly
+    }
+
+    public var encodedCase: EncodedCase {
+        switch self {
+        case .nat: .nat
+        case .shared: .shared
+        case .hostOnly: .hostOnly
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let coded = try CaseDecoder<EncodedCase>(decoder)
+        switch coded.name {
+        case .nat: self = .nat
+        case .shared: self = .shared(name: try coded.value("name"))
+        case .hostOnly: self = .hostOnly(name: try coded.value("name"))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .nat:
+            try CaseEncoder.name(encodedCase, to: encoder)
+        case .shared(let name), .hostOnly(let name):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(name, "name")
+        }
     }
 }
 

@@ -33,7 +33,7 @@ extension VirtualMachineCommand {
             static let configuration = CommandConfiguration(
                 abstract: "Put a disc in the drive, in place of the one there.")
 
-            @Argument(help: MachineArgument.help)
+            @Argument(help: MachineArgument.help, completion: .names(.machines))
             var machine: String
 
             @Argument(
@@ -66,7 +66,7 @@ extension VirtualMachineCommand {
         struct Eject: AsyncParsableCommand {
             static let configuration = CommandConfiguration(abstract: "Take the disc out of the drive.")
 
-            @Argument(help: MachineArgument.help)
+            @Argument(help: MachineArgument.help, completion: .names(.machines))
             var machine: String
 
             @Option(help: "The drive, from 1.")

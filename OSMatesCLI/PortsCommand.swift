@@ -15,7 +15,7 @@ extension VirtualMachineCommand {
                 $ osmates vm set dev --forward 3000
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<ListeningPorts>

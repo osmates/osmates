@@ -44,7 +44,7 @@ struct TrajectoryCommand: AsyncParsableCommand {
                 $ osmates trajectory run dev --task 'Fix the build' --check check.sh -- ./agent
                 """)
 
-        @Argument(help: "The machine or template to clone.")
+        @Argument(help: "The machine or template to clone.", completion: .names(.machinesAndTemplates))
         var machine: String
 
         @Option(help: "What the agent is asked to do.")

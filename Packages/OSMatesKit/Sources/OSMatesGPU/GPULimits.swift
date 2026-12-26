@@ -67,6 +67,8 @@ public struct GPUCounters: Equatable, Sendable {
     public var requests = 0
     // Requests answered with an error.
     public var refused = 0
+    // Contexts that had a request refused for want of memory.
+    public var contextsShortOfMemory = 0
     public var rendererErrors = 0
     public var lostContexts = 0
     public var fencesCreated = 0

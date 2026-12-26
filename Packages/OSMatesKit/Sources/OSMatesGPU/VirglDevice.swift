@@ -119,6 +119,7 @@ final class VirglDevice {
         var name: String
         var capset: UInt32
         var isLost = false
+        var isShortOfMemory = false
     }
 
     private struct Ring: Equatable {
@@ -430,7 +431,7 @@ final class VirglDevice {
         if touchesVrend(request) { vrendWork = true }
         let reply = handle(request, on: queue, backing: backing)
         if let reply {
-            noteRefusal(request.header.type, reply)
+            noteRefusal(request.header, reply)
         }
         let entry = respond(to: request.header, with: reply, deliver: deliver)
         if reply == nil {
@@ -442,7 +443,7 @@ final class VirglDevice {
         _ header: GPURequest.Header, with type: UInt32, deliver: @escaping @Sendable (Data) -> Void
     ) {
         counters.requests += 1
-        refused(header.type, type)
+        refused(header, type)
         respond(to: header, with: GPUReply.header(type, for: header), deliver: deliver)
     }
 
@@ -458,10 +459,10 @@ final class VirglDevice {
         }
     }
 
-    private func noteRefusal(_ command: UInt32, _ reply: Data) {
+    private func noteRefusal(_ request: GPURequest.Header, _ reply: Data) {
         let type = GPURequest.Header(reply).type
         if type >= GPUResponse.unspecified {
-            refused(command, type)
+            refused(request, type)
         }
     }
 
@@ -1473,7 +1474,7 @@ final class VirglDevice {
                 let reply =
                     cache.map { GPUReply.mapInfo(for: entry.header, cache: $0) }
                     ?? GPUReply.header(type, for: entry.header)
-                noteRefusal(entry.header.type, reply)
+                noteRefusal(entry.header, reply)
                 entry.reply = reply
                 // One without a fence waits for nothing else.
                 if !entry.header.isFenced {
@@ -1487,10 +1488,24 @@ final class VirglDevice {
 
     // MARK: - Failures
 
-    private func refused(_ command: UInt32, _ type: UInt32) {
+    private func refused(_ request: GPURequest.Header, _ type: UInt32) {
         counters.refused += 1
         Self.logger.debug(
-            "GPU request \(String(format: "0x%04x", command), privacy: .public) refused with \(String(format: "0x%04x", type), privacy: .public)"
+            "GPU request \(String(format: "0x%04x", request.type), privacy: .public) refused with \(String(format: "0x%04x", type), privacy: .public)"
+        )
+        if type == GPUResponse.outOfMemory {
+            ranShortOfMemory(request.context)
+        }
+    }
+
+    // Windows' 3D driver asks about 100 times for one blob and then leaves out what it was for.
+    private func ranShortOfMemory(_ context: UInt32) {
+        guard var entry = contexts[context], !entry.isShortOfMemory else { return }
+        entry.isShortOfMemory = true
+        contexts[context] = entry
+        counters.contextsShortOfMemory += 1
+        Self.logger.error(
+            "GPU context \(context, privacy: .public) (\(entry.name, privacy: .public)) was refused memory and may draw wrong: the guest holds \(self.counters.resourceBytes >> 20, privacy: .public) of \(self.limits.resourceBytes >> 20, privacy: .public) MiB, \(self.counters.mappedBytes >> 20, privacy: .public) of \(self.limits.mappedBytes >> 20, privacy: .public) MiB mapped, in \(self.counters.resources, privacy: .public) resources"
         )
     }
 

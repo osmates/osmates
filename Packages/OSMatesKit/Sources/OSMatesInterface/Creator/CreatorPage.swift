@@ -70,6 +70,9 @@ struct CreatorPage: View {
             .fixedSize()
             .accessibilityIdentifier("creator.variant")
         }
+        if creator.takesMacOSVersion {
+            MacOSVersionRow(creator: creator)
+        }
     }
 
     private var variant: Binding<String> {
@@ -110,7 +113,7 @@ struct CreatorPage: View {
 
     // Apple didn't answer, or its newest macOS needs a later one on this Mac.
     @ViewBuilder private var appleProblem: some View {
-        if creator.choice?.template.source == .restoreImage, creator.choice?.takesFile == false {
+        if creator.takesMacOSVersion, creator.macOSRelease == nil {
             if let problem = creator.latestRestoreImageProblem {
                 ExplanationView(Explanation(problem))
                     .accessibilityIdentifier("creator.appleProblem")
@@ -124,7 +127,7 @@ struct CreatorPage: View {
     private var title: String {
         if let template = creator.chosenTemplate { return template.name }
         if let image = creator.chosenImage { return CreatorWords.title(of: image) }
-        return creator.choice.map { CreatorWords.formTitle(of: $0, latest: creator.latestRestoreImage) } ?? ""
+        return creator.choice.map { CreatorWords.formTitle(of: $0, image: creator.restoreImage) } ?? ""
     }
 
     private var lead: String? {
@@ -136,6 +139,45 @@ struct CreatorPage: View {
     private var fileTypes: [UTType] {
         guard let kind = creator.formFileKind else { return [] }
         return kind == .diskImage ? [.diskImage, .data] : [kind.contentType]
+    }
+}
+
+// Apple's newest, or one of its other releases this Mac installs (ADR-0292).
+private struct MacOSVersionRow: View {
+    @Bindable var creator: MachineCreatorModel
+
+    var body: some View {
+        LabeledContent {
+            ValueStack {
+                Picker(selection: $creator.macOSVersion) {
+                    Text(verbatim: CreatorWords.newestMacOS(creator.latestRestoreImage)).tag(MacOSVersion?.none)
+                    ForEach(majors, id: \.self) { major in
+                        Section {
+                            ForEach(creator.macOSReleases.filter { $0.version.major == major }, id: \.build) {
+                                release in
+                                Text("macOS \(release.version.description)", bundle: .module)
+                                    .tag(MacOSVersion?.some(release.version))
+                            }
+                        }
+                    }
+                } label: {
+                    Text("Version", bundle: .module)
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("creator.macOSVersion")
+                if creator.macOS27NeedsMacOS {
+                    FormDetail(CreatorWords.needsMacOS(.macOS27Guests))
+                }
+                ProblemLabels(creator.problems(for: .image))
+            }
+        } label: {
+            Text("Version", bundle: .module)
+        }
+    }
+
+    private var majors: [Int] {
+        Set(creator.macOSReleases.map(\.version.major)).sorted(by: >)
     }
 }
 
@@ -213,8 +255,10 @@ private struct AccountRows: View {
         } else if creator.template?.system == .macOS, creator.chosenTemplate == nil, !creator.isImport {
             LabeledContent {
                 ValueStack {
-                    ProblemLabel(CreatorWords.needsMacOS(.macGuestProvisioning), severity: .warning)
-                        .accessibilityIdentifier("creator.macSetUpNote")
+                    if !creator.hostSetsUpMacOS {
+                        ProblemLabel(CreatorWords.needsMacOS(.macGuestProvisioning), severity: .warning)
+                            .accessibilityIdentifier("creator.macSetUpNote")
+                    }
                     FormDetail(
                         String(
                             localized:

@@ -1988,6 +1988,9 @@
         "locale": {
           "$ref": "#/$defs/LocaleChoices"
         },
+        "macOSVersion": {
+          "$ref": "#/$defs/MacOSVersion"
+        },
         "memorySize": {
           "minimum": 0,
           "type": "integer"

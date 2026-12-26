@@ -78,3 +78,5 @@ service was killed, every lookup in the process failed, also lookups 2 seconds a
   what it printed on standard error.
 - The image cache's folder is amended by [ADR-0217](0217-settings-sidebar-and-search.md) on 2026-12-03: the person
   chooses it in Settings > Storage > Downloaded Images.
+- Amended by [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27: a chosen release's address
+  comes from OSMates' list, and the partial files of its releases stay when another image downloads.

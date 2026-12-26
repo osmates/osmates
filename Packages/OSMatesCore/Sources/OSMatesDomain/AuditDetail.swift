@@ -94,6 +94,9 @@ public enum AuditDetail {
         if let file = request.installationFileName {
             detail["file"] = AuditValue(file)
         }
+        if let version = request.macOSVersion {
+            detail["macOSVersion"] = AuditValue(version.description)
+        }
         if let user = request.user {
             detail["account"] = AuditValue(user)
         }

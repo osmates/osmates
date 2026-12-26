@@ -52,6 +52,13 @@ run `swift package resolve` in `Packages/OSMatesKit`, `Packages/OSMatesIntegrati
 in the project: change them in its manifest, run `swift package update` there, then `make remote-api`.
 `ComponentManifestTests` checks that every pin the packages share with the project is the project's.
 
+## macOS releases
+
+New Machine offers the releases in `MacOSRelease.catalog` ([ADR-0292](../adr/0292-choose-the-macos-version.md)). Before
+a release, run `python3 -I scripts/check/macos-releases.py`. It checks each address against Apple's file, without
+downloading it, and names Apple's newest release when the list lacks it, with the line to add. When a new macOS becomes
+the current one, remove the oldest of the two versions.
+
 ## Make a release
 
 A release of the default channel is soaked before its tag, and a beta is not soaked

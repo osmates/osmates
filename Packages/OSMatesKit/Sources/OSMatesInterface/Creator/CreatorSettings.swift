@@ -385,6 +385,8 @@ private struct MacOSSection: View {
                     Text(
                         "Starts at this Mac’s settings. An IPSW older than macOS 27 asks in Setup Assistant.",
                         bundle: .module)
+                } else if creator.hostSetsUpMacOS {
+                    Text("This version asks for these in Setup Assistant.", bundle: .module)
                 } else {
                     Text(
                         "macOS asks for these in Setup Assistant. OSMates sets them up on a Mac with macOS 27 or later.",

@@ -140,7 +140,7 @@ import Testing
                 == "This Mac doesn't install or run macOS 27, which needs macOS 26.6 or later.")
         #expect(
             explanation.suggestion
-                == "Update this Mac in System Settings > General > Software Update, or use an IPSW of an older macOS.")
+                == "Update this Mac in System Settings > General > Software Update, or install an older macOS.")
     }
 }
 

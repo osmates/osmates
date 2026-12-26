@@ -90,10 +90,10 @@ public protocol VirtualMachineService: Sendable {
     // The OSMATES disc, written into a file the client opened for writing (ADR-0117).
     func writePreparationDisc(into file: FileHandle) async throws
     // The space a machine of the template with a disk of `diskSize` needs, the file handed for it included, or a
-    // disk image's download by its URL and its inspection.
+    // disk image's download by its URL and its inspection; `macOSVersion` is the release of macOS chosen (ADR-0292).
     func storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?
+        volume: String?, macOSVersion: MacOSVersion?
     ) async throws -> StorageEstimate
     func cloneMachine(_ request: CloneRequest) async throws -> MachineDetails
     // A shut-down library machine becomes a template, which never starts or changes and which new machines are clones
@@ -221,7 +221,8 @@ extension VirtualMachineService {
         -> StorageEstimate
     {
         try await storageEstimate(
-            template: template, diskSize: diskSize, file: file, imageURL: nil, image: nil, volume: nil)
+            template: template, diskSize: diskSize, file: file, imageURL: nil, image: nil, volume: nil,
+            macOSVersion: nil)
     }
 }
 

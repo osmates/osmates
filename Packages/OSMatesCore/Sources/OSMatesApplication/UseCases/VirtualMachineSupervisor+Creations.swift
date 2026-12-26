@@ -53,10 +53,11 @@ extension VirtualMachineSupervisor {
     // On the volume a creation would go on, by its UUID or name; nil is the startup volume (ADR-0159).
     public func storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?
+        volume: String?, macOSVersion: MacOSVersion?
     ) async throws -> StorageEstimate {
         try await library.estimate(
-            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume)
+            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume,
+            macOSVersion: macOSVersion)
     }
 
     // Creations with their state, which `library()` lists, as clients see them.

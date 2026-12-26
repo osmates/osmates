@@ -164,3 +164,5 @@ made to translate them makes mistakes.
 - Amended by [ADR-0260](0260-one-machine-on-several-macs.md) on 2026-12-17: `vm_clone` takes `tpm`, `copy` or `replace`,
   required for a source with a TPM; `vm_list`, `vm_info` and `vm_snapshots` give a roaming machine's `roaming`, its
   store, the Mac it is on and its sequence. Moving a machine between Macs is the person's, and no tool is added.
+- Amended by [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27: `vm_create` takes
+  `macos_version`, a release of OSMates' list.

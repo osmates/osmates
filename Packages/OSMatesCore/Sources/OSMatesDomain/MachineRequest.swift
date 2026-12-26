@@ -62,6 +62,8 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     public var forwards: [PortForward]?
     public var network: NetworkChoice?
     public var nestedVirtualization: Bool?
+    // The release of macOS to install in place of the newest; nil is Apple's newest (ADR-0292).
+    public var macOSVersion: MacOSVersion?
     // osmatesd starts the machine once it joins the library, also with no client open; nil leaves it stopped
     // (ADR-0233).
     public var start: CreationStart?
@@ -100,6 +102,7 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         forwards: [PortForward]? = nil,
         network: NetworkChoice? = nil,
         nestedVirtualization: Bool? = nil,
+        macOSVersion: MacOSVersion? = nil,
         start: CreationStart? = nil
     ) {
         self.name = name
@@ -135,6 +138,7 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         self.forwards = forwards
         self.network = network
         self.nestedVirtualization = nestedVirtualization
+        self.macOSVersion = macOSVersion
         self.start = start
     }
 
@@ -142,6 +146,11 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     public var settings: [MachineSettingChange] {
         (shares ?? []).map { .share($0) } + (forwards ?? []).map { .forward($0) }
             + [network.map { .network($0) }, nestedVirtualization.map { .nestedVirtualization($0) }].compactMap(\.self)
+    }
+
+    // Nil for Apple's newest, and for a version the list lacks, which `problems` refuses.
+    public var macOSRelease: MacOSRelease? {
+        macOSVersion.flatMap(MacOSRelease.of)
     }
 
     // An engine the template does not run on keeps the template's, which `problems` refuses.

@@ -170,15 +170,15 @@ extension VirtualMachineToolbox {
             name: "vm_create", title: "Create a virtual machine",
             description: """
                 Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by \
-                https URL with checksum or by path, macos for the newest macOS this Mac runs or one from an IPSW file, \
-                or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), \
-                omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and \
-                need a password. Other images ending in -iso install from the distribution's official ISO; linux-iso is \
-                the person's to install by hand. Resources left out take the image's defaults. The first machine from \
-                an image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its \
-                account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it once \
-                made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or goes \
-                with vm_delete.
+                https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or an \
+                IPSW file, or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), \
+                debian-13-desktop (Xfce), omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that \
+                sign in by themselves and need a password. Other images ending in -iso install from the distribution's \
+                official ISO; linux-iso is the person's to install by hand. Resources left out take the image's \
+                defaults. The first machine from an image downloads it; macos downloads tens of GB, installs for \
+                minutes and boots once to set up its account, agent, locale and U.S. keyboard; windows installs for \
+                about 20 minutes. start starts it once made, waiting for a place. An interrupted creation, which \
+                vm_list shows, goes on with resume or goes with vm_delete.
                 """,
             inputSchema: object(
                 [
@@ -197,12 +197,15 @@ extension VirtualMachineToolbox {
                     ],
                     "password": string(
                         "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for "
-                            + "windows, and for macos unless an IPSW older than macOS 27 is handed or the Mac is older "
-                            + "than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; "
+                            + "windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27."
+                            + " linux: hashed, never kept; required for a desktop, optional for a server; "
                             + "SSH takes keys only."),
                     "installation_media": string(
                         "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its "
                             + "copy. macos: an IPSW file instead of the newest macOS. With resume: the file again."),
+                    "macos_version": string(
+                        "macos: an official release instead of the newest, such as 26.6.2; a wrong one's error lists "
+                            + "them."),
                     "edition": string(
                         "windows: pro (default), home, home-single-language, pro-workstations, pro-education, "
                             + "education or enterprise; the last four install Pro and upgrade at its first sign-in."),

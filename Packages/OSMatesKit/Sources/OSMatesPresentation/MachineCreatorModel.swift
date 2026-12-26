@@ -202,6 +202,8 @@ public final class MachineCreatorModel {
         // One keyboard by its KLID.
         case single(String)
     }
+    // The release of macOS to install; nil is Apple's newest (ADR-0292).
+    public var macOSVersion: MacOSVersion? { didSet { refresh() } }
     // A macOS machine's language, region, time zone and keyboard layout; nil is This Mac's, which sends nothing, so
     // osmatesd takes the Mac's when the creation begins (ADR-0125).
     public var macLanguage: String? { didSet { refresh() } }
@@ -404,6 +406,10 @@ public final class MachineCreatorModel {
         do {
             latestRestoreImage = try await service.latestRestoreImage()
             latestRestoreImageProblem = nil
+            // Apple's newest is the pop-up's first item, and a release newer than that doesn't install here.
+            if let macOSVersion, !macOSReleases.contains(where: { $0.version == macOSVersion }) {
+                self.macOSVersion = nil
+            }
         } catch {
             latestRestoreImageProblem = error
         }
@@ -639,6 +645,7 @@ public final class MachineCreatorModel {
         fileInfo = nil
         windowsEdits = nil
         resetWindows()
+        macOSVersion = nil
         macLanguage = nil
         macRegion = nil
         macTimeZone = nil
@@ -759,6 +766,7 @@ public final class MachineCreatorModel {
         var startsWhenReady: Bool
         var chosenKeys: Set<PublicKey.ID>
         var windows: WindowsEntries
+        var macOSVersion: MacOSVersion?
         var macLanguage: String?
         var macRegion: String?
         var macTimeZone: String?
@@ -798,7 +806,8 @@ public final class MachineCreatorModel {
             display: display, volume: volume, user: user, password: password,
             passwordConfirmation: passwordConfirmation, enablesRemoteLogin: enablesRemoteLogin,
             startsWhenReady: startsWhenReady, chosenKeys: chosenKeys, windows: windowsEntries,
-            macLanguage: macLanguage, macRegion: macRegion, macTimeZone: macTimeZone, macKeyboard: macKeyboard,
+            macOSVersion: macOSVersion, macLanguage: macLanguage, macRegion: macRegion, macTimeZone: macTimeZone,
+            macKeyboard: macKeyboard,
             linuxLanguage: linuxLanguage, linuxRegion: linuxRegion, linuxTimeZone: linuxTimeZone,
             linuxKeyboard: linuxKeyboard, secureBoot: secureBoot, engine: engine,
             acceleratedGraphics: acceleratedGraphics, egress: egress, shares: shares, imageInput: imageInput,
@@ -914,10 +923,30 @@ public final class MachineCreatorModel {
         formTemplate?.minimums.diskSize ?? MachineConfiguration.minimumDiskSize
     }
 
-    // Apple's newest for macOS from Apple. An IPSW is checked once its creation has copied it, so its form takes
-    // macOS's template minimums.
+    // Apple's newest, or the release chosen in its place. An IPSW is checked once its creation has copied it, so its
+    // form takes macOS's template minimums.
     public var restoreImage: RestoreImage? {
-        choice?.takesFile == false && template?.source == .restoreImage ? latestRestoreImage : nil
+        takesMacOSVersion ? macOSRelease?.restoreImage ?? latestRestoreImage : nil
+    }
+
+    public var takesMacOSVersion: Bool {
+        choice?.takesFile == false && template?.source == .restoreImage
+    }
+
+    public var macOSRelease: MacOSRelease? {
+        takesMacOSVersion ? macOSVersion.flatMap(MacOSRelease.of) : nil
+    }
+
+    // What this Mac installs besides Apple's newest (ADR-0292).
+    public var macOSReleases: [MacOSRelease] {
+        MacOSRelease.offered(on: host.macOS, newest: latestRestoreImage).filter {
+            $0.build != latestRestoreImage?.build
+        }
+    }
+
+    // The releases leave out macOS 27, which Apple's newest says by itself while it is the choice.
+    public var macOS27NeedsMacOS: Bool {
+        macOSRelease != nil && !host.macOS.has(.macOS27Guests)
     }
 
     public var request: MachineRequest? {
@@ -931,6 +960,7 @@ public final class MachineCreatorModel {
         request.diskSize = diskSize
         request.display = display
         request.volume = volume
+        request.macOSVersion = takesMacOSVersion ? macOSVersion : nil
         request.user = user.isEmpty ? nil : user
         request.authorizedKeys = template.takesAuthorizedKeys ? authorizedKeys : []
         request.password = takesPassword && !password.isEmpty ? password : nil
@@ -1016,9 +1046,13 @@ public final class MachineCreatorModel {
         engineTemplate?.takesSecureBoot == true && !offersSecureBoot
     }
 
-    // macOS sets up its account and locale on a Mac with macOS 27 or later; before it, Setup Assistant asks
-    // (ADR-0221).
+    // macOS sets up its account and locale on a Mac with macOS 27 or later; before it, and for an older release,
+    // Setup Assistant asks (ADR-0221, ADR-0292).
     public var setsUpMacOS: Bool {
+        hostSetsUpMacOS && macOSRelease?.restoreImage.providesAccount(on: host.macOS) != false
+    }
+
+    public var hostSetsUpMacOS: Bool {
         host.macOS.has(.macGuestProvisioning)
     }
 
@@ -1433,7 +1467,7 @@ public final class MachineCreatorModel {
         }
         return step == .configure && !hasErrors && !isCreating && !isInspecting
             && (choice?.takesFile != true || installationFile != nil)
-            && (restoreImage == nil || latestRestoreImageNeedsMacOS == nil)
+            && (restoreImage == nil || macOSRelease != nil || latestRestoreImageNeedsMacOS == nil)
             && estimate?.isEnough == true && isEstimateCurrent
     }
 
@@ -1792,11 +1826,13 @@ public final class MachineCreatorModel {
         var imageURL: URL?
         var image: DiskImageInfo?
         var volume: MachineVolume.ID?
+        var macOSVersion: MacOSVersion?
     }
 
     private var estimateQuery: EstimateQuery? {
         guard let template else { return nil }
         var query = EstimateQuery(template: template.id, diskSize: diskSize, file: fileInfo, volume: volume)
+        query.macOSVersion = macOSRelease?.version
         if template.needsDisc, !copiesDisc {
             query.file = nil
         }
@@ -1850,7 +1886,7 @@ public final class MachineCreatorModel {
         do {
             estimate = try await service.storageEstimate(
                 template: query.template, diskSize: query.diskSize, file: query.file, imageURL: query.imageURL,
-                image: query.image, volume: query.volume)
+                image: query.image, volume: query.volume, macOSVersion: query.macOSVersion)
         } catch {
             guard !Task.isCancelled else { return }
             self.estimate = nil

@@ -81,8 +81,8 @@ extension MachineLibrary {
             info = InstallationFileInfo(name: file.name, size: try await examining { try await store.size(of: file) })
         }
         try await checkSpace(
-            template, diskSize: request.diskSize, file: info, imageURL: request.imageURL, checksum: request.checksum,
-            volume: request.volume)
+            template, diskSize: request.diskSize, file: info, restoreImage: request.macOSRelease?.restoreImage,
+            imageURL: request.imageURL, checksum: request.checksum, volume: request.volume)
         let creation = MachineCreation(
             request: request, phase: file == nil ? .download : .copy,
             installationFile: info.map { InstallationFileRecord(name: $0.name, size: $0.size) },
@@ -201,6 +201,8 @@ extension MachineLibrary {
         creation.mediaStaged = false
         creation.installationFile = InstallationFileRecord(name: file.name, size: size)
         creation.request.installationFileName = file.name
+        // An IPSW handed to go on stands in for the release chosen (ADR-0292).
+        creation.request.macOSVersion = nil
         try await update(creation)
         let bundle = store.stagingBundle(for: creation.id)
         let destination =
@@ -590,20 +592,14 @@ extension MachineLibrary {
     {
         let template = try template(named: creation.request.image)
         var creation = creation
-        let image: RestoreImage
+        var image: RestoreImage
         let file: URL
         if let handed = creation.installationFile {
             guard creation.mediaStaged else {
                 throw ServiceError.installationFileNeeded(file: handed.name, creation: creation.name, kind: .ipsw)
             }
             file = store.stagingBundle(for: creation.id).restoreImage
-            do {
-                image = try await restoreImages.image(at: file)
-            } catch let problem as RestoreImageProblem {
-                throw ServiceError.restoreImageRefused(creation: creation.name, file: handed.name, problem)
-            } catch {
-                throw ServiceError.imageUnavailable("\(handed.name): \(error)")
-            }
+            image = try await restoreImage(at: file, named: handed.name, for: creation)
             if let problem = image.problem(on: host.macOS) {
                 throw ServiceError.restoreImageRefused(creation: creation.name, file: handed.name, problem)
             }
@@ -612,7 +608,7 @@ extension MachineLibrary {
             if let known = creation.restoreImage {
                 image = known
             } else {
-                image = try await latestRestoreImage()
+                image = try await imageToDownload(for: creation)
                 creation.restoreImage = image
                 try await update(creation)
             }
@@ -622,7 +618,18 @@ extension MachineLibrary {
                     creation: creation.name, file: image.url.lastPathComponent, problem)
             }
             file = try await resumable(creation, file: nil) {
-                try await fetching { try await images.restoreImage(image, progress: progress) }
+                try await fetching { [image] in try await images.restoreImage(image, progress: progress) }
+            }
+            // Virtualization says of a release from OSMates' list what it says of Apple's newest (ADR-0292).
+            if creation.request.macOSVersion != nil {
+                let name = image.url.lastPathComponent
+                let loaded = try await restoreImage(at: file, named: name, for: creation)
+                guard loaded.build == image.build else {
+                    throw ServiceError.imageUnavailable("\(name) holds build \(loaded.build), not \(image.build).")
+                }
+                image.minimumCPUCount = loaded.minimumCPUCount
+                image.minimumMemorySize = loaded.minimumMemorySize
+                creation.restoreImage = image
             }
         }
         // The record keeps no password: the Keychain does.
@@ -650,6 +657,33 @@ extension MachineLibrary {
         // The installer's configuration has no USB controller (ADR-0152).
         install.discDrives = nil
         return (creation, machine, install)
+    }
+
+    // The release the person chose, or Apple's newest. One this Mac can't install is refused before its download
+    // (ADR-0292).
+    private func imageToDownload(for creation: MachineCreation) async throws -> RestoreImage {
+        guard let version = creation.request.macOSVersion else { return try await latestRestoreImage() }
+        guard let release = MacOSRelease.of(version) else {
+            throw ServiceError.machineRequestRefused(MachineRequestProblem(.image, .macOSVersionNotOffered(version)))
+        }
+        // Without Apple's answer, Virtualization decides once the image is here.
+        if let problem = release.problem(on: host.macOS, newest: try? await latestRestoreImage()) {
+            throw ServiceError.restoreImageRefused(
+                creation: creation.name, file: release.url.lastPathComponent, problem)
+        }
+        return release.restoreImage
+    }
+
+    private func restoreImage(at file: URL, named name: String, for creation: MachineCreation) async throws
+        -> RestoreImage
+    {
+        do {
+            return try await restoreImages.image(at: file)
+        } catch let problem as RestoreImageProblem {
+            throw ServiceError.restoreImageRefused(creation: creation.name, file: name, problem)
+        } catch {
+            throw ServiceError.imageUnavailable("\(name): \(error)")
+        }
     }
 
     // Every set-up boot carries the options: macOS reads them on its first boot only, and before 27 never (ADR-0080);
@@ -947,7 +981,7 @@ extension MachineLibrary {
     // allocates (ADR-0090).
     public func estimate(
         template id: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL? = nil,
-        image: DiskImageInfo? = nil, volume: String? = nil
+        image: DiskImageInfo? = nil, volume: String? = nil, macOSVersion: MacOSVersion? = nil
     ) async throws -> StorageEstimate {
         if let imageURL {
             try Self.checkImageURL(imageURL)
@@ -957,7 +991,8 @@ extension MachineLibrary {
             target = try await self.volume(named: volume)
         }
         return try await estimate(
-            template(named: id), diskSize: diskSize, file: file, restoreImage: nil, imageURL: imageURL,
+            template(named: id), diskSize: diskSize, file: file,
+            restoreImage: macOSVersion.flatMap(MacOSRelease.of)?.restoreImage, imageURL: imageURL,
             imageInfo: image, volume: target?.isStartup == false ? target?.id : nil
         ).machine
     }

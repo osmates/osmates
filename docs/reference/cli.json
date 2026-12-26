@@ -389,6 +389,53 @@
                 "valueName": "ssh-key"
               },
               {
+                "abstract": "macOS: an official release to install instead of the newest, such as 26.6.2.",
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "27.3.1",
+                      "27.3",
+                      "27.2.1",
+                      "27.2",
+                      "27.0.1",
+                      "27.0",
+                      "26.6.2",
+                      "26.6.1",
+                      "26.6",
+                      "26.5.2",
+                      "26.5.1",
+                      "26.5",
+                      "26.4.1",
+                      "26.4",
+                      "26.3.2",
+                      "26.3.1",
+                      "26.3",
+                      "26.2",
+                      "26.1",
+                      "26.0.1",
+                      "26.0"
+                    ]
+                  }
+                },
+                "discussion": "Every release of macOS 26 and 27 that Apple has a restore image of. This Mac may need a software update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "macos-version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "macos-version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
                 "abstract": "macOS: a restore image (IPSW) file to install instead of the newest one.",
                 "discussion": "One older than macOS 27, or any on a Mac older than macOS 27, runs Setup Assistant in the machine's window, which asks for the account.",
                 "isOptional": true,
@@ -930,7 +977,7 @@
               }
             ],
             "commandName": "create",
-            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --ipsw names one. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
+            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --macos-version names another release or --ipsw a file. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ osmates vm create old --image macos --macos-version 26.6.2\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

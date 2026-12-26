@@ -123,9 +123,9 @@ public actor ImageCache: ImageProvider {
     }
 
     // The image's partial files of other builds or digests, which no download resumes, except one a fetch writes.
-    private func removePartials(of id: String, keeping current: URL) {
-        for part in partials(of: id)
-        where part.lastPathComponent != current.lastPathComponent && !writing.contains(part.lastPathComponent) {
+    private func removePartials(of id: String, keeping kept: [URL]) {
+        let kept = writing.union(kept.map(\.lastPathComponent))
+        for part in partials(of: id) where !kept.contains(part.lastPathComponent) {
             try? FileManager.default.removeItem(at: part)
         }
     }
@@ -187,7 +187,10 @@ public actor ImageCache: ImageProvider {
         let download = partial(ofEntry: entry)
         writing.insert(download.lastPathComponent)
         defer { writing.remove(download.lastPathComponent) }
-        removePartials(of: RestoreImage.catalogID, keeping: download)
+        // Another release the person can choose resumes its own (ADR-0292).
+        removePartials(
+            of: RestoreImage.catalogID,
+            keeping: [download] + MacOSRelease.catalog.map { partial(ofEntry: restoreImageEntry($0.restoreImage)) })
         let digest = try await fetch(image.url, to: download, algorithm: .sha256, progress: progress)
         progress(.finishing)
         let staging = directory.appending(path: "\(entry.lastPathComponent).unpacking", directoryHint: .isDirectory)
@@ -393,7 +396,7 @@ public actor ImageCache: ImageProvider {
         let download = partial(ofEntry: entry, image: image.id)
         writing.insert(download.lastPathComponent)
         defer { writing.remove(download.lastPathComponent) }
-        removePartials(of: image.id, keeping: download)
+        removePartials(of: image.id, keeping: [download])
         let kept = Self.size(of: download)
         let actual = try await fetch(
             image.url, to: download, algorithm: digest.algorithm, limit: limit, progress: progress)

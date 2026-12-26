@@ -17,9 +17,9 @@ extension VirtualMachineCommand {
                 defaults.
 
                 Windows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. \
-                macOS downloads Apple's newest restore image, tens of gigabytes, unless --ipsw names one. From macOS \
-                27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A \
-                Linux server takes one if you give it.
+                macOS downloads Apple's newest restore image, tens of gigabytes, unless --macos-version names another \
+                release or --ipsw a file. From macOS 27 on, on a Mac with macOS 27 or later, it needs \
+                --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.
 
                 Control-C deletes the unfinished machine and keeps the download. A creation that failed or stopped \
                 with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd \
@@ -32,6 +32,7 @@ extension VirtualMachineCommand {
                 $ osmates vm create "Build Server" --image ubuntu-26.04 --memory 8G
                 $ osmates vm create web --share code=$HOME/src --forward 8080:80 --start
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin
+                $ osmates vm create old --image macos --macos-version 26.6.2
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin
                 """
         )
@@ -126,6 +127,16 @@ extension VirtualMachineCommand {
 
         @Option(name: .customLong("ssh-key"), help: "A public key file to accept for SSH logins. Repeat for more.")
         var sshKeys: [String] = []
+
+        @Option(
+            help: ArgumentHelp(
+                "macOS: an official release to install instead of the newest, such as 26.6.2.",
+                discussion: """
+                    Every release of macOS 26 and 27 that Apple has a restore image of. This Mac may need a software \
+                    update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.
+                    """,
+                valueName: "version"))
+        var macosVersion: MacOSVersionArgument?
 
         @Option(
             help: ArgumentHelp(
@@ -333,9 +344,16 @@ extension VirtualMachineCommand {
             if noWindow, !start {
                 throw ValidationError("--no-window goes with --start.")
             }
+            if let macosVersion {
+                try macosVersion.check(image: image, ipsw: ipsw)
+            }
             if start, resume {
                 throw ValidationError(
                     "A resumed creation starts its machine as its first command asked; leave out --start.")
+            }
+            if resume, macosVersion != nil {
+                throw ValidationError(
+                    "A resumed creation installs the version its first command gave; leave out --macos-version.")
             }
             if resume, !sharing.share.isEmpty || !forward.isEmpty || network != nil || nestedVirtualization != nil {
                 throw ValidationError(
@@ -484,6 +502,7 @@ extension VirtualMachineCommand {
             request.secureBoot = secureBoot
             request.engine = engine?.kind
             request.volume = volume
+            request.macOSVersion = macosVersion?.version
             request.user = user
             request.authorizedKeys = try sshKeys.map { path in
                 try String(contentsOf: URL(filePath: (path as NSString).expandingTildeInPath), encoding: .utf8)
@@ -1161,6 +1180,32 @@ struct DisplaySize: ExpressibleByArgument {
         let parts = argument.lowercased().split(separator: "x")
         guard parts.count == 2, let width = Int(parts[0]), let height = Int(parts[1]) else { return nil }
         spec = DisplaySpec(width: width, height: height)
+    }
+}
+
+// The shell offers the releases, and a wrong one's error lists them (ADR-0292).
+struct MacOSVersionArgument: ExpressibleByArgument {
+    let version: MacOSVersion
+
+    init?(argument: String) {
+        guard let version = MacOSVersion(argument) else { return nil }
+        self.version = version
+    }
+
+    static var defaultCompletionKind: CompletionKind {
+        .list(MacOSRelease.catalog.map(\.version.description))
+    }
+
+    func check(image: String, ipsw: String?) throws {
+        guard let template = MachineTemplate.named(image), template.source == .restoreImage else {
+            throw ValidationError(MachineRequestProblem(.image, .macOSVersionNotForTemplate).description)
+        }
+        if ipsw != nil {
+            throw ValidationError("Give --macos-version or --ipsw, not both.")
+        }
+        guard MacOSRelease.of(version) != nil else {
+            throw ValidationError(MachineRequestProblem(.image, .macOSVersionNotOffered(version)).description)
+        }
     }
 }
 

@@ -290,7 +290,7 @@ public struct DeviceMachines: Sendable {
         let template = try await template(system)
         let estimate = try await service.storageEstimate(
             template: template.id, diskSize: size ?? template.defaults.diskSize, file: nil, imageURL: nil, image: nil,
-            volume: volume)
+            volume: volume, macOSVersion: nil)
         return ServedEstimate(needed: estimate.needed, available: estimate.available, download: estimate.download)
     }
 

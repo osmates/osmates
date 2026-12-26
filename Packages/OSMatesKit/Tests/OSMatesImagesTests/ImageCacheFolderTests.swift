@@ -51,6 +51,23 @@ extension ImageDownloadTests {
         #expect(try Data(contentsOf: file) == disk)
     }
 
+    // A release the person can still choose resumes later; a build nobody can choose goes (ADR-0292).
+    @Test func keepsThePartialFilesOfOtherReleases() async throws {
+        ImageServer.reset(files: ["/restore.ipsw": disk])
+        let place = folder("Images")
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        let release = try #require(MacOSRelease.of(MacOSVersion(26, 6, 2)))
+        let kept = place.appending(path: "macos-\(release.build).download")
+        let dropped = place.appending(path: "macos-24A335.download")
+        try Data(count: 4096).write(to: kept)
+        try Data(count: 4096).write(to: dropped)
+
+        _ = try await movableCache(FolderChoice(place)).restoreImage(restoreImage) { _ in }
+
+        #expect(FileManager.default.fileExists(atPath: kept.path))
+        #expect(!FileManager.default.fileExists(atPath: dropped.path))
+    }
+
     @Test func sharesOneRestoreImageDownloadBetweenCreationsOfABuild() async throws {
         ImageServer.reset(files: ["/restore.ipsw": disk])
         let cache = movableCache(FolderChoice(folder("Drive Images")))

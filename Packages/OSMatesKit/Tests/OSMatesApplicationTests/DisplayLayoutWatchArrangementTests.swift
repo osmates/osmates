@@ -118,19 +118,19 @@ extension DisplayLayoutWatchTests {
 
     // A desktop that refuses the Mac's arrangement, as X11 does past 8192 pixels, gets its displays in a row.
     @Test func aDesktopThatRefusesTheArrangementGetsItsDisplaysApart() async throws {
-        let apart = MacArrangement(screens: [
+        let stacked = MacArrangement(screens: [
             0: MacScreen(id: "menu", frame: MacRect(x: 0, y: 0, width: 1920, height: 1200)),
-            1: MacScreen(id: "far", frame: MacRect(x: -3000, y: 0, width: 1280, height: 800)),
+            1: MacScreen(id: "below", frame: MacRect(x: 0, y: -800, width: 1280, height: 800)),
         ])
         let watch = watch()
-        await watch.arrange(apart, scale: 1)
+        await watch.arrange(stacked, scale: 1)
         agent.desktopLayout = Self.layout((0, 0))
-        agent.widestLayout = 4000
+        agent.tallestLayout = 1500
         await watch.follow(agent)
         try await eventually { self.agent.arrangements.count >= 2 }
         #expect(
             agent.arrangements.prefix(2) == [
-                [DesktopPlace(display: 0, x: 3000, y: 0), DesktopPlace(display: 1, x: 0, y: 400)],
+                [DesktopPlace(display: 0, x: 0, y: 0), DesktopPlace(display: 1, x: 0, y: 1200)],
                 [DesktopPlace(display: 0, x: 0, y: 0), DesktopPlace(display: 1, x: 1920, y: 0)],
             ])
         try await eventually { self.applied.last?.0?.display(1)?.x == 1920 }

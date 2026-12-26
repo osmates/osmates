@@ -165,7 +165,7 @@ struct CredentialCommand: AsyncParsableCommand {
         @Argument(help: "The credential's name.")
         var name: String
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var vm: String
 
         @Option(
@@ -227,7 +227,7 @@ struct CredentialCommand: AsyncParsableCommand {
         @Argument(help: "The credential's name.")
         var name: String
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var vm: String?
 
         @Flag(help: "Revoke it on every machine.")
@@ -260,7 +260,7 @@ struct CredentialCommand: AsyncParsableCommand {
                 needs every credential revoked there first, and asks a macOS administrator again.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var vm: String
 
         @Flag(help: "Take the authority out of the machine's trust.")

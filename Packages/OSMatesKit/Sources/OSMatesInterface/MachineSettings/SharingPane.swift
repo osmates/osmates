@@ -48,7 +48,13 @@ struct SharingPane: View {
                             set: { on in Task { await model.setDragAndDrop(on) } })
                     ) {
                         Text(MachineSettingsItem.dragAndDrop.title)
-                        Text("Drag files between this Mac and the machine’s window.", bundle: .module)
+                        if model.offersAppLaunchers {
+                            Text(
+                                "Drag files between this Mac and the machine’s window, and open files on this Mac with Windows apps and files in Windows with Mac apps.",
+                                bundle: .module)
+                        } else {
+                            Text("Drag files between this Mac and the machine’s window.", bundle: .module)
+                        }
                     }
                     .disabled(model.isAgentSandbox || dragAndDropManaged || model.applying.contains(.dragAndDrop))
                     .accessibilityIdentifier("settings.dragAndDrop")

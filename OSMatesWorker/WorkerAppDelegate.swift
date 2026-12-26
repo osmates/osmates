@@ -42,6 +42,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // A display's window said once in this run why the guest takes no pointer through it.
     private var toldPointerAccess = false
     private let pasteboard = SystemPasteboard()
+    private let openedFileAlerts = OpenedFileAlerts()
     // The worker's build, read from the app three folders above its bundle, which every message carries (ADR-0093).
     private let own = AppSignature.ownBuild(
         launchedFrom: AppSignature.launchPath(helperBundle: Bundle.main.bundleURL))
@@ -335,6 +336,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                     guard let self else { throw ServiceError.workerNotReady(id.description) }
                     return try await appsOnlyEndpoint(app, opened: opened)
                 }),
+            openedFiles: OpenedFiles.Host(
+                files: files, mac: SystemOpenedMacFiles(), store: FileOpenedFileStore(),
+                questions: openedFileAlerts.questions),
             shareEvents: ShareEventReplay.Host(watcher: FSEventsFolderWatcher(), files: files),
             idleSleep: ActivityIdleSleepPrevention(), internetPath: PathMonitorInternetPath(),
             windowsDriverFiles: WindowsDriverFolder(
@@ -613,6 +617,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             Task { await runner.show(agentPointer: agentPointers) }
         }
         windowController = controller
+        openedFileAlerts.window = controller
+        openedFileAlerts.model = model
         controller.showsForLease = opensWindow
         if opensWindow || attentionAsked {
             controller.show(activating: attentionAsked && NSApp.isActive)
@@ -669,12 +675,18 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             build: own.signature, catalog: launcherCatalog, pasteboard: pasteboard,
             log: { logger.notice("\($0, privacy: .public)") })
         controller.changed = { [weak windowController] in windowController?.window?.toolbar?.validateVisibleItems() }
+        controller.filesNotOpened = { [openedFileAlerts] problems in
+            for problem in problems {
+                await openedFileAlerts.tell(.opening, problem)
+            }
+        }
         windowController.appsOnly = controller
         appsOnly = controller
+        openedFileAlerts.appsOnly = controller
     }
 
     // osmatesd's setSeamless, or with nil its state: a machine whose display has yet to show has none.
-    private func appsOnlyRequested(_ on: Bool?, opening: String?) async -> SeamlessState {
+    private func appsOnlyRequested(_ on: Bool?, opening: SeamlessOpening?) async -> SeamlessState {
         guard let appsOnly else {
             let name = model?.name ?? ""
             let reason: FailureReason =
@@ -943,6 +955,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         endsNow = true
         failure?.close()
         failure = nil
+        openedFileAlerts.close()
         if quitProgress == .macOSQuit {
             quitProgress = .idle
             NSApp.reply(toApplicationShouldTerminate: true)

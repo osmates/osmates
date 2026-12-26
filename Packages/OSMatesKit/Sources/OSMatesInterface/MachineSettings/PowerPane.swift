@@ -166,18 +166,29 @@ struct PowerPane: View {
             }
             .accessibilityIdentifier("settings.timeLimit")
             .settingsItem(.timeLimit)
-            Button {
-                Task { await model.endTimeLimit() }
-            } label: {
-                Text("Keep This Machine", bundle: .module)
+            if model.canKeep {
+                Button {
+                    Task { await model.keep() }
+                } label: {
+                    Text("Keep This Machine", bundle: .module)
+                }
+                .accessibilityIdentifier("settings.keepMachine")
             }
-            .accessibilityIdentifier("settings.keepMachine")
             SettingProblem(model.error(of: .timeLimit))
         } footer: {
-            Text(
-                "An agent made this machine for a limited time. OSMates then turns it off, and deletes it with its disks and snapshots once this Mac was awake for 24 more hours. If you start it, use it or change its settings, it stays until you delete it.",
-                bundle: .module
-            )
+            Group {
+                if model.configuration?.isEphemeral == true {
+                    Text(
+                        "An agent made this temporary machine for a limited time. OSMates then turns it off, which deletes it. If you use it, it has no time limit, but is still deleted when it stops.",
+                        bundle: .module
+                    )
+                } else {
+                    Text(
+                        "An agent made this machine for a limited time. OSMates then turns it off, and deletes it with its disks and snapshots once this Mac was awake for 24 more hours. If you start it, use it or change its settings, it stays until you delete it.",
+                        bundle: .module
+                    )
+                }
+            }
             .foregroundStyle(.primary)
             .accessibilityIdentifier("settings.timeLimitFooter")
         }

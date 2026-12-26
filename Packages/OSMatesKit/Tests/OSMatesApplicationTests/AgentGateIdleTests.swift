@@ -52,7 +52,9 @@ import Testing
     @Test func anAgentChangesNeitherSettingLater() async throws {
         let session = try await maker()
         let made = try await world.made(by: session)
-        for change in [MachineSettingChange.suspendsAfterIdle(nil), .endTimeLimit] {
+        for change in [
+            MachineSettingChange.suspendsAfterIdle(nil), .endTimeLimit, .keep, .tags(MachineTagEdit(adding: ["work"])),
+        ] {
             await #expect(throws: ServiceError.self) {
                 _ = try await world.gate(session).change(change, of: made.name)
             }
@@ -77,7 +79,10 @@ import Testing
         #expect(try await gate.info(of: machine.name).status.state == .suspended)
         _ = try await gate.events(after: nil, of: machine.name, waiting: .zero)
         _ = try await gate.thumbnail(of: machine.id)
+        _ = try await gate.changeForwards(of: machine.name, adding: [], removing: [])
+        await #expect(throws: ServiceError.self) { _ = try await gate.guest(.listeningPorts, in: machine.id) }
         #expect(world.launcher.launched.isEmpty)
+        #expect(await world.supervisor.isSuspendedIdle(machine.id))
     }
 
     // The person's own suspend stays, and says how it resumes (ADR-0064).

@@ -1134,7 +1134,7 @@ extension Roaming {
         -> MachineConfiguration
     {
         let data = try await openFile(file, key: key, in: context)
-        let configuration: MachineConfiguration
+        var configuration: MachineConfiguration
         do {
             configuration = try MachineConfiguration.decode(data)
         } catch {
@@ -1152,6 +1152,7 @@ extension Roaming {
                     store: context.store, key: RoamingObjectKey.file(context.roamingID, file.digest),
                     reason: "its settings aren't valid"))
         }
+        configuration.tags = configuration.tags.map(MachineTag.accepted)
         return configuration
     }
 

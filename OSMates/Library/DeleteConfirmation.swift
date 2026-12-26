@@ -56,6 +56,42 @@ enum Confirmation {
         await ask(words.title, detail: words.message, action: words.action, style: style, on: window)
     }
 
+    // The first button's answer, the alternative's, or nil for Cancel. Neither is the default.
+    private static func choose(_ words: ConfirmationWords) async -> Int? {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = words.title
+        alert.informativeText = words.message
+        let choices = [words.action, words.alternative].compactMap(\.self)
+        for choice in choices {
+            alert.addButton(withTitle: choice).keyEquivalent = ""
+        }
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        let answer = await run(alert, on: nil).rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return choices.indices.contains(answer) ? answer : nil
+    }
+
+    // A machine whose copy is what the person sees duplicates at once (ADR-0284).
+    static func duplicate(_ item: LibraryEntry, in model: LibraryModel) async {
+        var tpm: TPMChoice?
+        if let question = DuplicateQuestion(item) {
+            let words = ConfirmationWords.duplicate(machine: item.name, question)
+            if question.needsTPM {
+                guard let answer = await choose(words) else { return }
+                tpm = answer == 0 ? .copy : .replace
+            } else {
+                guard await ask(words, style: .ordinary) else { return }
+            }
+        }
+        await model.duplicate(item, as: model.duplicateName(of: item, copy: LibraryWords.copyName), tpm: tpm)
+    }
+
+    static func delete(_ items: [LibraryEntry], in model: LibraryModel) async {
+        let targets = SeveralMachines(items).targets(of: .delete)
+        guard !targets.isEmpty, await ask(.delete(machines: targets.map(\.name))) else { return }
+        await model.perform(.delete, on: targets)
+    }
+
     static func park(_ item: LibraryEntry, in model: LibraryModel) async {
         guard let store = item.configuration?.roaming?.store,
             await ask(.park(machine: item.name, store: store), style: .ordinary)
@@ -72,6 +108,11 @@ enum Confirmation {
         if let error = await model.authorizeTPM(item, with: .newTPM) {
             model.report(.authorize, machine: item.name, error: error)
         }
+    }
+
+    static func startWithoutSaving(_ item: LibraryEntry, in model: LibraryModel) async {
+        guard await ask(.startWithoutSaving(machine: item.name, system: item.system), style: .ordinary) else { return }
+        await model.startWithoutSaving(item)
     }
 
     static func startFromDisk(_ item: LibraryEntry, inRecovery: Bool = false, in model: LibraryModel) async {

@@ -132,6 +132,19 @@ import Testing
         }
     }
 
+    @Test func aNewMachineTakesNoShareTheKeysForbid() async throws {
+        let policy = ManagedPolicy(shares: false)
+        source.set(policy)
+        let request = MachineRequest(
+            name: "shared", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+            shares: [Self.share])
+
+        await #expect(throws: ServiceError.managed(.allowShares, policy)) {
+            try await world.supervisor.createMachine(request)
+        }
+        #expect(try await world.supervisor.library().creations.isEmpty)
+    }
+
     @Test func aCloneIsANewMachineWithinTheKeys() async throws {
         try await machine()
         let policy = ManagedPolicy(shares: false, requiredEgress: .blocked)

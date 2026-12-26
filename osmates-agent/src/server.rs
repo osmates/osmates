@@ -13,8 +13,8 @@ use crate::tunnel::TUNNELS;
 use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
-    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, power, rosetta,
-    session, share, trust, usb,
+    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, ports, power,
+    rosetta, session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -36,11 +36,15 @@ const METHODS: &[&str] = &[
     "home/write",
     "home/finish",
     "home/discard",
+    "home/folder",
+    "home/remove",
+    "home/replace",
     "disk/flush",
     "clock/set",
     "power/off",
     "guest/info",
     "network/check",
+    "ports/listening",
     "session/state",
     "login/focus",
     "clipboard/watch",
@@ -387,8 +391,9 @@ fn serve_connection(
                 dispatch(&request.method, request.params, &message.data, connection)
             }))
             .unwrap_or_else(|_| Err(RpcError::new(RpcError::INTERNAL_ERROR, "the agent failed")));
-            send(&writer, &id, &outcome);
-            in_flight.fetch_sub(1, Ordering::SeqCst);
+            send_freeing(&writer, &id, &outcome, || {
+                in_flight.fetch_sub(1, Ordering::SeqCst);
+            });
             // launchd or systemd ends the agent as the guest shuts down, so the answer goes out first (ADR-0073).
             #[cfg(unix)]
             if request.method == "power/off" && outcome.is_ok() {
@@ -452,11 +457,15 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "home/write" => answer(home::write(serde_json::from_value(params)?, data)),
         "home/finish" => answer(home::finish(serde_json::from_value(params)?)),
         "home/discard" => answer(home::discard(serde_json::from_value(params)?)),
+        "home/folder" => answer(home::folder(serde_json::from_value(params)?)),
+        "home/remove" => answer(home::remove(serde_json::from_value(params)?)),
+        "home/replace" => answer(home::replace(serde_json::from_value(params)?)),
         "disk/flush" => no_params(params).and_then(|()| done(disks::flush())),
         "clock/set" => done(clock::set(serde_json::from_value(params)?)),
         "power/off" => no_params(params).and_then(|()| done(power::off())),
         "guest/info" => no_params(params).and_then(|()| answer(info::read())),
         "network/check" => answer(network::check(serde_json::from_value(params)?)),
+        "ports/listening" => no_params(params).and_then(|()| answer(ports::listening())),
         "session/state" => no_params(params).and_then(|()| answer(session::read())),
         "login/focus" => answer(logon::focus(serde_json::from_value(params)?)),
         "clipboard/watch" => answer(clipboard::watch(serde_json::from_value(params)?)),
@@ -542,11 +551,18 @@ fn done(outcome: Result<(), RpcError>) -> Answer {
 }
 
 fn send(writer: &Mutex<impl Write>, id: &Value, outcome: &Answer) {
+    send_freeing(writer, id, outcome, || {});
+}
+
+// `free` gives the request's slot back before the host can read the answer and ask again, and only once this answer's
+// turn to be written came, so a host that reads nothing still meets the limit.
+fn send_freeing(writer: &Mutex<impl Write>, id: &Value, outcome: &Answer, free: impl FnOnce()) {
     let (response, data) = match outcome {
         Ok((result, data)) => (protocol::response(id, &Ok(result.clone())), data.as_slice()),
         Err(error) => (protocol::response(id, &Err(error.clone())), &[][..]),
     };
     let mut writer = writer.lock().expect("the writer lock is never poisoned");
+    free();
     if let Err(error) = protocol::write_message(&mut *writer, &response, data) {
         eprintln!("Cannot send a response: {error}");
     }
@@ -653,6 +669,7 @@ mod tests {
             "share/mount",
             "share/replay",
             "disk/grow",
+            "ports/listening",
             "usb/controllers",
             "keyboard/layout",
             "rosetta/register",
@@ -687,7 +704,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            66 + usize::from(captures) + 2 * usize::from(linux)
+            70 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -725,11 +742,15 @@ mod tests {
             ("home/write", json!({ "place": 1 })),
             ("home/finish", json!({ "place": 1 })),
             ("home/discard", json!({ "place": 1 })),
+            ("home/folder", json!({ "place": 1 })),
+            ("home/remove", json!({ "place": 1 })),
+            ("home/replace", json!({ "place": 1 })),
             ("disk/flush", json!({})),
             ("clock/set", json!({ "seconds": "now" })),
             ("power/off", json!({})),
             ("guest/info", json!({})),
             ("network/check", json!({ "targets": "all" })),
+            ("ports/listening", json!({})),
             ("session/state", json!({})),
             ("login/focus", json!({ "waitMs": "soon" })),
             ("clipboard/watch", json!({ "after": "now" })),
@@ -1239,6 +1260,28 @@ mod tests {
             )["error"]["code"],
             RpcError::INVALID_PARAMS
         );
+    }
+
+    // Else a host that asks again at once is refused as over the limit.
+    #[test]
+    fn a_request_gives_its_slot_back_before_its_answer_goes_out() {
+        struct Seen<'a>(&'a AtomicUsize, Vec<usize>);
+        impl Write for Seen<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.1.push(self.0.load(Ordering::SeqCst));
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let in_flight = AtomicUsize::new(1);
+        let writer = Mutex::new(Seen(&in_flight, Vec::new()));
+        send_freeing(&writer, &json!(1), &Ok((json!({}), Vec::new())), || {
+            in_flight.fetch_sub(1, Ordering::SeqCst);
+        });
+        let seen = writer.into_inner().unwrap().1;
+        assert!(!seen.is_empty() && seen.iter().all(|&held| held == 0));
     }
 
     #[test]

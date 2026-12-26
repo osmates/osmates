@@ -55,4 +55,20 @@ import Testing
         #expect(started["isError"] == true)
         #expect(text(started).contains("base is a template, which never starts or changes"))
     }
+
+    // An agent finds the machines a person tagged (ADR-0284).
+    @Test func listsAndDescribesTags() async throws {
+        let store = FakeMachineStore()
+        let harness = Harness(store: store)
+        try await store.update(
+            MachineConfiguration(
+                name: "dev", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30, network: nil,
+                account: GuestAccount(user: "me"), tags: ["work", "client"]))
+
+        let list = text(try await harness.callTool("vm_list", ["include_stopped": true]))
+        let info = text(try await harness.callTool("vm_info", ["vm": "dev"]))
+
+        #expect(list.contains(", tagged work, client"), "\(list)")
+        #expect(info.contains("Tags: work, client."), "\(info)")
+    }
 }

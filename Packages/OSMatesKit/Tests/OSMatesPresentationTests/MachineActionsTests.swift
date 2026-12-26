@@ -141,6 +141,35 @@ import Testing
         Gate(
             "a Windows machine has no macOS Recovery", M(state: .stopped, system: .windows), .startInRecovery,
             library: false, window: false),
+        Gate(
+            "a stopped machine starts without saving changes", M(state: .stopped), .startWithoutSaving, library: true,
+            window: true),
+        Gate(
+            "a suspended machine doesn't start without saving changes", M(state: .suspended), .startWithoutSaving,
+            library: false, window: false),
+        Gate(
+            "a running machine doesn't start without saving changes", M(state: .running), .startWithoutSaving,
+            library: false, window: false),
+        Gate(
+            "a temporary machine doesn't start without saving changes", M(state: .stopped, origin: temporary),
+            .startWithoutSaving, library: false, window: false),
+        Gate(
+            "a template doesn't start without saving changes", M(state: .stopped, isTemplate: true),
+            .startWithoutSaving, library: false, window: nil),
+        Gate(
+            "a machine whose disk compacts doesn't start without saving changes",
+            M(state: .stopped, isCompacting: true), .startWithoutSaving, library: false, window: nil),
+        Gate(
+            "a running temporary machine is kept", M(state: .running, origin: temporary), .keep, library: true,
+            window: true),
+        Gate(
+            "a temporary machine that stops is not kept", M(state: .stopping, origin: temporary), .keep,
+            library: false, window: false),
+        Gate(
+            "the window of a deleted temporary machine doesn't keep it", M(state: .stopped, origin: temporary), .keep,
+            library: nil, window: false),
+        Gate(
+            "a machine of the library is kept already", M(state: .running), .keep, library: false, window: false),
         Gate("a running machine pauses", M(state: .running), .pause, library: true, window: true),
         Gate(
             "a machine without its worker yet does not pause", M(state: .running, hasWorker: false), .pause,
@@ -417,6 +446,24 @@ import Testing
         Gate(
             "compaction blocks an export", M(state: .stopped, isCompacting: true), .exportDisk, library: false,
             window: nil),
+        Gate("a stopped machine is duplicated", M(state: .stopped), .duplicate, library: true, window: nil),
+        Gate("a running machine is duplicated", M(state: .running), .duplicate, library: true, window: nil),
+        Gate("a suspended machine is duplicated", M(state: .suspended), .duplicate, library: true, window: nil),
+        Gate("a starting machine is not duplicated", M(state: .starting), .duplicate, library: false, window: nil),
+        Gate(
+            "a machine the host holds is not duplicated", M(state: .paused, pause: full), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "a template is not duplicated", M(state: .stopped, isTemplate: true), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "a temporary machine is not duplicated", M(state: .running, origin: temporary), .duplicate, library: false,
+            window: nil),
+        Gate(
+            "compaction blocks Duplicate", M(state: .stopped, isCompacting: true), .duplicate, library: false,
+            window: nil),
+        Gate("a template takes tags", M(state: .stopped, isTemplate: true), .tags, library: true, window: nil),
+        Gate("a running machine takes tags", M(state: .running), .tags, library: true, window: nil),
         Gate("a stopped machine is deleted", M(state: .stopped), .delete, library: true, window: nil),
         Gate("a failed machine is deleted", M(state: .failed), .delete, library: true, window: nil),
         Gate("a suspended machine is deleted", M(state: .suspended), .delete, library: true, window: nil),
@@ -509,6 +556,14 @@ import Testing
         condition = M(state: .running).windowCondition
         condition.isChangingDisc = true
         #expect(!MachineCommands(condition).canChangeDisc)
+    }
+
+    // One an agent, a run or a program started isn't the person's to keep (ADR-0286).
+    @Test func aMachineThatGoesWithItsOwnerIsNotKept() {
+        var condition = M(state: .running, origin: Self.temporary).windowCondition
+        #expect(MachineActions(condition).allows(.keep))
+        condition.goesWithItsOwner = true
+        #expect(MachineActions(condition).refusal(of: .keep) == .goesWithItsOwner)
     }
 
     @Test func refusalsSayWhy() throws {

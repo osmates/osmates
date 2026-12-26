@@ -103,6 +103,8 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         // A Linux guest that drives Virtualization.framework's USB controller, or what `usbControllersFailure` throws.
         var usbControllersAnswer = [GuestUSBController(address: "0000:00:0b.0", driver: "xhci_hcd")]
         var usbControllersFailure: ServiceError?
+        var listeningPortsAnswer = ListeningPorts(ports: [])
+        var listeningPortsFailure: ServiceError?
         // keyboard/layout's answer: none, -32007, as Linux's agent and one that cannot tell answer (ADR-0115).
         var keyboardLayout: GuestKeyboardLayout?
         var keyboardLayoutFailure = ServiceError.guestFeatureUnavailable("keyboard/layout is not available here.")
@@ -1072,6 +1074,11 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         return state.withLock { $0.home.answer(request) }
     }
 
+    public func changeHome(_ change: HomeFileChange) async throws -> String? {
+        try await answer("home/change")
+        return try state.withLock { try $0.home.change(change) }
+    }
+
     // The files of the person at the guest's screen.
     public var home: FakeHome {
         get { state.withLock { $0.home } }
@@ -1592,6 +1599,24 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
     public var usbControllersFailure: ServiceError? {
         get { state.withLock { $0.usbControllersFailure } }
         set { state.withLock { $0.usbControllersFailure = newValue } }
+    }
+
+    public var listeningPortsAnswer: ListeningPorts {
+        get { state.withLock { $0.listeningPortsAnswer } }
+        set { state.withLock { $0.listeningPortsAnswer = newValue } }
+    }
+
+    public var listeningPortsFailure: ServiceError? {
+        get { state.withLock { $0.listeningPortsFailure } }
+        set { state.withLock { $0.listeningPortsFailure = newValue } }
+    }
+
+    public func listeningPorts() async throws -> ListeningPorts {
+        try await answer("ports/listening")
+        return try state.withLock { state in
+            if let failure = state.listeningPortsFailure { throw failure }
+            return state.listeningPortsAnswer
+        }
     }
 
     private let usbControllerGate = FakeGate()

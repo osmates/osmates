@@ -129,3 +129,8 @@ keeps its source's addresses collides with it on the network.
   clone, a CI slot's, a GitLab job's and a trajectory batch's copy without asking, sealed the same way. A clone of a
   template or of a template's snapshot has no TPM state. Only the Mac a roaming machine is on clones it, into a machine
   that doesn't roam.
+- Point 1 is amended by [ADR-0284](0284-duplicate-tags-and-several-machines.md) on 2026-12-26: the person's clone keeps its source's
+  tags; a throwaway clone, an agent's and one of a template have none. The app has the clone as Duplicate.
+- Point 5 is amended by [ADR-0286](0286-a-start-without-saving-changes.md) on 2026-12-26: a temporary machine can be kept,
+  unless it goes with an owner, a run or a preset, and `osmatesd` waits for the exit of its worker, so that one whose
+  worker crashed is deleted at once.

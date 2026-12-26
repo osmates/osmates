@@ -51,7 +51,8 @@ struct CodeCommand: AsyncParsableCommand, JSONCommand, CommandExitStatuses {
         name: .customLong("vm"),
         help: ArgumentHelp(
             "The machine to use or make. Default: the one holding the folder.",
-            discussion: "One that holds another folder's workspace is refused.", valueName: "machine"))
+            discussion: "One that holds another folder's workspace is refused.", valueName: "machine"),
+        completion: .names(.machines))
     var machine: String?
 
     @Flag(

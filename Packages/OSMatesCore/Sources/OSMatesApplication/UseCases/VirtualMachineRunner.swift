@@ -248,6 +248,9 @@ public actor VirtualMachineRunner {
     let showWindowForThePerson: @Sendable () async -> Void
     // The window's apps-only view; nil in a worker without windows (ADR-0249 point 2).
     let seamless: SeamlessWindows?
+    // Nil in a worker without windows, which opens no file on the other side (ADR-0283).
+    let openedFilesHost: OpenedFiles.Host?
+    var openedFiles: OpenedFiles?
     // The agents of the app's build, read when the worker starts, or why there are none.
     private let guestAgents: Result<[GuestAgentPackage], ServiceError>
     // The Mac's pasteboard and files, which only a worker with a window has (ADR-0045).
@@ -552,6 +555,7 @@ public actor VirtualMachineRunner {
         screenChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
         showWindow: @escaping @Sendable () async -> Void = {},
         seamless: SeamlessWindows? = nil,
+        openedFiles: OpenedFiles.Host? = nil,
         shareEvents: ShareEventReplay.Host? = nil,
         idleSleep: (any IdleSleepPrevention)? = nil,
         internetPath: (any HostInternetPath)? = nil,
@@ -602,6 +606,7 @@ public actor VirtualMachineRunner {
         self.build = build
         showWindowForThePerson = showWindow
         self.seamless = seamless
+        openedFilesHost = openedFiles
         restarts = GuestRestarts(quickBoot: timing.restartQuickBoot)
         self.listening = listening
         self.socketPairs = socketPairs
@@ -643,6 +648,7 @@ public actor VirtualMachineRunner {
             $0.shortcuts = ShortcutProfile.effective(assignment.spec.shortcuts, for: assignment.spec.system)
             $0.isBasicDisplay = assignment.spec.basicDisplay == true
             $0.isInRecovery = assignment.spec.startsInRecovery
+            $0.isTemporary = assignment.isTemporary
         }
         await startClipboard(assignment.spec.clipboard ?? .off)
         defer { finishReports() }
@@ -879,6 +885,7 @@ public actor VirtualMachineRunner {
             shutDownRequest?.cancel()
             unansweredNotice?.cancel()
             stopGuestCalls()
+            await openedFiles?.stop()
             await stopDisplayLayout()
             await stopShareEvents()
             await finishRestartReads()
@@ -1020,6 +1027,7 @@ public actor VirtualMachineRunner {
                     }
                 }
                 takeRenewed(renewed)
+                publish { $0.isTemporary = renewed.isTemporary }
                 await askCredentialRoutesAgain()
                 if installation == nil {
                     await recordCanSuspend()
@@ -2287,6 +2295,7 @@ public actor VirtualMachineRunner {
         forgetReadiness()
         setAgent(.ready(agent, identity))
         startTrustInstall()
+        await startOpenedFiles()
         takesRestoredDisplay = false
         agentAnswered()
         startReadinessCheck()
@@ -2758,6 +2767,9 @@ extension VirtualMachineRunner: MachineControl {
         // The window's title; Virtualization.framework's label keeps the name the run started with (ADR-0235).
         case .rename(let name, _):
             if let name { publish { $0.name = name } }
+        case .keep:
+            assignment?.isTemporary = false
+            publish { $0.isTemporary = false }
         case .clipboard(let sharing): await clipboardSync()?.apply(sharing)
         case .share, .unshare, .shareReadOnly:
             try await applyShares(change, to: current.spec.shares ?? [], outside: current.protectedFolders)
@@ -2781,8 +2793,8 @@ extension VirtualMachineRunner: MachineControl {
         // A machine with ports takes a monitor plugged in or out (ADR-0226).
         case .displayCount(let count) where hasDisplayPorts:
             try await connectDisplays(count: count)
-        case .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin, .watchdog,
-            .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot, .securityKey,
+        case .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin,
+            .watchdog, .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot, .securityKey,
             .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential, .suspendsAfterIdle,
             .endTimeLimit:
             throw ServiceError.invalidInput("A running machine does not take \(change); osmatesd records it.")

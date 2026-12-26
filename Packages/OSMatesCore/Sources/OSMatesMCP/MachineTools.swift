@@ -27,11 +27,12 @@ extension VirtualMachineToolbox {
             let compaction = listed.compaction.map { ", compacting its disk (job \($0))" } ?? ""
             let template = listed.configuration?.isTemplate == true ? ", a template" : ""
             let roams = listed.configuration.flatMap(Self.roaming).map { ", roams through the store \($0)" } ?? ""
+            let tags = listed.configuration?.tags.map { ", tagged \($0.joined(separator: ", "))" } ?? ""
             let allowed = access[machine.id].map { "; \($0)" } ?? ""
             let hostName = machine.hostName.flatMap { $0 == machine.name ? nil : "host name \($0), " } ?? ""
             return
                 "\(machine.name) (\(hostName)\(machine.id)): \(machine.state.rawValue)\(reason)\(display)\(template)"
-                + "\(roams)\(compaction)\(allowed)"
+                + "\(tags)\(roams)\(compaction)\(allowed)"
         }
         lines += listing.creations.map { GuestData.text(Self.describe($0)) }
         // Every template, stopped as each is, so that the agent knows what vm_clone makes machines from (ADR-0161).
@@ -262,6 +263,9 @@ extension VirtualMachineToolbox {
                     HostText(
                         host: "A template since \(since.formatted(.iso8601)): it never starts or changes, and new "
                             + "machines are clones of it."))
+            }
+            if let tags = machine.tags, !tags.isEmpty {
+                lines.append(HostText(host: "Tags: \(tags.joined(separator: ", "))."))
             }
             if let roaming = machine.roaming, let place = Self.roaming(of: machine) {
                 lines.append(
@@ -1254,7 +1258,37 @@ extension VirtualMachineToolbox {
         return (["Forwards on the Mac's 127.0.0.1 and ::1:"] + lines).joined(separator: "\n")
     }
 
-    // A change asks the person for each addition, and with nothing to change it lists (ADR-0084).
+    // As vm_forward and `vm ports` list them; seeing a port opens nothing on the Mac (ADR-0285).
+    public static func describe(_ listening: ListeningPorts, forwards: [ForwardStatus]) -> HostText {
+        guard !listening.ports.isEmpty else { return "No program in the guest listens on a TCP port." }
+        var lines: [HostText] = ["TCP ports programs in the guest listen on:"]
+        lines += listening.ports.map { port in
+            var line: HostText = "  \(host: String(port.port))"
+            if case .address = port.guest, let guest = port.guest {
+                line += " on \(host: guest.description)"
+            }
+            if let program = port.program {
+                line += ": \(guest: program)"
+            }
+            if port.system {
+                line += ", part of its system"
+            }
+            let own = forwards.map(\.forward).filter(port.isReached(by:)).map { "localhost:\($0.hostPort)" }
+            if !own.isEmpty {
+                line += ", forwarded from \(host: own.joined(separator: ", "))"
+            } else if port.guest == nil {
+                line += ", only on a link-local address, which no forward reaches"
+            }
+            return line
+        }
+        if listening.truncated {
+            lines.append("  More listen than the guest agent lists.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // A change asks the person for each addition, and with nothing to change it lists, the guest's listening ports too
+    // while its agent answers (ADR-0084, ADR-0285).
     func forward(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
         let machine = try Self.string(arguments, "vm")
         func texts(_ key: String) throws -> [String] {
@@ -1286,9 +1320,19 @@ extension VirtualMachineToolbox {
             throw ToolError(error.description)
         }
         let statuses = try await service.changeForwards(of: machine, adding: adding, removing: removing)
-        return MCPToolResult(
-            content: [.text(GuestData.text(Self.describeForwards(statuses)))],
-            structuredContent: ["forwards": try JSONValue(encoding: statuses)])
+        var text = Self.describeForwards(statuses)
+        var structured: [String: JSONValue] = ["forwards": try JSONValue(encoding: statuses)]
+        if adding.isEmpty, removing.isEmpty {
+            do {
+                let id = try await service.info(of: machine).status.id
+                let listening = try await service.listeningPorts(in: id)
+                text += "\n" + Self.describe(listening, forwards: statuses)
+                structured["listening"] = try GuestData.json(listening, marking: GuestFields.listeningPorts)
+            } catch let error as ServiceError {
+                text += "\nThe guest's listening ports are not known: " + ServiceError.text(of: error)
+            }
+        }
+        return MCPToolResult(content: [.text(GuestData.text(text))], structuredContent: .object(structured))
     }
 
     // vm_egress narrows only: allowlist or blocked, and rules removed; the person widens (ADR-0086 decision 13). A

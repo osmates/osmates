@@ -1,6 +1,18 @@
 import CryptoKit
 import Foundation
 
+// A file type a launcher opens (ADR-0283). Open With lists the app that leads; the others only take drops.
+public struct LauncherFileType: Codable, Hashable, Sendable {
+    // Lowercase, without its dot.
+    public var name: String
+    public var leads: Bool
+
+    public init(name: String, leads: Bool) {
+        self.name = name
+        self.leads = leads
+    }
+}
+
 // A launcher osmatesd wrote for one app of a machine (ADR-0249 point 12).
 public struct LauncherRecord: Codable, Hashable, Sendable {
     public var app: String
@@ -11,10 +23,12 @@ public struct LauncherRecord: Codable, Hashable, Sendable {
     public var codeDirectoryHash: String
     public var build: String
     public var icon: String
+    // Absent in one written before launchers opened files.
+    public var types: [LauncherFileType]?
 
     public init(
         app: String, name: String, file: String, identifier: String, codeDirectoryHash: String, build: String,
-        icon: String
+        icon: String, types: [LauncherFileType]? = nil
     ) {
         self.app = app
         self.name = name
@@ -23,6 +37,7 @@ public struct LauncherRecord: Codable, Hashable, Sendable {
         self.codeDirectoryHash = codeDirectoryHash
         self.build = build
         self.icon = icon
+        self.types = types
     }
 }
 

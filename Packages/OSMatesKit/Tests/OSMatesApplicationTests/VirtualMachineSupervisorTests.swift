@@ -37,7 +37,8 @@ import Testing
         signInVerification: Duration = .seconds(1), signInFocus: Duration = .milliseconds(500),
         firstLogonRead: Duration = .milliseconds(50), clock: any Clock<Duration> = SuspendingClock(),
         xcodeBootWait: Duration = .seconds(10), library: MachineLibrary? = nil, editions: Editions = .everything,
-        networkRecords: FakeNetworkRecordStore? = nil, hostNetwork: FakeHostNetwork = FakeHostNetwork()
+        networkRecords: FakeNetworkRecordStore? = nil, hostNetwork: FakeHostNetwork = FakeHostNetwork(),
+        listening: FakeLoopbackListening? = nil
     ) -> VirtualMachineSupervisor {
         let timing = VirtualMachineSupervisor.Timing(
             setupBootTimeout: setupBootTimeout, signInSettle: .milliseconds(100), signInQuiet: .milliseconds(1),
@@ -59,7 +60,7 @@ import Testing
             networks: networks, launcher: launcher ?? self.launcher, library: library ?? self.library,
             hostNetwork: hostNetwork, processes: processes,
             processIdentifier: 100, version: "1.0", timing: timing, suspensions: suspensions, editions: editions,
-            networkRecords: networkRecords)
+            networkRecords: networkRecords, listening: listening)
     }
 
     // The library's, the image cache's, the folder of OSMates' ssh_config (ADR-0056) and of spec files' machines' disc
@@ -1130,7 +1131,8 @@ extension VirtualMachineSupervisorTests {
         try await run(clone, in: supervisor, worker: 8)
 
         try await supervisor.report(.stopped, detail: nil, for: clone.id)
-        try await eventually { launcher.exitWaits == 1 }
+        // The delete's, beside osmatesd's own watch of a temporary machine's worker (ADR-0286).
+        try await eventually { launcher.exitWaits == 2 }
         #expect(await store.configurations[clone.id] != nil, "the worker still runs")
 
         launcher.exit(8)
@@ -1225,7 +1227,8 @@ extension VirtualMachineSupervisorTests {
         let clone = try await supervisor.clone(CloneRequest(source: "dev", name: "scratch", isEphemeral: true))
         try await run(clone, in: supervisor, worker: 8)
         try await supervisor.report(.stopped, detail: nil, for: clone.id)
-        try await eventually { launcher.exitWaits == 1 }
+        // The delete's, beside osmatesd's own watch of a temporary machine's worker (ADR-0286).
+        try await eventually { launcher.exitWaits == 2 }
 
         await #expect(throws: ServiceError.machineBeingDeleted("scratch")) {
             try await supervisor.startMachine(named: "scratch")

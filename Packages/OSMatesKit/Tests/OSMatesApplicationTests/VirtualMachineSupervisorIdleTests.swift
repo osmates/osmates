@@ -236,4 +236,111 @@ extension VirtualMachineSupervisorTests {
         let copy = try await supervisor.cloneMachine(CloneRequest(source: "scratch", name: "copy"))
         #expect(copy.timeLimit == nil && copy.suspendsAfterIdle == nil)
     }
+
+    // MARK: - With the rest of the library
+
+    @Test func aDuplicateOfAMachinePastItsLimitIsNeverStoppedOrDeleted() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await agents(supervisor)
+        await store.suspend(machine.id, Self.suspension)
+        try await library.changeLimits(of: machine.id) {
+            $0.timeLimit = MachineTimeLimit(hours: 1, reachedAt: .now)
+            $0.idleSuspension = Self.suspension.savedAt
+        }
+        let copy = try await supervisor.cloneMachine(CloneRequest(source: "scratch", name: "scratch copy"))
+
+        let kept = try #require(await library.machine(id: copy.id))
+        #expect(kept.creator == nil && kept.timeLimit == nil)
+        #expect(kept.suspendsAfterIdle == nil && kept.idleSuspension == nil)
+        #expect(await supervisor.machinesToWatch()?.map(\.id) == [machine.id])
+        #expect(try await !supervisor.reachTimeLimit(copy.id))
+        #expect(try await !supervisor.stopAtTimeLimit(copy.id))
+        #expect(try await !supervisor.deleteAtTimeLimit(copy.id))
+        #expect(await library.machine(id: copy.id) != nil)
+    }
+
+    @Test func keepingATemporaryMachineTakesItsLimitAway() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await agents(supervisor)
+        try await library.changeLimits(of: machine.id) { $0.isEphemeral = true }
+        #expect(try await supervisor.reachTimeLimit(machine.id))
+
+        _ = try await supervisor.change(.keep, of: "scratch")
+
+        let kept = try await configuration(machine)
+        #expect(!kept.isEphemeral && kept.timeLimit == nil)
+        #expect(try await !supervisor.stopAtTimeLimit(machine.id))
+        #expect(try await !supervisor.deleteAtTimeLimit(machine.id))
+        #expect(await library.machine(id: machine.id) != nil)
+    }
+
+    @Test func aLookAtItsPortsIsNoUse() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await agents(supervisor)
+        try await run(machine, in: supervisor)
+        let before = await supervisor.uses.last[machine.id]
+        _ = try await supervisor.guest(.listeningPorts, in: machine.id)
+        #expect(await supervisor.uses.last[machine.id] == before)
+        _ = try await supervisor.guest(.sessionState, in: machine.id)
+        #expect(await supervisor.uses.last[machine.id] != before)
+    }
+
+    @Test func aForwardNobodyConnectsToIsNoUse() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await agents(supervisor)
+        try await library.changeLimits(of: machine.id) {
+            $0.forwards = [PortForward(hostPort: 18_080, guestPort: 80)]
+        }
+        try await run(machine, in: supervisor)
+        #expect(isUnused(await supervisor.use(of: machine.id)))
+        control.useAnswer = WorkerUse(connections: 1)
+        #expect(await supervisor.use(of: machine.id) == .inUse)
+        #expect(try await configuration(machine).timeLimit != nil, "a program of the Mac may have connected")
+    }
+
+    // A window the guest makes has the worker open the launcher too, which says nothing of a person.
+    @Test(arguments: [true, false]) func onlyALauncherThePersonOpenedEndsTheLimit(byPerson: Bool) async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await windowsMachine(supervisor)
+        try await run(machine, in: supervisor, worker: 11)
+        try await library.changeLimits(of: machine.id) {
+            $0.creator = Self.creator
+            $0.timeLimit = MachineTimeLimit(hours: 1)
+        }
+        control.seamlessEndpointValue.withLock { $0 = SeamlessEndpoint("worker") }
+        _ = try await supervisor.seamlessEndpoint(
+            forLauncherOf: machine.id, app: "a", opening: byPerson ? .files(app: "a") : nil)
+        #expect(try await (configuration(machine).timeLimit == nil) == byPerson)
+        #expect(await supervisor.uses.byPerson.contains(machine.id) == byPerson)
+    }
+
+    @Test func aPersonsTagKeepsTheMachineTheyTagged() async throws {
+        let supervisor = makeSupervisor()
+        let tagged = try await agents(supervisor)
+        var request = MachineRequest(
+            name: "other", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30)
+        request.creator = Self.creator
+        request.agentTerms = AgentMachineTerms(timeLimitHours: 1)
+        let other = try await supervisor.createMachine(request)
+
+        await supervisor.personUses(tagged.id.description)
+        _ = try await supervisor.change(.tags(MachineTagEdit(adding: ["work"])), of: tagged.id.description)
+
+        let kept = try await configuration(tagged)
+        #expect(kept.timeLimit == nil && kept.tags == ["work"])
+        #expect(try await configuration(other).timeLimit != nil, "nobody selected it")
+    }
+
+    @Test func aCreationThePersonResumesHasNoLimit() async throws {
+        await images.setFailure(TestFailure())
+        await #expect(throws: ServiceError.self) { _ = try await agents(makeSupervisor()) }
+        await images.setFailure(nil)
+        let restarted = makeSupervisor()
+        await restarted.resume()
+
+        await restarted.personUses("scratch")
+        #expect(try await library.creation(named: "scratch")?.request.agentTerms?.timeLimitHours == nil)
+        let machine = try await restarted.resumeCreation(named: "scratch")
+        #expect(machine.timeLimit == nil && machine.suspendsAfterIdle == IdleSuspend.agentMinutes)
+    }
 }

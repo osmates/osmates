@@ -857,12 +857,16 @@ public actor FakeMachineStore: MachineStore {
     // A deletion fails with this until it is cleared, as a move into the trash that fails.
     public private(set) var snapshotDeleteFailure: (any Error)?
 
-    public func failSnapshotDeletes(with error: (any Error)?) {
+    // `snapshots` nil: every one.
+    public func failSnapshotDeletes(with error: (any Error)?, of snapshots: Set<UUID>? = nil) {
         snapshotDeleteFailure = error
+        undeletableSnapshots = snapshots
     }
 
+    private var undeletableSnapshots: Set<UUID>?
+
     public func deleteSnapshot(_ snapshot: UUID, of id: VirtualMachineID) async throws {
-        if let snapshotDeleteFailure { throw snapshotDeleteFailure }
+        if let snapshotDeleteFailure, undeletableSnapshots?.contains(snapshot) ?? true { throw snapshotDeleteFailure }
         snapshotRecords[id]?.removeAll { $0.id == snapshot }
         screens[snapshot] = nil
     }

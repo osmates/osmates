@@ -42,8 +42,10 @@ extension VirtualMachineSupervisor {
     // A person's request about the machine, or their click or key in its window: from then on no time limit ends it.
     // The set comes first, so that a delete under way sees it before the machine's file changes.
     public func personUses(_ reference: String) async {
-        guard let id = (try? await lookUp(reference)).flatMap({ $0.0?.id ?? $0.1?.status.id }) else { return }
-        await personUses(id)
+        let found = (try? await lookUp(reference)).flatMap { $0.configuration?.id ?? $0.record?.status.id }
+        if let found { return await personUses(found) }
+        guard let creation = try? await library.creation(named: reference) else { return }
+        await personUses(creation.id)
     }
 
     public func personUses(_ id: VirtualMachineID) async {
@@ -53,10 +55,21 @@ extension VirtualMachineSupervisor {
     }
 
     private func endTimeLimit(of id: VirtualMachineID) async {
-        guard let machine = await library.machine(id: id), machine.timeLimit != nil else { return }
+        guard let machine = await library.machine(id: id) else { return await endTimeLimit(ofCreation: id) }
+        guard machine.timeLimit != nil else { return }
         guard (try? await library.changeLimits(of: id, { $0.timeLimit = nil })) != nil else { return }
         uses.timeLeft[id] = nil
         append(.settingsChanged, for: id, name: machine.name)
+    }
+
+    // One the person resumes is made without its limit. While it's made, `byPerson` ends the limit once it joins.
+    private func endTimeLimit(ofCreation id: VirtualMachineID) async {
+        guard !isWorkedOn(id), !deleting.contains(id),
+            var creation = try? await library.creations().first(where: { $0.id == id }),
+            creation.request.agentTerms?.timeLimitHours != nil
+        else { return }
+        creation.request.agentTerms?.timeLimitHours = nil
+        try? await library.update(creation)
     }
 
     // What osmatesd itself sees, then what the worker does. A worker that doesn't say leaves the machine in use.
@@ -199,6 +212,8 @@ extension VirtualMachineSupervisor {
         }
         guard foreign[id] == nil else { return false }
         await endStartWait(of: id, because: .cancelled)
+        // The waits above leave time for a person's use, such as Keep This Machine.
+        guard !uses.byPerson.contains(id) else { return false }
         guard isActive(id) else { return true }
         try refuseWhileBusy(id, name: machine.name)
         if isUpdatingMacOS(id) { return false }

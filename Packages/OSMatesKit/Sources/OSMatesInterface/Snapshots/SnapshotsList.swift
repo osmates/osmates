@@ -9,7 +9,7 @@ struct SnapshotsList: View {
         var rename: @MainActor (SnapshotDetails) -> Void
         var keep: @MainActor (SnapshotDetails, Bool) -> Void
         var preview: @MainActor (SnapshotDetails) -> Void
-        var delete: @MainActor (SnapshotDetails) -> Void
+        var delete: @MainActor ([SnapshotDetails]) -> Void
     }
 
     @Bindable var model: SnapshotsModel
@@ -23,23 +23,28 @@ struct SnapshotsList: View {
             ForEach(model.rows, id: \.id) { details in
                 SnapshotRow(
                     model: model, details: details,
-                    revert: model.selection == details.id && model.canRevert ? { actions.revert(details) } : nil)
+                    revert: model.selected?.id == details.id && model.canRevert ? { actions.revert(details) } : nil)
             }
         }
         .pageList()
         // The row clicked, selected or not.
         .contextMenu(forSelectionType: UUID.self) { items in
-            if let details = items.first.flatMap(model.details(of:)) {
+            if items.count > 1 {
+                let chosen = model.rows.filter { items.contains($0.id) }
+                Button(SnapshotWords.deleteTitle(chosen.count)) { actions.delete(chosen) }
+            } else if let details = items.first.flatMap(model.details(of:)) {
                 menu(for: details)
             }
         } primaryAction: { items in
-            if let details = items.first.flatMap(model.details(of:)) { actions.rename(details) }
+            if items.count == 1, let details = items.first.flatMap(model.details(of:)) { actions.rename(details) }
         }
         .onKeyPress(.return) { act(actions.rename) }
         .onKeyPress(.space) { act(actions.preview) }
-        .onDeleteCommand { _ = act(actions.delete) }
+        .onDeleteCommand {
+            if !model.selectedRows.isEmpty { actions.delete(model.selectedRows) }
+        }
         // The saved name, which the command line and an agent find it by (ADR-0275).
-        .copyable(model.selected.map { [$0.record.name] } ?? [])
+        .copyable(model.selectedRows.map(\.record.name))
         .accessibilityLabel(Text("Snapshots", bundle: .module))
         .accessibilityIdentifier("snapshots.list")
     }
@@ -62,7 +67,7 @@ struct SnapshotsList: View {
         Button(String(localized: "Quick Look", bundle: .module)) { actions.preview(details) }
             .disabled(!details.hasScreen)
         Divider()
-        Button(String(localized: "Delete…", bundle: .module)) { actions.delete(details) }
+        Button(String(localized: "Delete…", bundle: .module)) { actions.delete([details]) }
     }
 }
 

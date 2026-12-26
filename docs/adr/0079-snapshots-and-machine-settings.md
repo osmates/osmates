@@ -443,3 +443,5 @@ What existed:
   A move reverts to its `received` snapshot as a revert does. The save before it is skipped when the bundle is still
   the checkpoint this Mac last sent or received, and taken when the machine ran past it. Retention keeps the policy's
   `keep` of each, as of the other automatic origins.
+- Point 4 is amended by [ADR-0286](0286-a-start-without-saving-changes.md) on 2026-12-26: the Snapshots view selects
+  several snapshots, which one confirmation deletes, and `osmates snapshot delete` takes several names.

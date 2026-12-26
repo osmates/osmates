@@ -315,6 +315,10 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   commands whose account and paths are arguments, never script text; a step's status decides only whether the
   creation goes on, and its words are the guest's, cut to 512 bytes
   ([ADR-0179](adr/0179-macos-template-for-xcode-work.md)).
+  A `ports/listening` answer is at most 256 sockets, each an address that parses, a port above zero and a program's name
+  of at most 64 characters, else the connection closes. The names are only shown, and no port on the Mac opens for what
+  it lists: a forward to one is a person's, or an agent's request a person answers
+  ([ADR-0285](adr/0285-listening-ports-of-a-guest.md)).
   A `trust/set` answer is one of the states its request can have, else the connection closes; it is the guest's claim
   of its trust in the credential authority, which `vm info`, `vm_info` and Machine Settings > Agents report as such,
   and a refusal's reason is the guest's words, escaped in the app ([ADR-0160](adr/0160-proxy-credentials.md)).
@@ -373,8 +377,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   over the app windows only while the worker or a launcher is the active app, and otherwise stays under the active
   app's windows. The host sends back only handles from the last list, frames it computed and fixed actions, and
   `apps/open` only an id from the last app list, which `ShellExecuteExW` opens as an apps folder item in the person's
-  session. A new app list reaches `osmatesd` at most once each 30 seconds, the latest one, so a guest that keeps
-  changing its apps does not keep `osmatesd` writing launchers. An icon reaches a launcher only as pixels `osmatesd`
+  session, or a file the person opened, by that app's handler for its type. A new app list reaches `osmatesd` at most once each 30 seconds, the latest one, so a guest that keeps
+  changing its apps does not keep `osmatesd` writing launchers. The list's file types are at most 1,024 extensions of
+  letters, digits and hyphens with 3 apps each; a launcher claims them without becoming a default. An icon reaches a launcher only as pixels `osmatesd`
   checked and draws itself; nothing decodes an image the guest made
   ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 - Left: what the replies say to people and models, which [Guest text to people and models](#guest-text-to-people-and-models)
@@ -387,7 +392,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   whose partition tables, each volume's boot sector and an ESP's root, `\EFI` and folders of `\EFI` `osmatesd` reads
   for a boot loader ([ADR-0204](adr/0204-more-linux-isos-and-installs-by-hand.md)); files a guest hands the
   Mac: folder pulls, clipboard files, files dragged out of the window ([ADR-0043](adr/0043-shared-folders.md),
-  [ADR-0045](adr/0045-clipboard.md)), writes into shares, and applied workspace patches
+  [ADR-0045](adr/0045-clipboard.md)), files open on both sides
+  ([ADR-0283](adr/0283-files-open-on-both-sides-of-a-windows-machine.md)), writes into shares, and applied workspace patches
   ([ADR-0082](adr/0082-workspaces-and-shares-on-virtualization.md)); the console log of a desktop creation's set-up
   boot, which `osmatesd` reads on from its last read at most once a second, each byte once
   ([ADR-0136](adr/0136-debian-desktop-creation-with-xfce.md)), and of the template for agents' set-up boot
@@ -420,6 +426,12 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   copy to a volume without native extended attributes, or with a path past `PATH_MAX`, is refused before anything
   moves, and its staging folder goes at any depth without recursion
   ([ADR-0129](adr/0129-quarantining-files-transferred-from-guests.md)).
+- Files open on both sides ([ADR-0283](adr/0283-files-open-on-both-sides-of-a-windows-machine.md)): a Windows app's save goes only
+  into the file the person opened with it, through the descriptor its launcher was given or at the path it had then, and
+  never over a change made on the Mac without a question. A program in the guest can ask to open a file on the Mac, and nothing opens before the
+  person answers. It is refused while no window of the machine is in front, while a question shows, for 30 seconds
+  after Don't Open, and for what the Mac runs, installs, mounts or follows elsewhere, by its extension, the Mac's type
+  of it and, in a share, its permissions. The copy is 1 GB at most and quarantined.
 - Libraries on other volumes ([ADR-0159](adr/0159-machine-libraries-on-any-volume.md)): a drive can be changed on
   another computer while it is away, so a bundle that comes back is read as any bundle is, through `config.json`'s
   versioned decoding and its checks, and only from a library OSMates recorded; a library some other drive brings is
@@ -1144,8 +1156,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 ### Launchers to `osmatesd` and the worker
 
 - What crosses: a launcher's one request to `osmatesd` on `com.osmates.OSMates.Daemon.launcher`, its machine, app id,
-  build and whether the person opened it; then, on the worker's anonymous endpoint, the launcher's window states,
-  pointer and key events, pastes, window actions and releases of surfaces. The other way, the worker's window places,
+  build, whether the person opened it and whether with files; then, on the worker's anonymous endpoint, the launcher's
+  window states, pointer and key events, pastes, window actions, releases of surfaces and the descriptors of files the
+  person opened with it ([ADR-0283](adr/0283-files-open-on-both-sides-of-a-windows-machine.md)). The other way, the worker's window places,
   titles, cursors, key answers and the display's IOSurfaces ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 - Transport: XPC: a Mach service of `osmatesd`'s job, then a session on an endpoint the worker made for that
   launcher's app, which `osmatesd` hands over.
@@ -1154,7 +1167,7 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - Process: `osmatesd` for the request; the worker for the session.
 - A crash costs the request in `osmatesd`, the machine in the worker, the app's windows in a launcher.
 - Code execution runs as the person.
-- Host memory: a message of 1 MiB at most, a paste of 32 MiB, a cursor of 256 by 256 pixels.
+- Host memory: a message of 1 MiB at most, a paste of 32 MiB, a cursor of 256 by 256 pixels, 64 descriptors.
 - Controls: the service takes any process, and `osmatesd` checks each message's sender against the code directory
   hashes of the launchers it wrote and recorded in the machine's `launchers.json`, read as last saved without waiting
   for launchers being written; any other sender's session is cancelled. A launcher is a copy of the template in
@@ -1239,7 +1252,7 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   frame.
 - Controls: the kernel's credentials of the peer, root on Linux, root or the admin group on macOS, LocalSystem or
   Administrators on Windows, an unelevated one through its linked token, never a restricted, AppContainer or
-  identification-level token; names of 1 to 100 characters without control, bidirectional or tag characters; unknown
+  identification-level token, and for `open` alone the account at the screen; names of 1 to 100 characters without control, bidirectional or tag characters; unknown
   fields refused. The command checks the other end is root's or LocalSystem's before it writes; on Windows that is
   the owning account in the pipe's security descriptor, shared by every instance. The agent always holds an
   instance, and makes the pipe anew only as
@@ -1371,8 +1384,8 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A DNS connection's frames: queries over UDP or TCP of 12 to 4,096 bytes under tags no waiting query has, at most 128 waiting; the queries themselves then go through `DNSMessage` as the filter's DNS over TCP does ([ADR-0015](adr/0015-linux-machines-from-cloud-images.md), amended) | `OSMatesGuestAgent/GuestDNSConnection.swift` (`GuestDNSFrames`) | the guest agent | worker | the machine | `dns-queries` |
 | An input connection's lights: whole 8-byte events, each a light Linux numbers turned on or off, and `SYN_REPORT` after a change ([ADR-0175](adr/0175-accelerated-linux-input-through-the-agent.md)) | `OSMatesGuestAgent/GuestInputConnection.swift` (`GuestInputLights`) | the guest agent | worker | the machine | `input-lights` |
 | The guest agent's display layout: a report names only connected ports, each once and display 0 among them, and at most 8 other outputs, at sizes and places within ±65,535, before the pointer maps by it, and the last good report stays otherwise ([ADR-0226](adr/0226-displays-extend-one-desktop.md)) | `OSMatesDomain/DesktopLayout.swift`, `OSMatesApplication/UseCases/DisplayLayoutWatch.swift` | the guest agent | worker | the machine | `display-layout` |
-| The agent's hello and replies: guest info, files, the folders and files of an account's home, processes, clipboard text and BGRA images, accessibility trees, tunnels, shares, disks, network checks, USB controllers, sessions, drags, keyboard layouts, Rosetta's registration, a macOS guest's locale, a Windows desktop's windows, Start menu apps and their icons for seamless mode | `OSMatesGuestAgent/GuestAgentChannel.swift`, `GuestAgentClient.swift`, `GuestAgentClient+HomeFiles.swift`, `ClipboardPixels.swift`; a checked tree's projections and comparison in `OSMatesDomain/AccessibilityRead.swift`, without recursion; the window list's, app list's and icon's checks in `OSMatesDomain/GuestWindowList.swift` | the guest's agent | worker | the machine | `agent-replies` |
-| A launcher's request and an app window host's messages: window states, pointer and key events, pastes, actions, releases | `OSMatesSeamlessWire/WireCoding.swift` through `JSONDecoder` into fixed `Codable` types, sizes checked before decoding; `OSMatesLaunchers` for the request | a launcher whose code directory hash `osmatesd` recorded | `osmatesd`, worker | the request; the machine | none: the senders are launchers `osmatesd` wrote and pinned by hash, and the decoder is Foundation's over OSMates' own types, which the person's command line already reaches |
+| The agent's hello and replies: guest info, files, the folders and files of an account's home, processes, clipboard text and BGRA images, accessibility trees, tunnels, shares, disks, network checks, listening ports, USB controllers, sessions, drags, keyboard layouts, Rosetta's registration, a macOS guest's locale, a Windows desktop's windows, Start menu apps, their file types and icons for the apps-only view | `OSMatesGuestAgent/GuestAgentChannel.swift`, `GuestAgentClient.swift`, `GuestAgentClient+HomeFiles.swift`, `ClipboardPixels.swift`; a checked tree's projections and comparison in `OSMatesDomain/AccessibilityRead.swift`, without recursion; the window list's, app list's and icon's checks in `OSMatesDomain/GuestWindowList.swift` | the guest's agent | worker | the machine | `agent-replies` |
+| A launcher's request and an app window host's messages: window states, pointer and key events, pastes, actions, releases, opened files | `OSMatesSeamlessWire/WireCoding.swift` through `JSONDecoder` into fixed `Codable` types, sizes checked before decoding; `OSMatesLaunchers` for the request | a launcher whose code directory hash `osmatesd` recorded | `osmatesd`, worker | the request; the machine | none: the senders are launchers `osmatesd` wrote and pinned by hash, and the decoder is Foundation's over OSMates' own types, which the person's command line already reaches |
 | The workspace stream and the patch made of it | `OSMatesDomain/WorkspaceStream.swift`, `GitPatch.swift` | the guest's agent | `osmatesd` | requests in flight | `workspace-stream` |
 | A guest's SSH host keys | `OSMatesDomain/SSH.swift`, through `SSHAccess.readHostKeys` | the guest | `osmatesd` | requests in flight | `ssh-host-key` |
 | A macOS disk's GPT and the plan to grow it | `OSMatesDomain/GUIDPartitionTable.swift` | the guest's disk | `osmatesd` | requests in flight | `gpt` |

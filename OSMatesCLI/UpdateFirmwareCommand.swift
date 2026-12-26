@@ -20,7 +20,7 @@ extension VirtualMachineCommand {
                 first. To go back, revert to the snapshot it names.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(help: "Replace the firmware without asking Windows to suspend BitLocker.")

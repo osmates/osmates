@@ -52,6 +52,8 @@ public final class LibraryModel {
 
     public enum Action: Hashable, Sendable {
         case start, shutDown, forceStop, delete, cancel, resume, create, compact
+        // A temporary copy started in the machine's place, and one kept (ADR-0286).
+        case startWithoutSaving, keep
         // Moving a machine to another volume, and opening a bundle from Finder (ADR-0159).
         case move, open
         // A disk written into a file of the person's (ADR-0147 point 8).
@@ -72,6 +74,8 @@ public final class LibraryModel {
         case makeTemplate, removeTemplate
         // A new name from the sidebar (ADR-0235).
         case rename
+        // A copy, tags, and the snapshots of several machines (ADR-0284).
+        case duplicate, tags, takeSnapshot
         // What a machine reaches cut, a part that stayed on said with why (ADR-0243).
         case isolate
         // A roaming machine's jobs, and a read of where the machines of this Mac's stores are (ADR-0260 point 23).
@@ -114,7 +118,15 @@ public final class LibraryModel {
         }
 
         public func recoverable(title: String) -> RecoverableFailure {
-            RecoverableFailure(title: title, error: error, performing: LibraryEntry.libraryActions)
+            let library = LibraryEntry.libraryActions
+            let actions =
+                switch action {
+                case .duplicate: library.union([.goAheadWhileRunning])
+                // Its Start would start the machine itself, whose changes stay.
+                case .startWithoutSaving: library.subtracting([.start, .startFromDisk, .delete])
+                default: library
+                }
+            return RecoverableFailure(title: title, error: error, performing: actions)
         }
     }
 
@@ -153,17 +165,31 @@ public final class LibraryModel {
             }
         }
     }
+    // Tags the search field holds, all of which a machine must have (ADR-0284).
+    public var searchTags: [String] = [] {
+        didSet {
+            if searchTags != oldValue {
+                dropHiddenSelection()
+            }
+        }
+    }
     // The search matches a row's words as the app shows them.
     @ObservationIgnored public var rowWords = RowWords()
+    // The one machine selected; nil with none or several, whose commands are their own (ADR-0284).
     public var selection: VirtualMachineID? {
+        get { selectedMachines.count == 1 ? selectedMachines.first : nil }
+        set { selectedMachines = newValue.map { [$0] } ?? [] }
+    }
+    public var selectedMachines: Set<VirtualMachineID> = [] {
         didSet {
-            guard selection != oldValue else { return }
-            if let selection {
+            guard selectedMachines != oldValue else { return }
+            if !selectedMachines.isEmpty {
                 destination = nil
-                if let item = item(selection), !shows(item) {
-                    searchText = ""
+                if items.contains(where: { selectedMachines.contains($0.id) && !shows($0) }) {
+                    clearSearch()
                 }
             }
+            guard selection != (oldValue.count == 1 ? oldValue.first : nil) else { return }
             selectedInfo = nil
             selectedInfoIsStale = false
             selectedSSHAddress = nil
@@ -210,7 +236,7 @@ public final class LibraryModel {
     // The address ssh dials first for the selected machine, from its guest's and the Mac's networks.
     public private(set) var selectedSSHAddress: IPv4Address?
 
-    private let service: any VirtualMachineService
+    let service: any VirtualMachineService
     let jobs: any JobService
     private let reconnections: AsyncStream<Void>
     private let ssh: SSHSetup
@@ -272,6 +298,13 @@ public final class LibraryModel {
     var putOffOffer: StoreRecoveryOffer?
     let roaming: (any RoamingService)?
     let tpm: (any TPMKeyService)?
+    // The copies being made, by their source, with the name each takes (ADR-0284).
+    public internal(set) var duplicates: [VirtualMachineID: String] = [:]
+    // What several machines are taking now, one after another, and what failed of the last (ADR-0284).
+    public internal(set) var togetherProgress: TogetherProgress?
+    public var togetherFailure: TogetherFailure?
+    // The machines New Tag… names a tag for.
+    public var newTagMachines: [VirtualMachineID] = []
     // The volumes osmatesd lists, attached or not.
     public private(set) var volumes: [MachineVolume] = []
     // The machines whose disc changes from here now, and the check of a chosen file before it is sent (ADR-0152).
@@ -328,12 +361,19 @@ public final class LibraryModel {
     }
 
     private func shows(_ item: LibraryEntry) -> Bool {
-        item.matches(searchText, statusText: rowWords.status, systemText: rowWords.system)
+        searchTags.allSatisfy(item.has(tag:))
+            && item.matches(searchText, statusText: rowWords.status, systemText: rowWords.system)
+    }
+
+    public func clearSearch() {
+        searchText = ""
+        searchTags = []
     }
 
     private func dropHiddenSelection() {
-        if let item = selectedItem, !shows(item) {
-            selection = nil
+        let hidden = items.filter { selectedMachines.contains($0.id) && !shows($0) }.map(\.id)
+        if !hidden.isEmpty {
+            selectedMachines.subtract(hidden)
         }
     }
 
@@ -533,6 +573,7 @@ public final class LibraryModel {
             }
             item.roam = roams[item.id]
             item.export = exports[item.id]
+            item.isDuplicating = duplicates[item.id] != nil
             item.network = guestNetworks[item.id]
             item.microphone = microphones[item.id]
             return item
@@ -570,8 +611,8 @@ public final class LibraryModel {
         keepImportSources()
         let ids = Set(items.map(\.id))
         thumbnails = thumbnails.filter { ids.contains($0.key) }
-        if let selection, !ids.contains(selection) {
-            self.selection = nil
+        if !selectedMachines.isSubset(of: ids) {
+            selectedMachines.formIntersection(ids)
         } else if let selected = selectedItem, selected.state != selectedBefore?.state {
             refreshSelectedInfo()
         }
@@ -762,6 +803,46 @@ public final class LibraryModel {
         await start(item, options: StartOptions(inRecovery: true))
     }
 
+    // Followed as a job: a copy that didn't start is deleted, and only the job tells why (ADR-0286).
+    public func startWithoutSaving(_ item: LibraryEntry) async {
+        guard item.canStartWithoutSaving else { return }
+        do {
+            let job = try await jobs.startJob(
+                .startMachine(
+                    name: item.id.description, readiness: .running, options: StartOptions(discardsChanges: true)))
+            let ended = try await end(of: job)
+            if let failure = ended.failure { throw failure }
+            guard case .started(let copy, _, _)? = ended.result else { return }
+            if item.hasDisplay {
+                windowsToShow.insert(copy.id)
+            }
+            try await reloadListing()
+            if selection == item.id, self.item(copy.id) != nil {
+                selection = copy.id
+            }
+        } catch {
+            fail(.startWithoutSaving, item, error)
+        }
+    }
+
+    private func end(of started: JobStatus) async throws -> JobStatus {
+        var status = started
+        while !status.state.isFinal {
+            status = try await jobs.job(started.id, waiting: timing.creationPoll)
+        }
+        return status
+    }
+
+    public func keep(_ item: LibraryEntry) async {
+        guard item.canKeep else { return }
+        do {
+            _ = try await service.change(.keep, of: item.id.description)
+            try await reloadListing()
+        } catch {
+            fail(.keep, item, error)
+        }
+    }
+
     // A start that waits in line opens its window in the background, when its turn comes (ADR-0074, ADR-0104). By ID:
     // the listing may still have a name the machine gave up since.
     private func start(_ item: LibraryEntry, options: StartOptions) async {
@@ -856,6 +937,8 @@ public final class LibraryModel {
             }
         case .authorize(_, .recoveryKey):
             recoveryKeyRequest = item?.id
+        case .goAheadWhileRunning(_, .clone(let name, let tpm)):
+            if let item { await duplicate(item, as: name, tpm: tpm, force: true) }
         // The view chooses the disc for Insert Disc…, and asks before a new TPM.
         case .shutDown, .signIn, .setPassword, .snapshotWithoutMemory, .pushWorkspace, .listImages, .openLoginItems,
             .captureScreen, .insertDisc, .accountSettings, .updateFirmwareWithoutAgent, .revert, .compactDisk,
@@ -1807,7 +1890,7 @@ public final class LibraryModel {
         }
     }
 
-    private func fail(_ action: Action, _ item: LibraryEntry, _ error: any Error) {
+    func fail(_ action: Action, _ item: LibraryEntry, _ error: any Error) {
         report(action, machine: item.name, error: error)
     }
 }

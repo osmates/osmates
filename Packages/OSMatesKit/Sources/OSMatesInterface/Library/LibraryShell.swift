@@ -1,3 +1,4 @@
+import OSMatesApplication
 import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
@@ -6,12 +7,14 @@ import SwiftUI
 // background service's buttons through `BackgroundServiceHandlers` (ADR-0232).
 public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     @Environment(\.libraryHandlers) private var handlers
-    @Binding private var selection: SidebarItem?
+    @Binding private var selection: Set<SidebarItem>
     @Binding private var machineView: LibraryNavigation.MachineView
     @Binding private var isInspectorShown: Bool
     @Binding private var columns: NavigationSplitViewVisibility
     @Binding private var search: String
+    @Binding private var searchTags: [String]
     @FocusState private var searchFocused: Bool
+    private let suggestedTags: [String]
     private let sections: LibrarySections
     private let detail: LibraryDetail
     private let unavailable: LibraryUnavailable
@@ -19,10 +22,11 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     private let updatePending: () -> UpdatePending
 
     public init(
-        selection: Binding<SidebarItem?>, machineView: Binding<LibraryNavigation.MachineView>,
+        selection: Binding<Set<SidebarItem>>, machineView: Binding<LibraryNavigation.MachineView>,
         isInspectorShown: Binding<Bool> = .constant(true),
         columns: Binding<NavigationSplitViewVisibility> = .constant(.automatic),
-        sections: LibrarySections, detail: LibraryDetail, search: Binding<String>, unavailable: LibraryUnavailable,
+        sections: LibrarySections, detail: LibraryDetail, search: Binding<String>,
+        searchTags: Binding<[String]> = .constant([]), suggestedTags: [String] = [], unavailable: LibraryUnavailable,
         @ViewBuilder destination: @escaping (LibraryDetail) -> Destination,
         @ViewBuilder updatePending: @escaping () -> UpdatePending
     ) {
@@ -33,6 +37,8 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         self.sections = sections
         self.detail = detail
         _search = search
+        _searchTags = searchTags
+        self.suggestedTags = suggestedTags
         self.unavailable = unavailable
         self.destination = destination
         self.updatePending = updatePending
@@ -48,8 +54,15 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         .navigationSubtitle(subtitle)
         .toolbar(removing: titlesItself ? .title : nil)
         .searchable(
-            text: $search, placement: .toolbar, prompt: Text(verbatim: LibraryWords.searchPrompt(scope))
-        )
+            text: $search, tokens: tokens, suggestedTokens: .constant(suggestions), placement: .toolbar,
+            prompt: Text(verbatim: LibraryWords.searchPrompt(scope))
+        ) { tag in
+            Label {
+                Text(verbatim: tag.name)
+            } icon: {
+                Image(systemName: MachineAction.tags.symbolName)
+            }
+        }
         .searchFocused($searchFocused)
         .focusedSceneValue(\.find, FindAction { searchFocused = true })
         .toolbar { toolbar }
@@ -59,6 +72,16 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
                 columns = .all
             }
         }
+    }
+
+    // Tags are the machines' alone; another scope's search has none.
+    private var tokens: Binding<[SearchTag]> {
+        guard scope == .machines else { return .constant([]) }
+        return Binding(get: { searchTags.map(SearchTag.init) }, set: { searchTags = $0.map(\.name) })
+    }
+
+    private var suggestions: [SearchTag] {
+        scope == .machines ? suggestedTags.map(SearchTag.init) : []
     }
 
     @ViewBuilder private var detailView: some View {
@@ -76,6 +99,9 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
                 .plainToolbar()
         case .machine, .creation, .destination:
             destination(detail)
+        case .machines(let entries):
+            SeveralMachinesView(entries: entries)
+                .focusedValue(\.libraryFocusArea, .overview)
         case .remoteMac(let mac):
             RemoteMacDetail(mac: mac)
         case .noMachines:
@@ -95,8 +121,10 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
             }
             .plainToolbar()
         case .noResults:
-            ContentUnavailableView.search(text: search)
-                .plainToolbar()
+            Group {
+                if search.isEmpty { ContentUnavailableView.search } else { ContentUnavailableView.search(text: search) }
+            }
+            .plainToolbar()
         case .noSelection:
             ContentUnavailableView(LibraryWords.noMachineSelected, systemImage: "sidebar.left")
                 .plainToolbar()
@@ -159,13 +187,13 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     // A machine's page leads with its name and state.
     private var titlesItself: Bool {
         switch detail {
-        case .machine(_, .overview), .creation, .noMachines: true
+        case .machine(_, .overview), .creation, .machines, .noMachines: true
         default: false
         }
     }
 
     private var scope: SidebarItem.Scope {
-        selection?.scope ?? .machines
+        selection.count == 1 ? selection.first?.scope ?? .machines : .machines
     }
 
     private var title: String {
@@ -173,6 +201,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         case .machine(let entry, _), .creation(let entry): entry.name
         case .destination(let item): LibraryWords.title(of: item) ?? ""
         case .remoteMac(let mac): mac.name
+        case .machines(let entries): SeveralWords.selected(entries.count)
         default: "OSMates"
         }
     }

@@ -30,20 +30,24 @@ guest is untrusted: it must not outlast a limit, nor have another machine suspen
    | a lease the person paused, or one longer than the default | `osmatesd` |
    | a view on another device | `osmatesd` |
    | an open window; one only an agent's start opened, while some of it shows on a screen | the worker |
+   | an app's window in the apps-only view ([ADR-0249](0249-windows-apps-in-mac-windows.md)) | the worker |
    | an open connection of a forward or of ssh | the worker |
    | a program started through OSMates that still runs | the worker, from the guest agent |
    | a recording, the Mac's microphone or camera in use | the worker |
 
-   The minutes count from the last use on a clock that stands still while the Mac sleeps, and begin again with
-   `osmatesd`. A worker that gives no answer leaves its machine in use. `osmatesd` asks itself again as the last step
-   before the suspend.
+   A look at the guest's ports ([ADR-0285](0285-listening-ports-of-a-guest.md)) is no use, nor is a forward nobody
+   connects to, whether it was made with the machine or later. The minutes count from the last use on a clock that
+   stands still while the Mac sleeps, and begin again with `osmatesd`. A worker that gives no answer leaves its machine
+   in use. `osmatesd` asks itself again as the last step before the suspend.
 2. **What can't suspend goes on.** One event a run says why, and it is tried again after as many minutes. It is never
    stopped instead.
-3. **It comes back by itself.** `config.json` keeps which suspension was `osmatesd`'s own. An agent's call that needs the
-   guest or its screen resumes that one without a window, with the permission a start needs, and goes on. A list, a
-   description, events, logs and thumbnails don't. A machine the person or an agent suspended stays suspended (ADR-0064).
+3. **It comes back by itself.** `config.json` keeps which suspension was `osmatesd`'s own. An agent's call that needs
+   the guest or its screen resumes that one without a window, with the permission a start needs, and goes on. A list, a
+   description, events, logs, ports and thumbnails don't. A machine the person or an agent suspended stays suspended
+   (ADR-0064).
 4. **The time limit is set once.** `time_limit_hours`, 1 to 720, goes with an agent's `vm_create` or `vm_clone`, and
-   without it there is none. No request adds or moves one later. A clone, an image and an export don't take it along.
+   without it there is none. No request adds or moves one later. A duplicate, a clone, the temporary copy of a start
+   without saving ([ADR-0286](0286-a-start-without-saving-changes.md)), an image and an export don't take it along.
 5. **Counted, not dated.** The hours count on the Mac's continuous clock, sleep included, in `time-limits.json` beside
    `osmatesd`'s other records. A restarted `osmatesd` adds what the clock moved. A clock behind its record means the Mac
    restarted, and then only the new boot's time counts. The date changes nothing. A lost record counts from zero.
@@ -52,14 +56,16 @@ guest is untrusted: it must not outlast a limit, nor have another machine suspen
    one stays suspended. The person gets a notification, the trail an entry, and agents can't use the machine again.
 7. **Deleted a day later,** once the Mac was awake for 24 more hours, and only if all of this holds:
    - an agent made it, with the limit, so no machine from before this version is touched;
-   - no person used it since: a change or a start they or their paired device asked for, its window opened from the
-     library, a click, a key or a menu command in its window. The first of these removes the limit for good, before the
-     request acts;
+   - no person used it since. Use is a start or a change they or their paired device asked for, a tag included; a
+     duplicate or a temporary copy of it; its unfinished creation resumed; its window opened from the library; an app or
+     a Mac file opened through its launcher; a click, a key or a menu command in its window. The first of these removes
+     the limit for good, before the request acts. A launcher the view opened for a window the guest made isn't theirs;
    - every run of it is accounted for. A start marks the machine, and only the worker's last report that nobody used the
      window clears the mark. After a crash the mark stays, and so does the machine, turned off;
    - it is off, not busy, no template, not roaming, and holds no workspace.
 
-   `osmatesd` checks for a person's use once more after its last wait. A temporary machine goes as it stops, as always.
+   `osmatesd` checks for a person's use once more after its last wait. A temporary machine goes as it stops, as always,
+   and Keep This Machine removes the limit in the same write that makes it stay.
 8. **The person sees it.** Machine Settings has Suspend When Idle, and for a limited machine the time left and Keep This
    Machine. `osmates vm set` has `--suspend-when-idle` and `--no-time-limit`. Both are free.
 9. **Updates.** While `osmatesd` drains, nothing is suspended, stopped or deleted, and the next one goes on. An

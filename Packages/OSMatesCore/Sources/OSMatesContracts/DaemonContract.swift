@@ -184,7 +184,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case remoteViewEnded(UUID, RemoteViewEnd, worker: Int32, machine: VirtualMachineID)
     // The guest's apps, an icon osmatesd asked for, and a launcher to open, from the machine's worker (ADR-0249 points
     // 12 and 13).
-    case launcherApps(machine: VirtualMachineID, apps: [GuestApp], digest: String)
+    case launcherApps(machine: VirtualMachineID, list: GuestAppList)
     case launcherIcon(machine: VirtualMachineID, icon: String, pixels: Data)
     case openLauncher(machine: VirtualMachineID, app: String)
 
@@ -647,7 +647,7 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case waitForWindowsBoot(timeout: Duration)
     // A Windows machine's apps in Mac windows of their own; the endpoint's reply carries it as its attachment (ADR-0249
     // points 2 and 13).
-    case setSeamless(on: Bool, opening: String?)
+    case setSeamless(on: Bool, opening: SeamlessOpening?)
     case seamlessState
     case seamlessEndpoint(app: String?, opened: Bool)
 }

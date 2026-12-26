@@ -1,6 +1,7 @@
-// Which apps folder items `apps/list` lists, in what order, its digest, and icon pixels as the host takes them.
+// Which apps folder items `apps/list` lists, in what order, which file types they open, its digest, and icon pixels as
+// the host takes them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -10,6 +11,10 @@ use crate::identity::hex;
 
 pub const MAX_APPS: usize = 512;
 pub const MAX_NAME_UNITS: usize = 128;
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const MAX_TYPES: usize = 1024;
+pub const MAX_TYPE_APPS: usize = 3;
+pub const MAX_EXTENSION: usize = 16;
 const SIDE: usize = ICON_SIDE as usize;
 
 // Fields in the order of their names, so the digest is of JSON with sorted keys and no spaces.
@@ -20,21 +25,39 @@ pub struct App {
     pub name: String,
 }
 
+// The apps of the list, by their places in it, that Windows suggests for a file type, its default first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FileType {
+    pub apps: Vec<usize>,
+    pub extension: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppList {
     pub digest: String,
     pub apps: Vec<App>,
+    // None until the shell thread has read them, which takes longer than the apps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub types: Option<Vec<FileType>>,
     // The program each shortcut that carries its own id points at, with that id, for the windows of its process.
     #[serde(skip)]
     pub targets: Vec<(String, String)>,
 }
 
 impl AppList {
-    pub fn new(apps: Vec<App>, targets: Vec<(String, String)>) -> AppList {
-        let canonical = serde_json::to_vec(&apps).expect("apps always serialise");
+    pub fn new(
+        apps: Vec<App>,
+        types: Option<Vec<FileType>>,
+        targets: Vec<(String, String)>,
+    ) -> AppList {
+        let mut canonical = serde_json::to_vec(&apps).expect("apps always serialise");
+        if let Some(types) = &types {
+            canonical.extend(serde_json::to_vec(types).expect("types always serialise"));
+        }
         AppList {
             digest: hex(&Sha256::digest(canonical)),
             apps,
+            types,
             targets,
         }
     }
@@ -42,6 +65,62 @@ impl AppList {
     pub fn has(&self, id: &str) -> bool {
         self.apps.iter().any(|app| app.id == id)
     }
+}
+
+// A handler of a file type, as the shell names it: a program's path, or a packaged app's id.
+#[derive(Debug, Clone, Default)]
+pub struct Handler {
+    pub id: Option<String>,
+    pub name: Option<String>,
+}
+
+// The apps of the list by their ids and their programs, whatever the case.
+#[derive(Debug, Clone, Default)]
+pub struct Programs(HashMap<String, usize>);
+
+impl Programs {
+    // Two shortcuts to one program: the first of the list is the program's app.
+    pub fn new(apps: impl IntoIterator<Item = (String, Option<String>)>) -> Programs {
+        let mut programs = HashMap::new();
+        for (index, (id, program)) in apps.into_iter().enumerate() {
+            programs.entry(id.to_lowercase()).or_insert(index);
+            if let Some(program) = program {
+                programs.entry(program.to_lowercase()).or_insert(index);
+            }
+        }
+        Programs(programs)
+    }
+
+    pub fn app(&self, handler: &Handler) -> Option<usize> {
+        [&handler.id, &handler.name]
+            .into_iter()
+            .flatten()
+            .find_map(|name| self.0.get(&name.to_lowercase()).copied())
+    }
+}
+
+// Without its dot, as the host takes it: an extension with other characters is left out.
+pub fn extension(text: &str) -> Option<String> {
+    let extension = text.strip_prefix('.')?.to_ascii_lowercase();
+    ((1..=MAX_EXTENSION).contains(&extension.len())
+        && extension
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
+    .then_some(extension)
+}
+
+pub fn file_type(
+    extension: String,
+    default: Option<usize>,
+    suggested: impl IntoIterator<Item = usize>,
+) -> Option<FileType> {
+    let mut apps: Vec<usize> = Vec::new();
+    for app in default.into_iter().chain(suggested) {
+        if apps.len() < MAX_TYPE_APPS && !apps.contains(&app) {
+            apps.push(app);
+        }
+    }
+    (!apps.is_empty()).then_some(FileType { apps, extension })
 }
 
 // An item of the apps folder, with what draws its icon.
@@ -237,7 +316,7 @@ mod tests {
             id: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App".into(),
             name: "Notepad".into(),
         }];
-        let list = AppList::new(apps.clone(), vec![(r"C:\x.exe".into(), "x".into())]);
+        let list = AppList::new(apps.clone(), None, vec![(r"C:\x.exe".into(), "x".into())]);
         let canonical = format!(
             r#"[{{"icon":"{}","id":"Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","name":"Notepad"}}]"#,
             apps[0].icon
@@ -248,7 +327,17 @@ mod tests {
         assert!(!list.has("Notepad"));
         let mut renamed = apps;
         renamed[0].name = "Editor".into();
-        assert_ne!(AppList::new(renamed, Vec::new()).digest, list.digest);
+        assert_ne!(
+            AppList::new(renamed.clone(), None, Vec::new()).digest,
+            list.digest
+        );
+        let types = file_type("txt".into(), None, [0]).map(|kind| vec![kind]);
+        let typed = AppList::new(renamed.clone(), types, Vec::new());
+        assert_ne!(typed.digest, AppList::new(renamed, None, Vec::new()).digest);
+        assert_eq!(
+            serde_json::to_value(&typed).unwrap()["types"],
+            serde_json::json!([{ "apps": [0], "extension": "txt" }])
+        );
         assert_eq!(
             serde_json::to_value(&list).unwrap()["apps"][0]["icon"],
             serde_json::json!(list.apps[0].icon)
@@ -258,6 +347,51 @@ mod tests {
             answer.as_object().unwrap().keys().collect::<Vec<_>>(),
             ["apps", "digest"]
         );
+    }
+
+    #[test]
+    fn a_file_type_names_the_default_app_first_and_three_at_most() {
+        let kind = |default, suggested: &[usize]| {
+            file_type("txt".into(), default, suggested.iter().copied()).map(|kind| kind.apps)
+        };
+        assert_eq!(kind(Some(4), &[1, 4, 2, 3]), Some(vec![4, 1, 2]));
+        assert_eq!(kind(None, &[1, 1]), Some(vec![1]));
+        assert_eq!(kind(None, &[]), None);
+        assert_eq!(extension(".TXT").as_deref(), Some("txt"));
+        assert_eq!(extension(".7z").as_deref(), Some("7z"));
+        for refused in [
+            "txt",
+            ".",
+            ".c++",
+            ".a b",
+            ".x.y",
+            ".12345678901234567",
+            ".é",
+        ] {
+            assert_eq!(extension(refused), None, "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_handler_is_the_app_of_its_id_or_its_program() {
+        let notepad = "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App";
+        let excel = r"C:\Program Files\Microsoft Office\EXCEL.EXE";
+        let programs = Programs::new([
+            (notepad.to_string(), None),
+            ("Microsoft.Office.EXCEL.EXE.15".into(), Some(excel.into())),
+            ("Excel in safe mode".into(), Some(excel.into())),
+        ]);
+        let app = |id: Option<&str>, name: Option<&str>| {
+            programs.app(&Handler {
+                id: id.map(str::to_string),
+                name: name.map(str::to_string),
+            })
+        };
+        assert_eq!(app(None, Some(&excel.to_lowercase())), Some(1));
+        assert_eq!(app(Some(notepad), Some("Notepad")), Some(0));
+        assert_eq!(app(None, Some(notepad)), Some(0));
+        assert_eq!(app(None, Some(r"C:\other.exe")), None);
+        assert_eq!(app(None, None), None);
     }
 
     fn pixel(icon: &[u8], x: usize, y: usize) -> [u8; 4] {

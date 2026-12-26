@@ -61,7 +61,7 @@ struct LibraryCommands: Commands {
             if let remoteMachine {
                 RemoteMachineMenuItems(model: remoteMachine)
             } else {
-                MachineActionItems(selected, in: .machineMenu)
+                MachineActionItems(library?.model.selectedItems ?? [], in: .machineMenu)
                     .environment(\.libraryHandlers, library?.handlers ?? LibraryHandlers(isAvailable: false))
             }
         }
@@ -97,9 +97,9 @@ struct LibraryPerformer {
     func perform(_ action: MachineAction, on entry: LibraryEntry) {
         switch action {
         case .start, .startWithBasicDisplay, .startInRecovery, .resume, .pause, .suspend, .shutDown, .restart,
-            .cancelStart,
-            .showWindow, .openTerminal, .openVSCode, .takeControl, .resumeAgent, .endAgentSession:
+            .cancelStart, .keep, .showWindow, .openTerminal, .openVSCode, .takeControl, .resumeAgent, .endAgentSession:
             Task { await run(action, on: entry) }
+        case .startWithoutSaving: Task { await Confirmation.startWithoutSaving(entry, in: model) }
         case .forceStop: Task { await Confirmation.forceStop(entry, in: model) }
         case .undoAgentSession:
             guard let info = model.selectedInfo, info.status.id == entry.id, let snapshot = info.sessionSnapshot
@@ -120,6 +120,8 @@ struct LibraryPerformer {
         case .exportDisk: ExportDiskPanel.run(for: entry, in: model)
         case .moveToVolume: requests.requestMoveSheet(of: entry.id)
         case .rename: model.beginRenaming(entry)
+        case .duplicate: Task { await Confirmation.duplicate(entry, in: model) }
+        case .tags: model.newTagMachines = [entry.id]
         case .updateMacOS: requests.requestUpdateMacOSSheet(of: entry.id)
         case .showInFinder:
             if let bundle = entry.bundle {
@@ -142,11 +144,22 @@ struct LibraryPerformer {
         }
     }
 
+    func perform(_ action: MachineAction, on entries: [LibraryEntry]) {
+        Task {
+            if action == .delete {
+                await Confirmation.delete(entries, in: model)
+            } else {
+                await model.perform(action, on: entries)
+            }
+        }
+    }
+
     private func run(_ action: MachineAction, on entry: LibraryEntry) async {
         switch action {
         case .start: await model.start(entry)
         case .startWithBasicDisplay: await model.startWithBasicDisplay(entry)
         case .startInRecovery: await model.startInRecovery(entry)
+        case .keep: await model.keep(entry)
         // A suspended machine resumes from its saved memory as a start does (ADR-0064).
         case .resume where entry.isSuspended: await model.start(entry)
         case .resume: await model.resumeMachine(entry)

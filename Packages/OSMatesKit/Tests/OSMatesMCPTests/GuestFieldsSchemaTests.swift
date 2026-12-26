@@ -14,11 +14,12 @@ import Testing
         case "guestInfo": (GuestInfo.self, GuestFields.guestInfo)
         case "readiness": (GuestReadiness.self, GuestFields.readiness)
         case "configuration": (MachineDetails.self, GuestFields.configuration)
+        case "listeningPorts": (ListeningPorts.self, GuestFields.listeningPorts)
         default: (SnapshotRecord.self, GuestFields.snapshot + GuestFields.guestSnapshot)
         }
     }
 
-    @Test(arguments: ["machineInfo", "event", "guestInfo", "readiness", "configuration", "snapshot"])
+    @Test(arguments: ["machineInfo", "event", "guestInfo", "readiness", "configuration", "listeningPorts", "snapshot"])
     func everyPathReachesAString(_ name: String) throws {
         let (type, paths) = Self.fields(name)
         let types = TypeSchema(context: .mcp)

@@ -21,7 +21,7 @@ extension VirtualMachineCommand {
                 $ osmates vm isolate dev --keep-allowlist
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(help: "Keep the machine's allowed destinations rather than blocking its network.")

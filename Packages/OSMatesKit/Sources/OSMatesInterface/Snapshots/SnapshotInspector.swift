@@ -3,10 +3,12 @@ import OSMatesDomain
 import OSMatesPresentation
 import SwiftUI
 
-// The chosen snapshot's screen, contents, Keep, size and what a revert to it does, caveat included (ADR-0155 point 10).
+// The chosen snapshot's screen, contents, Keep, size and what a revert to it does, caveat included (ADR-0155 point 10),
+// or how many are chosen and what deleting them frees.
 struct SnapshotInspector: View {
     let model: SnapshotsModel
     let revert: (SnapshotDetails) -> Void
+    let delete: ([SnapshotDetails]) -> Void
 
     var body: some View {
         if let details = model.selected {
@@ -66,6 +68,19 @@ struct SnapshotInspector: View {
             }
             .formStyle(.grouped)
             .accessibilityIdentifier("snapshots.inspector.details")
+        } else if model.selectedRows.count > 1 {
+            let chosen = model.selectedRows
+            ContentUnavailableView {
+                Label(SnapshotWords.selected(chosen.count), systemImage: "clock.arrow.circlepath")
+            } description: {
+                if let freed = SnapshotWords.freed(by: chosen) {
+                    Text(verbatim: freed)
+                }
+            } actions: {
+                Button(SnapshotWords.deleteTitle(chosen.count)) { delete(chosen) }
+                    .accessibilityIdentifier("snapshots.inspector.delete")
+            }
+            .accessibilityIdentifier("snapshots.inspector.several")
         } else {
             ContentUnavailableView(
                 String(localized: "No Snapshot Selected", bundle: .module), systemImage: "clock.arrow.circlepath")

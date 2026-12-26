@@ -63,6 +63,8 @@ public struct MachineReport: Hashable, Sendable {
     // The units of the desktop's layout its agent reported, nil before one: logical where the desktop scales each
     // display, pixels on X11, which has one scale, so that each display's window asks at its own (ADR-0226).
     public var desktopUnits: DesktopLayout.Units?
+    // The library deletes the machine when it stops (ADR-0286).
+    public var isTemporary = false
     // A name osmatesd gave the machine while it runs, which its windows' titles take at once (ADR-0235).
     public var name: String?
 

@@ -58,7 +58,7 @@ extension SnapshotsModelTests {
             of: "dev", named: "before", includingMemory: false, force: true)
         #expect(await model.load())
 
-        await model.delete(snapshot)
+        await model.delete([snapshot.id])
 
         let failure = try #require(model.failure)
         #expect(failure.action == .delete && names(model).contains("before"))
@@ -66,9 +66,32 @@ extension SnapshotsModelTests {
         #expect(anyway == .goAheadWhileRunning(machine: "dev", .deleteSnapshot(snapshot.id.uuidString)))
         model.failure = nil
 
-        await model.perform(anyway)
+        await model.perform(anyway, for: failure)
 
         #expect(model.failure == nil && !names(model).contains("before"))
+    }
+
+    // One question for all of them: the first refusal stops, and going ahead deletes the rest (ADR-0286).
+    @Test func deletesEverySnapshotAnywayOnceAsked() async throws {
+        let (_, model) = try await runningWindowsOnAStallingDisk()
+        var snapshots: [SnapshotRecord] = []
+        for name in ["one", "two", "three"] {
+            snapshots.append(
+                try await supervisor.createSnapshot(of: "dev", named: name, includingMemory: false, force: true))
+        }
+        #expect(await model.load())
+
+        await model.delete(snapshots.map(\.id))
+
+        let failure = try #require(model.failure)
+        #expect(failure.together?.waiting == snapshots.map(\.id))
+        #expect(Set(names(model)).isSuperset(of: ["one", "two", "three"]))
+        let anyway = try #require(model.actions(of: failure).last)
+        model.failure = nil
+
+        await model.perform(anyway, for: failure)
+
+        #expect(model.failure == nil && Set(names(model)).isDisjoint(with: ["one", "two", "three"]))
     }
 
     // The compaction starts only once Windows is off.

@@ -18,7 +18,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             Create.self, Import.self, Export.self, Clone.self, Rename.self, MoveTo.self, Volumes.self, Start.self,
             List.self,
             Info.self, Settings.self,
-            Disc.self, USB.self, RemountShares.self,
+            Disc.self, USB.self, Ports.self, RemountShares.self,
             Suspend.self,
             Stop.self, Restart.self, Pause.self, Resume.self, Control.self, UndoSession.self, Delete.self,
             Compact.self, UpdateMacOS.self, UpdateFirmware.self, Authorize.self, Egress.self, Isolate.self,
@@ -45,10 +45,15 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 --recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run \
                 there, and its next start boots macOS.
 
+                --discard-changes starts a temporary copy in the machine's place. It is deleted when it stops, with \
+                everything done in it, and the machine is as it was. Files in shared folders are the Mac's own, so \
+                changes to them stay. osmates vm set --keep keeps the copy.
+
                 Start, stop and suspend: https://osmates.com/docs/power
 
                 Examples:
                 $ osmates vm start dev --wait agent
+                $ osmates vm start dev --discard-changes
                 $ osmates vm start win --no-window
                 $ osmates vm start mac --recovery
                 """)
@@ -59,7 +64,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
 
         @Argument(
             help: "A machine's name, host name or identifier, or the path of a VirtualMachineSpec JSON file.",
-            completion: .file(extensions: ["json"]))
+            completion: .names(.machines))
         var machine: String
 
         @Option(
@@ -97,7 +102,16 @@ struct VirtualMachineCommand: AsyncParsableCommand {
         @Flag(help: "Start a shut-down macOS machine once in macOS Recovery.")
         var recovery = false
 
+        @Flag(help: "Start a temporary copy, which is deleted with its changes when it stops.")
+        var discardChanges = false
+
         func validate() throws {
+            if discardChanges, queue {
+                throw ValidationError("A start without saving changes doesn't wait in line.")
+            }
+            if discardChanges, installDrivers {
+                throw ValidationError("A start without saving changes installs no drivers.")
+            }
             if basicDisplay, installDrivers {
                 throw ValidationError("A start on the basic display installs no drivers.")
             }
@@ -118,6 +132,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 throw ValidationError(
                     "--recovery starts a library machine; set the spec file's macOS boot startsInRecovery instead.")
             }
+            if discardChanges {
+                throw ValidationError("--discard-changes starts a library machine's copy.")
+            }
             if noWindow {
                 throw ValidationError("--no-window starts a machine by its name.")
             }
@@ -137,7 +154,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             let service = makeService()
             let options = StartOptions(
                 opensWindow: !noWindow, withoutNetwork: noNetwork, queue: queue, basicDisplay: basicDisplay,
-                installsDrivers: installDrivers, inRecovery: recovery)
+                installsDrivers: installDrivers, inRecovery: recovery, discardsChanges: discardChanges)
             if machine.hasSuffix(".json") {
                 let spec = try JSONDecoder().decode(
                     VirtualMachineSpec.self, from: Data(contentsOf: URL(filePath: machine)))
@@ -145,9 +162,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 printNow("Starting \(started.name) (\(started.id)).")
                 return
             }
-            // osmatesd refuses a suspended machine's start in macOS Recovery.
+            // osmatesd refuses a suspended machine's start in macOS Recovery or without saving changes.
             let suspended = try await service.virtualMachines().first {
-                $0.state == .suspended && !recovery && MachineReference(machine).names($0)
+                $0.state == .suspended && !recovery && !discardChanges && MachineReference(machine).names($0)
             }
             let starting = suspended.map { status in
                 "Resuming \(status.name) from memory " + (status.suspension.map { "\($0.summary)" } ?? "saved") + "."
@@ -171,6 +188,9 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 return
             }
             printNow("\(status.name) is \(VirtualMachineToolbox.state(of: status))\(inRecovery).")
+            if discardChanges {
+                printNow("It is deleted with its changes when it stops.")
+            }
             if let guest {
                 printNow("Its agent answers: \(guest.operatingSystem), \(addresses(of: guest)).")
             }
@@ -191,10 +211,16 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 shared and host-only networks, the machines on each and whether it runs.
                 """)
 
+        @Option(
+            help: "Only the machines with this tag; repeat for those that have every one.",
+            transform: MachineTag.argument)
+        var tag: [String] = []
+
         @OptionGroup var output: OutputOptions<LibraryListing>
 
         func run() async throws {
-            let listing = try await makeService().library(includingSpace: true)
+            let all = try await makeService().library(includingSpace: true)
+            let listing = tag.isEmpty ? all : all.tagged(tag)
             if output.json {
                 try output.printJSON(listing)
                 return
@@ -218,9 +244,11 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 let space = Self.space(of: machine).map { "  \($0)" } ?? ""
                 let volume = machine.volume.map { "  (on \($0))" } ?? ""
                 let template = machine.configuration?.isTemplate == true ? "  (template)" : ""
+                let tags = machine.configuration?.tags.map { "  (tagged \($0.joined(separator: ", ")))" } ?? ""
                 let named = machine.configuration.map(MachineNameArguments.named) ?? status.name
                 print(
-                    "\(status.id)  \(state)  \(named)\(space)\(template)\(volume)\(reason)\(compaction)\(control)")
+                    "\(status.id)  \(state)  \(named)\(space)\(template)\(tags)\(volume)\(reason)\(compaction)\(control)"
+                )
             }
             for creation in listing.creations {
                 switch creation.state {
@@ -254,7 +282,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 + "accessibility features, screen, snapshots, the space its disk, its bundle and each snapshot take, "
                 + "how busy a machine on the OSMates engine is and how much memory OSMates takes for it.")
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machinesAndTemplates))
         var machine: String
 
         @OptionGroup var output: OutputOptions<MachineInfo>
@@ -299,7 +327,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 $ osmates vm stop dev --force
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(
@@ -357,7 +385,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 controller cannot be suspended.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<VirtualMachineStatus>
@@ -390,7 +418,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 guest uses the mount point. Windows keeps its drive.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         func run() async throws {
@@ -411,7 +439,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 crash-consistent. The machine's window pauses and resumes it too.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         func run() async throws {
@@ -430,7 +458,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 machine its host holds, as for a full volume, resumes by itself once the host can go on.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         func run() async throws {
@@ -450,7 +478,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 session on the machine, and every agent asks you again before it uses it.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         enum Change: String, EnumerableFlag {
@@ -499,7 +527,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 about that one.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(help: "Do not ask first.")
@@ -560,7 +588,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 screen is locked: pass --locked when it shows the lock screen.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(help: "The screen shows the lock screen, for a guest that cannot tell.")
@@ -580,7 +608,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             abstract: "Keep a new password for a macOS or Windows machine's account, read from standard input.",
             discussion: "Change the password in the guest as well; this only tells OSMates, for `vm sign-in`.")
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         func run() async throws {
@@ -601,7 +629,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
                 read by the machine's identifier after the machine is deleted, as a throwaway run's, for 14 days.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Option(help: "console, worker, events or egress.")

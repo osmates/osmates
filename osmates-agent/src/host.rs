@@ -8,6 +8,8 @@ pub mod command;
 pub mod listen_unix;
 #[cfg(any(windows, test))]
 pub mod listen_windows;
+#[cfg(any(windows, test))]
+pub mod open;
 
 use std::collections::HashSet;
 use std::hash::{BuildHasher, Hasher, RandomState};
@@ -18,6 +20,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::protocol::RpcError;
+#[cfg(any(windows, test))]
+pub use osmates_agent::host_request::OpenParams;
 pub use osmates_agent::host_request::{
     Action, MAX_REQUEST, RevertParams, SnapshotParams, check_name, parse_request,
 };

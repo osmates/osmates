@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import OSMatesApplication
+import OSMatesClients
 import OSMatesDomain
 import OSMatesMCP
 
@@ -23,7 +24,7 @@ struct SnapshotCommand: AsyncParsableCommand {
                 """
         )
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Option(help: "A name for the snapshot. Default: the time.")
@@ -63,7 +64,7 @@ struct SnapshotCommand: AsyncParsableCommand {
                 deleting it frees at least, whether it is kept from automatic deletion, and whether it keeps the screen.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machinesAndTemplates))
         var machine: String
 
         @OptionGroup var output: OutputOptions<[SnapshotDetails]>
@@ -93,10 +94,12 @@ struct SnapshotCommand: AsyncParsableCommand {
                 """
         )
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
-        @Argument(help: "The snapshot's name or identifier.")
+        @Argument(
+            help: "The snapshot's name or identifier.",
+            completion: .names(.snapshots(afterSubcommands: 2)))
         var snapshot: String
 
         func run() async throws {
@@ -121,20 +124,32 @@ struct SnapshotCommand: AsyncParsableCommand {
     }
 
     struct Delete: AsyncParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Delete a snapshot.")
+        static let configuration = CommandConfiguration(
+            abstract: "Delete one or more snapshots.",
+            discussion: """
+                No snapshot needs another, so the rest stay whole. A name the machine has no snapshot of deletes \
+                none. The command exits 1 when one of several could not be deleted.
 
-        @Argument(help: MachineArgument.help)
+                Examples:
+                $ osmates snapshot delete dev before-update
+                $ osmates snapshot delete dev before-update clean
+                """)
+
+        @Argument(help: MachineArgument.help, completion: .names(.machinesAndTemplates))
         var machine: String
 
-        @Argument(help: "The snapshot's name or identifier.")
-        var snapshot: String
+        @Argument(
+            help: "The snapshots' names or identifiers.",
+            completion: .names(.snapshots(afterSubcommands: 2)))
+        var snapshots: [String]
 
         @Flag(help: Snapshots.forceHelp)
         var force = false
 
         func run() async throws {
-            try await makeService().deleteSnapshot(snapshot, of: machine, force: force)
-            print("Deleted snapshot \"\(snapshot)\" of \(machine).")
+            let allGone = try await SnapshotCommandLine(service: makeService()).delete(
+                snapshots, of: machine, force: force, said: { printNow($0) }, refused: { printError("osmates: \($0)") })
+            if !allGone { throw ExitCode.failure }
         }
     }
 
@@ -143,10 +158,12 @@ struct SnapshotCommand: AsyncParsableCommand {
             abstract: "Rename a snapshot, or keep it from automatic deletion.",
             discussion: "Automatic snapshots beyond the machine's policy go oldest first; a kept one never does.")
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machinesAndTemplates))
         var machine: String
 
-        @Argument(help: "The snapshot's name or identifier.")
+        @Argument(
+            help: "The snapshot's name or identifier.",
+            completion: .names(.snapshots(afterSubcommands: 2)))
         var snapshot: String
 
         @Option(help: "A new name, which no other snapshot of the machine has.")
@@ -186,7 +203,7 @@ struct SnapshotCommand: AsyncParsableCommand {
                 drivers in a Windows machine, and keeps as many of each.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(inversion: .prefixedNo, help: "Snapshot the machine before each revert.")

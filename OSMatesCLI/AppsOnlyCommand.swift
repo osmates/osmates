@@ -23,7 +23,7 @@ extension VirtualMachineCommand {
                 $ osmates vm apps-only win off
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Argument(help: "on or off.")

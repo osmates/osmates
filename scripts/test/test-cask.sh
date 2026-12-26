@@ -55,6 +55,16 @@ esac
 grep -qx "  depends_on macos: :$macos" "$RENDERED" ||
     fail "the cask does not depend on macOS ${floor%%.*}, :$macos: $(grep 'depends_on macos' "$RENDERED")"
 
+# Each completion script the cask links is one the app's build writes (ADR-0287).
+for shell in bash zsh fish; do
+    script="$(sed -n "s|^  ${shell}_completion \"#{appdir}/OSMates.app/Contents/Resources/Completions/\\(.*\\)\"\$|\\1|p" "$RENDERED")"
+    if [[ -z "$script" ]]; then
+        fail "the cask links no $shell completion from the app"
+    elif ! grep -qF "script $shell >\"\$WORK/$script\"" "$SCRIPTS/../build/write-completions.sh"; then
+        fail "write-completions.sh does not write $script for $shell"
+    fi
+done
+
 # Machines, keys and the audit trail stay.
 zap="$(sed -n '/zap trash:/,/\]/p' "$RENDERED")"
 [[ -n "$zap" ]] || fail "the cask has no zap"

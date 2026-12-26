@@ -693,6 +693,144 @@
                 "valueName": "rule"
               },
               {
+                "abstract": "A share's name and its folder on the Mac.",
+                "discussion": "Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. `osmates vm set` replaces a share of the same name, which is how --read-only goes on or off for one.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "share"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "share"
+                },
+                "shouldDisplay": true,
+                "valueName": "name=folder"
+              },
+              {
+                "abstract": "The guest only reads the shares this command gives.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "read-only"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "read-only"
+                },
+                "shouldDisplay": true,
+                "valueName": "read-only"
+              },
+              {
+                "abstract": "The Mac's changes to the shares this command gives don't reach the guest's file watchers.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-events"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-events"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-events"
+              },
+              {
+                "abstract": "A port of the Mac's 127.0.0.1 and ::1 to forward to the guest. Repeat for more.",
+                "discussion": "As `osmates vm set` takes it: 8080, 8080:80, 9000:[::1]:9000 or 15353:53/udp. A Mac port that a program or a running machine has is refused before the machine is made.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "forward"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "forward"
+                },
+                "shouldDisplay": true,
+                "valueName": "mac-port[:[guest-address:]guest-port][/udp]"
+              },
+              {
+                "abstract": "nat, shared:<name> or host-only:<name>. Default: nat.",
+                "discussion": "Machines on a shared network reach each other, this Mac and the internet; on a host-only network, each other and this Mac. It counts from the machine's first start: the creation itself runs on nat.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "network"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "network"
+                },
+                "shouldDisplay": true,
+                "valueName": "network"
+              },
+              {
+                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
+                "discussion": "It needs a Mac with an M3 chip or later.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "nested-virtualization"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "nested-virtualization"
+                },
+                "shouldDisplay": true,
+                "valueName": "nested-virtualization"
+              },
+              {
+                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
+                "discussion": "It needs a Mac with an M3 chip or later.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-nested-virtualization"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-nested-virtualization"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-nested-virtualization"
+              },
+              {
                 "abstract": "The volume whose library the machine goes in, by name or UUID. Default: the startup volume.",
                 "discussion": "Another APFS volume attached to this Mac. `osmates vm volumes` lists them.",
                 "isOptional": true,
@@ -792,7 +930,7 @@
               }
             ],
             "commandName": "create",
-            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --ipsw names one. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
+            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --ipsw names one. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -1077,6 +1215,9 @@
             "arguments": [
               {
                 "abstract": "The machine, shut down.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -1197,6 +1338,9 @@
             "arguments": [
               {
                 "abstract": "The machine to clone; the template for agents when only the name is given.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "discussion": "A running machine is held while its disk is copied, longer when `osmates vm info` says its disk image is in many pieces. A clone of a template is a machine like any other.",
                 "isOptional": false,
                 "isRepeating": false,
@@ -1235,6 +1379,9 @@
               },
               {
                 "abstract": "A snapshot of the source to clone instead of its current state.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
@@ -1486,6 +1633,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -1554,6 +1704,9 @@
             "arguments": [
               {
                 "abstract": "The machine, shut down.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -1635,11 +1788,7 @@
               {
                 "abstract": "A machine's name, host name or identifier, or the path of a VirtualMachineSpec JSON file.",
                 "completionKind": {
-                  "file": {
-                    "extensions": [
-                      "json"
-                    ]
-                  }
+                  "customAsync": {}
                 },
                 "isOptional": false,
                 "isRepeating": false,
@@ -1798,10 +1947,29 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "recovery"
+              },
+              {
+                "abstract": "Start a temporary copy, which is deleted with its changes when it stops.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "discard-changes"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "discard-changes"
+                },
+                "shouldDisplay": true,
+                "valueName": "discard-changes"
               }
             ],
             "commandName": "start",
-            "discussion": "A macOS machine is refused while two macOS machines run, Apple's limit. The command then exits 75, unless --queue makes it wait.\n\nA machine whose network doesn't start stops and says why. --no-network starts it once without its network device.\n\nA cold start of Windows installs the app's Windows drivers once per set, after a snapshot, before its agent serves.\n\n--recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run there, and its next start boots macOS.\n\nStart, stop and suspend: https://osmates.com/docs/power\n\nExamples:\n$ osmates vm start dev --wait agent\n$ osmates vm start win --no-window\n$ osmates vm start mac --recovery",
+            "discussion": "A macOS machine is refused while two macOS machines run, Apple's limit. The command then exits 75, unless --queue makes it wait.\n\nA machine whose network doesn't start stops and says why. --no-network starts it once without its network device.\n\nA cold start of Windows installs the app's Windows drivers once per set, after a snapshot, before its agent serves.\n\n--recovery starts a shut-down macOS machine once in macOS Recovery. Its guest agent doesn't run there, and its next start boots macOS.\n\n--discard-changes starts a temporary copy in the machine's place. It is deleted when it stops, with everything done in it, and the machine is as it was. Files in shared folders are the Mac's own, so changes to them stay. osmates vm set --keep keeps the copy.\n\nStart, stop and suspend: https://osmates.com/docs/power\n\nExamples:\n$ osmates vm start dev --wait agent\n$ osmates vm start dev --discard-changes\n$ osmates vm start win --no-window\n$ osmates vm start mac --recovery",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -1811,6 +1979,25 @@
           {
             "abstract": "List virtual machines, and the machines being created with their progress or why they stopped.",
             "arguments": [
+              {
+                "abstract": "Only the machines with this tag; repeat for those that have every one.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "tag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "tag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
+              },
               {
                 "abstract": "Print machine-readable JSON.",
                 "isOptional": true,
@@ -1844,6 +2031,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -1883,12 +2073,54 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
                 "valueName": "machine"
+              },
+              {
+                "abstract": "A tag to add, such as work; repeat for more.",
+                "discussion": "Tags group machines in the library's search and in `osmates vm list --tag`. A template takes them too. Clones you make keep them; machines from a template don't.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "tag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "tag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
+              },
+              {
+                "abstract": "A tag to take off.",
+                "isOptional": true,
+                "isRepeating": true,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "untag"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "untag"
+                },
+                "shouldDisplay": true,
+                "valueName": "tag"
               },
               {
                 "abstract": "How the clipboard meets the Mac's: off, to-guest, to-mac or both.",
@@ -1918,7 +2150,7 @@
               },
               {
                 "abstract": "Drag files between this Mac and a Windows or macOS machine's window.",
-                "discussion": "It's on for new machines. --no-drag-and-drop refuses a drop on the window and carries nothing dragged out of it, at once. `osmates vm isolate` turns it off too.",
+                "discussion": "It's on for new machines, and also lets files on this Mac open with a Windows machine's apps and its files open with Mac apps. --no-drag-and-drop stops all of it at once. `osmates vm isolate` turns it off too.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -1938,7 +2170,7 @@
               },
               {
                 "abstract": "Drag files between this Mac and a Windows or macOS machine's window.",
-                "discussion": "It's on for new machines. --no-drag-and-drop refuses a drop on the window and carries nothing dragged out of it, at once. `osmates vm isolate` turns it off too.",
+                "discussion": "It's on for new machines, and also lets files on this Mac open with a Windows machine's apps and its files open with Mac apps. --no-drag-and-drop stops all of it at once. `osmates vm isolate` turns it off too.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -2022,7 +2254,7 @@
               },
               {
                 "abstract": "A share's name and its folder on the Mac.",
-                "discussion": "Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. A share of the same name is replaced, which is how --read-only goes on or off for one.",
+                "discussion": "Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. `osmates vm set` replaces a share of the same name, which is how --read-only goes on or off for one.",
                 "isOptional": true,
                 "isRepeating": true,
                 "kind": "option",
@@ -2862,6 +3094,26 @@
                 "valueName": "no-hdr"
               },
               {
+                "abstract": "Keep a temporary machine when it stops.",
+                "discussion": "It becomes a machine of the library, with snapshots and suspend from its next start. One that a program, a run or an agent's sandbox started goes with it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "keep"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "keep"
+                },
+                "shouldDisplay": true,
+                "valueName": "keep"
+              },
+              {
                 "abstract": "Print machine-readable JSON.",
                 "isOptional": true,
                 "isRepeating": false,
@@ -2901,6 +3153,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -2980,6 +3235,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -3054,6 +3312,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -3094,6 +3355,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -3163,6 +3427,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -3233,10 +3500,56 @@
             ]
           },
           {
+            "abstract": "List the TCP ports programs in a running machine listen on.",
+            "arguments": [
+              {
+                "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "machine"
+              },
+              {
+                "abstract": "Print machine-readable JSON.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              }
+            ],
+            "commandName": "ports",
+            "discussion": "Listing a port opens nothing on this Mac. Forward one with `osmates vm set <machine> --forward`.\n\nExamples:\n$ osmates vm ports dev\n$ osmates vm set dev --forward 3000",
+            "shouldDisplay": true,
+            "superCommands": [
+              "osmates",
+              "vm"
+            ]
+          },
+          {
             "abstract": "Have a running Linux or macOS guest mount its shares again.",
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3258,6 +3571,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3298,6 +3614,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3359,6 +3678,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3399,6 +3721,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3420,6 +3745,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3441,6 +3769,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3519,6 +3850,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3559,6 +3893,9 @@
             "arguments": [
               {
                 "abstract": "The machine's or the creation's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3599,6 +3936,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3639,6 +3979,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3717,6 +4060,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3776,6 +4122,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3835,6 +4184,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -3937,6 +4289,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4026,6 +4381,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4066,6 +4424,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4087,6 +4448,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4175,6 +4539,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4236,6 +4603,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4380,6 +4750,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4443,6 +4816,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4502,6 +4878,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4721,6 +5100,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4818,6 +5200,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -4950,6 +5335,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5015,6 +5403,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5065,6 +5456,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5142,6 +5536,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5285,6 +5682,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5418,6 +5818,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5554,6 +5957,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -5829,6 +6235,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -5888,6 +6297,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine's name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -5983,6 +6395,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6081,6 +6496,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6121,6 +6539,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6130,6 +6551,9 @@
               },
               {
                 "abstract": "The snapshot's name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6147,10 +6571,13 @@
             ]
           },
           {
-            "abstract": "Delete a snapshot.",
+            "abstract": "Delete one or more snapshots.",
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6159,13 +6586,16 @@
                 "valueName": "machine"
               },
               {
-                "abstract": "The snapshot's name or identifier.",
+                "abstract": "The snapshots' names or identifiers.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
-                "isRepeating": false,
+                "isRepeating": true,
                 "kind": "positional",
                 "parsingStrategy": "default",
                 "shouldDisplay": true,
-                "valueName": "snapshot"
+                "valueName": "snapshots"
               },
               {
                 "abstract": "Go ahead while Windows runs on a disk image in many pieces.",
@@ -6189,6 +6619,7 @@
               }
             ],
             "commandName": "delete",
+            "discussion": "No snapshot needs another, so the rest stay whole. A name the machine has no snapshot of deletes none. The command exits 1 when one of several could not be deleted.\n\nExamples:\n$ osmates snapshot delete dev before-update\n$ osmates snapshot delete dev before-update clean",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -6200,6 +6631,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6209,6 +6643,9 @@
               },
               {
                 "abstract": "The snapshot's name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6306,6 +6743,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6477,6 +6917,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6567,6 +7010,9 @@
             "arguments": [
               {
                 "abstract": "The template's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6607,6 +7053,9 @@
             "arguments": [
               {
                 "abstract": "The template's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -6985,6 +7434,9 @@
         "arguments": [
           {
             "abstract": "The machine to clone; the template for agents when left out.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "discussion": "The template for agents is Debian without a desktop, with 2 CPUs, 1 GiB of memory and an 8 GiB disk. The first run that needs it makes it, a minute or two more. `osmates template list` lists it.",
             "isOptional": true,
             "isRepeating": false,
@@ -6995,6 +7447,9 @@
           },
           {
             "abstract": "A snapshot of the machine to clone instead of its current state.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "isOptional": true,
             "isRepeating": false,
             "kind": "option",
@@ -7295,6 +7750,9 @@
           },
           {
             "abstract": "The machine to use or make. Default: the one holding the folder.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "discussion": "One that holds another folder's workspace is refused.",
             "isOptional": true,
             "isRepeating": false,
@@ -7374,6 +7832,9 @@
         "arguments": [
           {
             "abstract": "The machines or templates to clone, each once.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "isOptional": true,
             "isRepeating": true,
             "kind": "positional",
@@ -7683,6 +8144,9 @@
               },
               {
                 "abstract": "The machine or template each slot clones.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "option",
@@ -7935,6 +8399,9 @@
                 "arguments": [
                   {
                     "abstract": "The machine or template each job clones.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "option",
@@ -8060,6 +8527,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -8150,6 +8620,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -8214,6 +8687,9 @@
         "arguments": [
           {
             "abstract": "The machine's name, host name or identifier.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "isOptional": false,
             "isRepeating": false,
             "kind": "positional",
@@ -8614,6 +9090,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -8767,6 +9246,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -8958,6 +9440,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -9092,6 +9577,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -9321,6 +9809,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -9454,6 +9945,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -9702,6 +10196,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -9911,6 +10408,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -10130,6 +10630,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -10379,6 +10882,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -10580,6 +11086,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -10762,6 +11271,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -10854,6 +11366,9 @@
                 "arguments": [
                   {
                     "abstract": "Machine name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -10951,6 +11466,9 @@
                 "arguments": [
                   {
                     "abstract": "Machine name, host name or identifier.",
+                    "completionKind": {
+                      "customAsync": {}
+                    },
                     "isOptional": false,
                     "isRepeating": false,
                     "kind": "positional",
@@ -11035,6 +11553,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -11102,6 +11623,9 @@
             "arguments": [
               {
                 "abstract": "Machine name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -12264,6 +12788,9 @@
             "arguments": [
               {
                 "abstract": "The machine or template to clone.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -12662,6 +13189,9 @@
         "arguments": [
           {
             "abstract": "A machine whose console and guest agent's log go in more fully.",
+            "completionKind": {
+              "customAsync": {}
+            },
             "isOptional": true,
             "isRepeating": false,
             "kind": "positional",
@@ -14027,6 +14557,9 @@
               },
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -14152,6 +14685,9 @@
               },
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "positional",
@@ -14211,6 +14747,9 @@
             "arguments": [
               {
                 "abstract": "The machine's name, host name or identifier.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -14867,6 +15406,9 @@
             "arguments": [
               {
                 "abstract": "The machine.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -14916,6 +15458,9 @@
             "arguments": [
               {
                 "abstract": "The machine.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -14956,6 +15501,9 @@
             "arguments": [
               {
                 "abstract": "The machine.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",
@@ -15181,6 +15729,9 @@
             "arguments": [
               {
                 "abstract": "The machine.",
+                "completionKind": {
+                  "customAsync": {}
+                },
                 "isOptional": false,
                 "isRepeating": false,
                 "kind": "positional",

@@ -17,7 +17,7 @@ import Testing
         #expect(
             allowed == [
                 .newFromTemplate, .removeTemplate, .showSnapshots, .delete, .showActivity, .showRecordings,
-                .showInLibrary, .rename,
+                .showInLibrary, .rename, .tags,
             ])
         let actions = MachineActions(condition)
         #expect(actions.refusal(of: .start) == .origin(.template))

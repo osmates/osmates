@@ -5,13 +5,14 @@ import XPC
 import os
 
 // Asks osmatesd for its machine's worker and hosts its app's windows until the worker ends the session; quits 2 seconds
-// after the app's last window closes (ADR-0249 point 13).
+// after the app's last window closes (ADR-0249 point 13). Files opened with it go to the worker (ADR-0283).
 final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let identity = LauncherIdentity(bundle: .main, arguments: CommandLine.arguments)
     private var host: SeamlessHost?
     private var hadWindows = false
     private var lastWindowClosed: Task<Void, Never>?
     private var quitting: Task<Void, Never>?
+    private let files = FilesToOpen()
 
     static let lingers = Duration.seconds(2)
     // Quit asks the guest to close the app's windows, which may ask to save first.
@@ -22,7 +23,7 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = LauncherMenu.make(appName: identity.name)
-        guard let request = identity.request else {
+        guard let request = identity.request(withFiles: !files.isEmpty) else {
             return stop(
                 String(localized: "\(identity.name) is part of OSMates"),
                 String(localized: "OSMates makes one for each Windows app, in the OSMates folder in Applications."))
@@ -31,6 +32,29 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         Task {
             let outcome = await LauncherService.connect(request, team: team)
             answered(outcome)
+        }
+    }
+
+    // Before applicationDidFinishLaunching when the files started the launcher.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard files.add(urls) else {
+            return alert(
+                String(localized: "Too many files at once"),
+                String(localized: "\(identity.name) opens up to \(WireLimits.openedFiles) files at a time."))
+        }
+        sendFiles()
+    }
+
+    private func sendFiles() {
+        guard let host, !files.isEmpty else { return }
+        let count = files.urls.count
+        let unread = files.send(over: host)
+        guard !unread.isEmpty else { return }
+        alert(
+            String(localized: "\(identity.name) could not open the file"),
+            String(localized: "macOS did not let it read \(unread.formatted(.list(type: .and)))."))
+        if unread.count == count, host.windowCount == 0 {
+            NSApp.terminate(nil)
         }
     }
 
@@ -93,6 +117,7 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             return stop(String(localized: "\(identity.name) could not open"), String(describing: error))
         }
         self.host = host
+        sendFiles()
     }
 
     // osmatesd wrote every launcher again for its build, this one included: the new one runs in a process of its own.
@@ -100,12 +125,21 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.arguments = Array(CommandLine.arguments.dropFirst())
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
-            if let error {
+        Task {
+            do {
+                let launcher = Bundle.main.bundleURL
+                _ =
+                    files.isEmpty
+                    ? try await NSWorkspace.shared.openApplication(at: launcher, configuration: configuration)
+                    : try await NSWorkspace.shared.open(
+                        files.urls, withApplicationAt: launcher, configuration: configuration)
+            } catch {
                 Self.logger.error("The rewritten launcher did not open: \(error, privacy: .public)")
+                return stop(String(localized: "\(identity.name) could not open"), error.localizedDescription)
             }
+            // Only now: an end before macOS has the files loses them.
+            NSApp.terminate(nil)
         }
-        NSApp.terminate(nil)
     }
 
     private func ended(_ reason: String?) {
@@ -149,12 +183,16 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             Self.logger.notice("\(message, privacy: .public): \(information, privacy: .public)")
             return NSApp.terminate(nil)
         }
+        alert(message, information)
+        NSApp.terminate(nil)
+    }
+
+    private func alert(_ message: String, _ information: String) {
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = information
         NSApp.activate()
         alert.runModal()
-        NSApp.terminate(nil)
     }
 
     // MARK: - Menus

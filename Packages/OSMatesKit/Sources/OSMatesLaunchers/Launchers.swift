@@ -37,7 +37,7 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
     public nonisolated let build: String
     private let log: @Sendable (String) -> Void
     // Each machine's last list while icons it asked for are still to come.
-    private var pending: [VirtualMachineID: [GuestApp]] = [:]
+    private var pending: [VirtualMachineID: GuestAppList] = [:]
 
     public init(
         files: any LauncherFiles, machines: any LauncherMachines, build: String,
@@ -49,20 +49,19 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
         self.log = log
     }
 
-    public func launcherApps(_ apps: [GuestApp], digest: String, of id: VirtualMachineID) async throws
-        -> LauncherIconsWanted
-    {
+    public func launcherApps(_ list: GuestAppList, of id: VirtualMachineID) async throws -> LauncherIconsWanted {
         guard let machine = await machines.launcherMachine(id) else { throw ServiceError.unknownMachine(id) }
         guard machine.launchersOn else {
             pending[id] = nil
             remove(machine)
             return LauncherIconsWanted(wanted: [], launchers: [])
         }
-        let listed = Array(apps.prefix(LauncherPlan.maximumLaunchers))
+        var listed = list
+        listed.apps = Array(list.apps.prefix(LauncherPlan.maximumLaunchers))
         let others = await machines.launcherMachines()
         let present = files.icons(in: machine.bundle)
         var asked = Set<String>()
-        let wanted = listed.map(\.icon).filter { !present.contains($0) && asked.insert($0).inserted }
+        let wanted = listed.apps.map(\.icon).filter { !present.contains($0) && asked.insert($0).inserted }
         let index = write(listed, for: machine, icons: present, others: others)
         pending[id] = wanted.isEmpty ? nil : listed
         return LauncherIconsWanted(wanted: wanted, launchers: index.launchers.map(\.app))
@@ -78,15 +77,15 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
             throw ServiceError.invalidInput("The icon's pixels do not have its hash.")
         }
         guard let machine = await machines.launcherMachine(id), machine.launchersOn,
-            let apps = pending[id], apps.contains(where: { $0.icon == icon })
+            let list = pending[id], list.apps.contains(where: { $0.icon == icon })
         else { return }
         try files.saveIcon(pixels, hash: icon, in: machine.bundle)
         let present = files.icons(in: machine.bundle)
-        guard apps.allSatisfy({ present.contains($0.icon) }) else { return }
+        guard list.apps.allSatisfy({ present.contains($0.icon) }) else { return }
         let others = await machines.launcherMachines()
-        guard pending[id] == apps else { return }
+        guard pending[id] == list else { return }
         pending[id] = nil
-        write(apps, for: machine, icons: present, others: others)
+        write(list, for: machine, icons: present, others: others)
     }
 
     public nonisolated func openLauncher(of app: String, on id: VirtualMachineID) async throws {
@@ -143,15 +142,17 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
         guard let machine = await machines.launcherMachine(id), machine.launchersOn else { return false }
         let others = await machines.launcherMachines()
         let apps = (index(of: machine)?.launchers ?? []).map { GuestApp(id: $0.app, name: $0.name, icon: $0.icon) }
-        let index = write(apps, for: machine, icons: files.icons(in: machine.bundle), others: others)
+        let index = write(
+            GuestAppList(digest: "", apps: apps), for: machine, icons: files.icons(in: machine.bundle), others: others)
         return !index.launchers.isEmpty && index.launchers.allSatisfy { $0.build == build }
     }
 
     // Synchronous from reading the other machines' folders to saving the records, so two machines never pick one.
     @discardableResult
     private func write(
-        _ apps: [GuestApp], for machine: LauncherMachine, icons: Set<String>, others: [LauncherMachine]
+        _ list: GuestAppList, for machine: LauncherMachine, icons: Set<String>, others: [LauncherMachine]
     ) -> LauncherIndex {
+        let apps = list.apps
         let current = index(of: machine)
         let folder = folder(for: machine, current: current?.folder, others: others)
         var index = current ?? LauncherIndex(folder: folder, launchers: [])
@@ -165,7 +166,7 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
             }
         }
         let plan = LauncherPlan(
-            machine: machine.id, apps: apps, current: index.launchers, icons: icons, build: build,
+            machine: machine.id, apps: apps, types: list.claims, current: index.launchers, icons: icons, build: build,
             taken: files.foreignFiles(in: folder, of: machine.id))
         let listedIcons = Set(apps.map(\.icon))
         guard !plan.isEmpty else {
@@ -182,12 +183,12 @@ public actor Launchers: LauncherCatalog, MachineLaunchers {
             guard let pixels = files.icon(write.app.icon, in: machine.bundle) else { continue }
             let launcher = LauncherBundle(
                 machine: machine.id, app: write.app, identifier: write.identifier, folder: folder, file: write.file,
-                build: build, pixels: pixels)
+                build: build, pixels: pixels, types: write.types)
             do {
                 let hash = try files.write(launcher)
                 records[write.app.id] = LauncherRecord(
                     app: write.app.id, name: write.app.name, file: write.file, identifier: write.identifier,
-                    codeDirectoryHash: hash, build: build, icon: write.app.icon)
+                    codeDirectoryHash: hash, build: build, icon: write.app.icon, types: write.types)
             } catch {
                 log("A launcher of \(machine.name) was not written: \(error)")
                 // One written over in place keeps its earlier copy, which the write leaves when it fails.

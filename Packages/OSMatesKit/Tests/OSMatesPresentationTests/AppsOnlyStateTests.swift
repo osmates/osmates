@@ -39,7 +39,7 @@ import Testing
 
     // On, with the fake's display shown and its first list taken.
     static func on(
-        _ windows: [Window], foreground: UInt64? = nil, style: ShortcutProfile? = nil, opening: String? = nil
+        _ windows: [Window], foreground: UInt64? = nil, style: ShortcutProfile? = nil, opening: SeamlessOpening? = nil
     ) -> (state: AppsOnlyState, effects: [AppsOnlyState.Effect]) {
         var state = AppsOnlyState()
         _ = state.start(conditions(style: style), opening: opening, at: at(0))
@@ -134,13 +134,40 @@ import Testing
 
     // The app a launcher's person opened: the guest opens it, or its windows come forward.
     @Test func opensTheAppItWasAskedFor() {
-        let opened = Self.on([Self.window(1, z: 0)], opening: "Paint").effects
+        let opened = Self.on([Self.window(1, z: 0)], opening: .app("Paint")).effects
         #expect(opened.contains(.openApp("Paint")))
         var (state, _) = Self.on([Self.window(1, z: 1), Self.window(2, z: 0, app: "Paint")], foreground: 2)
-        let effects = state.start(Self.conditions(), opening: "Notepad", at: Self.at(20))
+        let effects = state.start(Self.conditions(), opening: .app("Notepad"), at: Self.at(20))
         #expect(!effects.contains(.openApp("Notepad")))
         #expect(Self.specs(effects)?.first { $0.id == 1 }?.front == true)
         #expect(effects.last == .settled)
+    }
+
+    // Its files come over the launcher's session: no empty window of the app beside them, and a sign-in waits as for an
+    // app (ADR-0283).
+    @Test func opensNoAppWhoseFilesAreToCome() {
+        let opened = Self.on([Self.window(1, z: 0)], opening: .files(app: "Paint")).effects
+        #expect(!opened.contains(.openApp("Paint")))
+        var state = AppsOnlyState()
+        _ = state.start(Self.conditions(), opening: .files(app: "Paint"), at: Self.at(0))
+        _ = state.watchFailed(.notSignedIn, at: Self.at(10))
+        #expect(state.isOn && state.cover == .signIn)
+        _ = state.displayShown(width: 2944, height: 1920, at: Self.at(20))
+        #expect(!state.listed(FakeGuestDesktop.list([]), at: Self.at(30)).contains(.openApp("Paint")))
+    }
+
+    // The launcher macOS started for files that did not open goes, unless its app has a window.
+    @Test func aLauncherWhoseFilesDidNotOpenGoes() {
+        var (state, _) = Self.on([Self.window(1, z: 0)])
+        let paint = AppsOnlyState.Host.launcher(app: "Paint")
+        _ = state.sessionConnected(app: "Paint", at: Self.at(20))
+        _ = state.sessionConnected(app: "Notepad", at: Self.at(20))
+        #expect(!state.tick(at: Self.at(2_500)).contains(.endHost(paint, reason: nil)), "it waits for its files")
+        #expect(!state.filesNotOpened(app: "Paint", at: Self.at(2_500)).contains(.endHost(paint, reason: nil)))
+        _ = state.filesNotOpened(app: "Notepad", at: Self.at(2_500))
+        let ended = state.tick(at: Self.at(4_600))
+        #expect(ended.contains(.endHost(paint, reason: nil)))
+        #expect(!ended.contains(.endHost(.launcher(app: "Notepad"), reason: nil)))
     }
 
     // MARK: - The desktop window (ADR-0249 point 14)
@@ -223,7 +250,7 @@ import Testing
     // once someone signed in.
     @Test func aLauncherWaitsForASignInOnTheWholeDesktop() {
         var state = AppsOnlyState()
-        _ = state.start(Self.conditions(), opening: "Notepad", at: Self.at(0))
+        _ = state.start(Self.conditions(), opening: .app("Notepad"), at: Self.at(0))
         #expect(
             state.watchFailed(.notSignedIn, at: Self.at(10)) == [
                 .hideMachineWindow, .settled, .showDesktop(MacRect(x: 0, y: 0, width: 1472, height: 912)),

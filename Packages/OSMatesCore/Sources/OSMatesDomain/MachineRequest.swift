@@ -93,6 +93,11 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     // Folders of the Mac the machine shares from its first start; the person's alone, as a share added later is
     // (ADR-0043, ADR-0201).
     public var shares: [SharedFolder]?
+    // The Mac's ports it forwards, its network and whether it runs hypervisors of its own, from its first start; the
+    // person's alone (ADR-0287). Nil is none, private NAT and off.
+    public var forwards: [PortForward]?
+    public var network: NetworkChoice?
+    public var nestedVirtualization: Bool?
     // osmatesd starts the machine once it joins the library, also with no client open; nil leaves it stopped
     // (ADR-0233).
     public var start: CreationStart?
@@ -129,6 +134,9 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         engine: VirtualMachineEngineKind? = nil,
         disc: URL? = nil,
         shares: [SharedFolder]? = nil,
+        forwards: [PortForward]? = nil,
+        network: NetworkChoice? = nil,
+        nestedVirtualization: Bool? = nil,
         start: CreationStart? = nil,
         agentTerms: AgentMachineTerms? = nil
     ) {
@@ -162,8 +170,17 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         self.engine = engine
         self.disc = disc
         self.shares = shares
+        self.forwards = forwards
+        self.network = network
+        self.nestedVirtualization = nestedVirtualization
         self.start = start
         self.agentTerms = agentTerms
+    }
+
+    // The settings a later change could make too, as those changes, which the new machine takes (ADR-0287).
+    public var settings: [MachineSettingChange] {
+        (shares ?? []).map { .share($0) } + (forwards ?? []).map { .forward($0) }
+            + [network.map { .network($0) }, nestedVirtualization.map { .nestedVirtualization($0) }].compactMap(\.self)
     }
 
     // An engine the template does not run on keeps the template's, which `problems` refuses.

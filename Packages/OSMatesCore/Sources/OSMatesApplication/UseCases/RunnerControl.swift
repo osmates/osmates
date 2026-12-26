@@ -119,9 +119,13 @@ extension VirtualMachineRunner {
 
     // The windows, the Mac's connections and the videos, and a program an agent or a command started, which its guest
     // agent says still runs. The answer counts for the idle suspend alone, never for the time limit (ADR-0289).
+    // Launchers hold the apps' windows of an apps-only view, and nothing here says which of them show on a screen.
     public func use() async throws -> WorkerUse {
-        WorkerUse(
-            window: WindowUse(isOpen: windowShows, isVisible: windowIsVisible, wasUsed: personUsedTheRun),
+        let apps = await seamless?.state()
+        let showsApps = apps.map { $0.on && $0.windows > 0 } ?? false
+        return WorkerUse(
+            window: WindowUse(
+                isOpen: windowShows || showsApps, isVisible: windowIsVisible || showsApps, wasUsed: personUsedTheRun),
             connections: await forwarding?.openConnections() ?? 0, runsProgram: await runsAProgram(),
             isRecording: !videos.isEmpty || lastMicrophone == .live || lastCamera == .live)
     }

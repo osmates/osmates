@@ -145,7 +145,7 @@ public enum HomeFileRequest: Codable, Hashable, Sendable {
         }
     }
 
-    private static func check(_ upload: String) throws {
+    static func check(_ upload: String) throws {
         guard upload.isASCIIHex(count: uploadLength, allowingUppercase: false) else {
             throw GuestRequestError.invalidProcess(upload)
         }

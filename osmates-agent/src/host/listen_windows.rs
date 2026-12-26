@@ -1,6 +1,6 @@
 // The local end in Windows: the pipe \\.\pipe\osmates-agent-host, which the service makes (ADR-0131 point 3). The
 // agent reads the client's token while it impersonates it and admits LocalSystem and administrators, an unelevated
-// one through its linked token.
+// one through its linked token, and for Open on Mac the account at the screen too (ADR-0283).
 
 #[cfg(any(windows, test))]
 use std::time::{Duration, Instant};
@@ -92,11 +92,20 @@ fn holds_administrators(groups: &[(String, u32)]) -> bool {
     })
 }
 
+fn is_whole(facts: &TokenFacts) -> bool {
+    facts.level >= IMPERSONATION && !facts.restricted && !facts.app_container
+}
+
+// Open on Mac only asks the person there, so the account at the screen may, administrator or not.
+pub fn admits_open(facts: Option<&TokenFacts>, at_screen: Option<&str>) -> bool {
+    facts.is_some_and(|facts| is_whole(facts) && Some(facts.user.as_str()) == at_screen)
+}
+
 // None: the impersonation failed, which admits nobody. A restricted or AppContainer token, or one below
 // SecurityImpersonation, whose AppContainer answer cannot be trusted, is refused.
 pub fn admits(facts: Option<&TokenFacts>) -> bool {
     let Some(facts) = facts else { return false };
-    if facts.level < IMPERSONATION || facts.restricted || facts.app_container {
+    if !is_whole(facts) {
         return false;
     }
     facts.user == SYSTEM
@@ -153,16 +162,16 @@ mod server {
         SECURITY_DESCRIPTOR_REVISION, SYSTEM_MANDATORY_LABEL_NO_WRITE_UP,
     };
     use windows_sys::Win32::System::Threading::{
-        CreateEventW, GetCurrentThread, OpenProcess, OpenThreadToken, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW, WaitForSingleObject,
+        CreateEventW, GetCurrentThread, OpenThreadToken, WaitForSingleObject,
     };
 
     use super::super::{
-        Caller, HOST, MAX_REQUEST, REFUSED, Reply, UNAVAILABLE, USAGE, command, parse_request,
+        Action, Caller, HOST, MAX_REQUEST, REFUSED, Reply, UNAVAILABLE, USAGE, command,
+        parse_request,
     };
     use super::{
-        Elevation, FIRST_FRAME, PIPE, REFUSAL, TokenFacts, admits, has_gone, not_opened,
-        wait_millis,
+        Elevation, FIRST_FRAME, PIPE, REFUSAL, TokenFacts, admits, admits_open, has_gone,
+        not_opened, wait_millis,
     };
     use crate::protocol;
     use crate::service::wide;
@@ -520,32 +529,13 @@ mod server {
         if unsafe { GetNamedPipeClientProcessId(pipe.as_raw_handle(), &mut pid) } == 0 {
             return (0, String::new());
         }
-        // SAFETY: no memory requirements.
-        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-        if process.is_null() {
-            return (pid, String::new());
-        }
-        // SAFETY: OpenProcess opened the handle.
-        let process = unsafe { OwnedHandle::from_raw_handle(process) };
-        let mut name = vec![0u16; 1024];
-        let mut length = name.len() as u32;
-        // SAFETY: `name` holds `length` units.
-        if unsafe {
-            QueryFullProcessImageNameW(
-                process.as_raw_handle(),
-                PROCESS_NAME_WIN32,
-                name.as_mut_ptr(),
-                &mut length,
-            )
-        } == 0
-        {
-            return (pid, String::new());
-        }
-        let path = String::from_utf16_lossy(&name[..length as usize]);
-        (
-            pid,
-            path.rsplit('\\').next().unwrap_or_default().to_string(),
-        )
+        let path = crate::program::path(pid).unwrap_or_default();
+        (pid, crate::program::file_name(&path).to_string())
+    }
+
+    fn screen_user() -> Option<String> {
+        let (_, screen) = crate::session::screen(None).ok()?;
+        Some(sid_text(screen.sid.as_ptr() as PSID))
     }
 
     fn account(token: &OwnedHandle) -> String {
@@ -599,11 +589,16 @@ mod server {
         let token_facts = token
             .as_ref()
             .and_then(|token| facts(token.as_raw_handle()).ok());
-        if !admits(token_facts.as_ref()) {
+        let administers = admits(token_facts.as_ref());
+        if !administers && !admits_open(token_facts.as_ref(), screen_user().as_deref()) {
             reply(pipe, &Reply::new(REFUSED, REFUSAL));
             return;
         }
         let action = match parse_request(&message.json) {
+            Ok(action) if !administers && !matches!(action, Action::Open(_)) => {
+                reply(pipe, &Reply::new(REFUSED, REFUSAL));
+                return;
+            }
             Ok(action) => action,
             Err(reason) => {
                 let words = format!("The agent did not take the request: {reason}.");
@@ -615,7 +610,13 @@ mod server {
             return;
         };
         let (pid, image) = client_process(&pipe.handle);
-        let caller = Caller::new(&account(&token), &token_facts.user, pid, &image, true);
+        let caller = Caller::new(
+            &account(&token),
+            &token_facts.user,
+            pid,
+            &image,
+            administers,
+        );
         let writer = match pipe.handle.try_clone() {
             Ok(handle) => handle,
             Err(_) => return,
@@ -954,5 +955,30 @@ mod tests {
             ..token(USER, &[(USERS, SE_GROUP_ENABLED)])
         };
         assert!(!admits(Some(&limited_standard)));
+    }
+
+    #[test]
+    fn open_on_mac_admits_the_account_at_the_screen_alone() {
+        let standard = token(USER, &[(USERS, SE_GROUP_ENABLED)]);
+        assert!(admits_open(Some(&standard), Some(USER)));
+        assert!(!admits_open(Some(&standard), Some("S-1-5-21-1-2-3-1002")));
+        assert!(!admits_open(Some(&standard), None));
+        assert!(!admits_open(None, Some(USER)));
+        for refused in [
+            TokenFacts {
+                app_container: true,
+                ..standard.clone()
+            },
+            TokenFacts {
+                restricted: true,
+                ..standard.clone()
+            },
+            TokenFacts {
+                level: 1,
+                ..standard.clone()
+            },
+        ] {
+            assert!(!admits_open(Some(&refused), Some(USER)));
+        }
     }
 }

@@ -10,8 +10,12 @@ extension DaemonRequest {
             nil
         case .cloneMachine(let request): request.source
         case .startJob(let request, _): request.usedMachine
-        case .showWindow, .screenshot, .displayState, .waitForDisplay, .guest, .waitForGuestAgent, .openLauncher,
-            .openDeviceScreen, .openDeviceTerminal:
+        case .guest(let request, _): request.isUse ? auditMachine.flatMap(Self.reference) : nil
+        // Without a change it lists them.
+        case .changeForwards(let machine, let adding, let removing):
+            adding.isEmpty && removing.isEmpty ? nil : machine
+        case .showWindow, .screenshot, .displayState, .waitForDisplay, .waitForGuestAgent, .openDeviceScreen,
+            .openDeviceTerminal:
             auditMachine.flatMap(Self.reference)
         default: isChange ? auditMachine.flatMap(Self.reference) : nil
         }
@@ -25,7 +29,8 @@ extension DaemonRequest {
 extension JobRequest {
     fileprivate var usedMachine: String? {
         switch self {
-        case .createMachine, .resumeCreation, .deleteMachine, .pullTemplate, .moveImageCache: nil
+        case .createMachine, .deleteMachine, .pullTemplate, .moveImageCache: nil
+        case .resumeCreation(let name): name
         case .cloneMachine(let request): request.source
         case .run(let request): request.source
         default: machine.isEmpty ? nil : machine

@@ -17,6 +17,11 @@ import Testing
         .startJob(.cloneMachine(CloneRequest(source: "dev", name: "copy")), source: nil),
         .startJob(.compactDisk(machine: "dev"), source: nil),
         .personControl(.pause, machine: "dev"),
+        .changeSetting(.keep, machine: "dev"),
+        .changeSetting(.tags(MachineTagEdit(adding: ["work"])), machine: "dev"),
+        .startMachine(named: "dev", options: StartOptions(discardsChanges: true)),
+        .changeForwards(machine: "dev", add: [PortForward(hostPort: 8080, guestPort: 80)], remove: []),
+        .startJob(.resumeCreation("dev"), source: nil),
     ]
 
     static let byIdentifier: [DaemonRequest] = [
@@ -28,6 +33,10 @@ import Testing
     static let noUse: [DaemonRequest] = [
         .status, .listVirtualMachines, .library(includingSpace: false), .info(machine: "dev", includingSpace: false),
         .thumbnail(id), .events(after: nil, machine: "dev", wait: .zero), .deleteMachine(named: "dev"),
+        .guest(.listeningPorts, machine: id), .guest(.releaseProcess(process: "p"), machine: id),
+        .changeForwards(machine: "dev", add: [], remove: []),
+        .launcherApps(machine: id, list: GuestAppList(digest: "", apps: [])),
+        .openLauncher(machine: id, app: "a"),
         .startJob(.deleteMachine("dev"), source: nil), .report(WorkerReport(.stopped, worker: 7), machine: id),
     ]
 

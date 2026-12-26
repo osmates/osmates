@@ -184,6 +184,10 @@ public final class MachineWindowModel {
     // said, as after the guest's own eject.
     public func follow() async {
         for await report in await runner.reports() {
+            // A temporary machine a person keeps is the library's from then on (ADR-0286).
+            if self.report.isTemporary, !report.isTemporary {
+                traits.origin = .library(isEphemeral: false)
+            }
             self.report = report
             if recorded != nil { recorded = nil }
         }
@@ -197,6 +201,7 @@ public final class MachineWindowModel {
         let origin = info.configuration.map { MachineTraits.Origin.library(isEphemeral: $0.isEphemeral) } ?? .specFile
         traits.origin = origin
         traits.isAgentSandbox = info.configuration?.preset == .agentSandbox
+        traits.goesWithItsOwner = info.configuration?.goesWithItsOwner == true
         return origin
     }
 
@@ -337,6 +342,11 @@ public final class MachineWindowModel {
     // osmatesd checks the change, the worker applies it, then osmatesd records it, as for `osmates vm set` (ADR-0045).
     public func setClipboard(_ sharing: ClipboardSharing) async throws {
         _ = try await change(.clipboard(sharing))
+    }
+
+    // A temporary machine stays when it stops (ADR-0286).
+    public func keep() async throws {
+        _ = try await change(.keep)
     }
 
     // The machine's mute and microphone, as from the Sound pane (ADR-0099).

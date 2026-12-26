@@ -577,6 +577,7 @@ public struct DeviceMachines: Sendable {
             throw ServedProblem(
                 .creationNeedsMac, "Go on with “\(found.name)” at the Mac: it needs its installation file.")
         }
+        await service.personUses(found.id)
         return try await recorded(try await jobs.startJob(.resumeCreation(id), media: nil))
     }
 

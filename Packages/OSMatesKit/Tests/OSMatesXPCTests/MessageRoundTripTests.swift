@@ -296,7 +296,7 @@ import Testing
                     filePath: "/Users/me/Library/Application Support/OSMates/Recordings/m/rec-0123456789ab/video-1.mp4"),
                 session: session, limits: VideoLimits(maxBytes: 1 << 30)),
             .stopVideo(session: session), .apply(.unshare(name: "work")), .applyEgress(try policy(), over: 3),
-            .setSeamless(on: true, opening: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"), .seamlessState,
+            .setSeamless(on: true, opening: .files(app: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App")), .seamlessState,
             .seamlessEndpoint(app: nil, opened: false), .apply(.appLaunchers(true)),
             .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .use, .requestShutDown, .stop,
             .showWindow,

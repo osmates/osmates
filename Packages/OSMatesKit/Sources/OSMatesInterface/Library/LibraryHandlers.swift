@@ -25,6 +25,13 @@ public struct LibraryHandlers {
     public var rename: @MainActor (LibraryEntry, String) -> Void
     public var cancelRename: @MainActor () -> Void
     public var dismissRenameRefusal: @MainActor () -> Void
+    // The library's tags, a change of them, and New Tag…'s sheet for these machines (ADR-0284).
+    public var tags: [String]
+    public var changeTags: @MainActor (MachineTagEdit, [LibraryEntry]) -> Void
+    public var newTag: @MainActor ([LibraryEntry]) -> Void
+    // An action several machines take, and how far one is, during which no other starts (ADR-0284).
+    public var performTogether: @MainActor (MachineAction, [LibraryEntry]) -> Void
+    public var togetherProgress: TogetherProgress?
 
     public init(
         actions: @escaping @MainActor (LibraryEntry) -> MachineActions = { $0.actions },
@@ -37,7 +44,11 @@ public struct LibraryHandlers {
         isAvailable: Bool = true, renaming: LibraryRenaming? = nil,
         rename: @escaping @MainActor (LibraryEntry, String) -> Void = { _, _ in },
         cancelRename: @escaping @MainActor () -> Void = {},
-        dismissRenameRefusal: @escaping @MainActor () -> Void = {}
+        dismissRenameRefusal: @escaping @MainActor () -> Void = {}, tags: [String] = [],
+        changeTags: @escaping @MainActor (MachineTagEdit, [LibraryEntry]) -> Void = { _, _ in },
+        newTag: @escaping @MainActor ([LibraryEntry]) -> Void = { _ in },
+        performTogether: @escaping @MainActor (MachineAction, [LibraryEntry]) -> Void = { _, _ in },
+        togetherProgress: TogetherProgress? = nil
     ) {
         self.actions = actions
         self.offers = offers
@@ -52,6 +63,11 @@ public struct LibraryHandlers {
         self.rename = rename
         self.cancelRename = cancelRename
         self.dismissRenameRefusal = dismissRenameRefusal
+        self.tags = tags
+        self.changeTags = changeTags
+        self.newTag = newTag
+        self.performTogether = performTogether
+        self.togetherProgress = togetherProgress
     }
 
     // While osmatesd does not answer, a context menu has no actions; a menu and the toolbar show theirs disabled.
@@ -107,14 +123,15 @@ extension FocusedValues {
 }
 
 extension MachineAction {
-    // The library's Machine menu keeps the shortcuts the app had: ⌘R, ⌥⌘R, ⇧⌘R, ⌥⌘, and ⌘⌫. A machine has one of
-    // Start's two alternates, which share ⌥⌘R.
+    // The library's Machine menu keeps the shortcuts the app had: ⌘R, ⌥⌘R, ⇧⌘R, ⌥⌘, and ⌘⌫. Duplicate has the Mac's,
+    // ⌘D. A machine has one of Start's two alternates, which share ⌥⌘R.
     public var menuShortcut: KeyboardShortcut? {
         switch self {
         case .start, .resume: KeyboardShortcut("r")
         case .startWithBasicDisplay, .startInRecovery: KeyboardShortcut("r", modifiers: [.command, .option])
         case .shutDown: KeyboardShortcut("r", modifiers: [.command, .shift])
         case .openSettings: KeyboardShortcut(",", modifiers: [.command, .option])
+        case .duplicate: KeyboardShortcut("d")
         case .delete: KeyboardShortcut(.delete)
         default: nil
         }
@@ -125,6 +142,8 @@ extension MachineAction {
         case .start, .resume, .resumeCreation: "play.fill"
         case .startWithBasicDisplay: "play"
         case .startInRecovery: "lifepreserver"
+        case .startWithoutSaving: "hourglass"
+        case .keep: "pin"
         case .pause: "pause.fill"
         case .suspend: "moon.zzz"
         case .shutDown: "power"
@@ -150,6 +169,8 @@ extension MachineAction {
         case .moveToVolume: "externaldrive"
         case .showInFinder: "folder"
         case .rename: "pencil"
+        case .duplicate: "plus.square.on.square"
+        case .tags: "tag"
         case .stopCreating: "xmark.circle"
         case .delete: "trash"
         case .showActivity: "list.bullet.rectangle"
@@ -170,28 +191,42 @@ extension MachineAction {
 public struct MachineActionItems: View {
     @Environment(\.libraryHandlers) private var handlers
     @FocusedValue(\.libraryFocusArea) private var focusArea
-    private let entry: LibraryEntry?
+    private let entries: [LibraryEntry]
     private let placement: ActionPlacement
 
-    public init(_ entry: LibraryEntry?, in placement: ActionPlacement) {
-        self.entry = entry
+    public init(_ entries: [LibraryEntry], in placement: ActionPlacement) {
+        self.entries = entries
         self.placement = placement
     }
 
+    private var entry: LibraryEntry? { entries.first }
+
     public var body: some View {
+        if entries.count > 1 {
+            SeveralMachineItems(entries: entries, placement: placement)
+        } else {
+            items
+        }
+    }
+
+    @ViewBuilder private var items: some View {
         let groups = entry.map { handlers.items(of: $0, in: placement) } ?? Self.unselected(placement)
         ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
             if index > 0 {
                 Divider()
             }
             ForEach(group) { item in
-                button(item)
+                if item.action == .tags {
+                    TagsMenu(entries: entries)
+                } else {
+                    button(item)
+                }
             }
         }
     }
 
     // Each place's first action, off.
-    private static func unselected(_ placement: ActionPlacement) -> [[MachineActions.Item]] {
+    static func unselected(_ placement: ActionPlacement) -> [[MachineActions.Item]] {
         let none = MachineActions(MachineCondition(phase: .stopped, origin: nil))
         return placement.groups.map { group in
             group.map { slot in
@@ -213,7 +248,7 @@ public struct MachineActionItems: View {
 
     @ViewBuilder private func button(_ item: MachineActions.Item) -> some View {
         let menu = placement == .machineMenu
-        let base = Button(LibraryWords.title(of: item.action, hasDisc: entry?.disc != nil)) {
+        let base = Button(entry.map { LibraryWords.title(of: item.action, for: $0) } ?? item.action.title) {
             if let entry { handlers.perform(item.action, entry) }
         }
         .keyboardShortcut(menu ? item.action.menuShortcut : nil)

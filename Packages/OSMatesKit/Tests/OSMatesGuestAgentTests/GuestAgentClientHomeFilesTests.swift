@@ -116,6 +116,37 @@ import Testing
         #expect(client.isConnected)
     }
 
+    // What opening files on both sides asks of a home (ADR-0283).
+    @Test func changesAFileByItsVersion() async throws {
+        let log = Requests()
+        let client = try await client(["size": 3, "version": "a-2"], log: log)
+        #expect(try await client.changeHome(.folder(Self.home)) == nil)
+        #expect(try await client.changeHome(.remove(Self.home, version: "a-1")) == nil)
+        #expect(try await client.changeHome(.replace(Self.home, upload: Self.upload, version: "a-1")) == "a-2")
+        #expect(log.methods == ["home/folder", "home/remove", "home/replace"])
+        await #expect(throws: (any Error).self) {
+            _ = try await client.changeHome(.replace(Self.home, upload: "../a", version: "a-1"))
+        }
+        #expect(log.methods.count == 3)
+    }
+
+    @Test(arguments: HomeFileRefusal.allCases) func aRefusedChangeIsThrown(_ refusal: HomeFileRefusal) async throws {
+        let client = try await client(["refused": refusal.rawValue])
+        await #expect(throws: refusal) { try await client.changeHome(.remove(Self.home, version: "a-1")) }
+        await #expect(throws: refusal) {
+            try await client.changeHome(.replace(Self.home, upload: Self.upload, version: "a-1"))
+        }
+        #expect(client.isConnected)
+    }
+
+    @Test func aVersionNoFileHasEndsTheConnection() async throws {
+        let client = try await client(["size": 3, "version": "a\r\nX: y"])
+        await #expect(throws: ServiceError.self) {
+            try await client.changeHome(.replace(Self.home, upload: Self.upload, version: "a-1"))
+        }
+        #expect(!client.isConnected)
+    }
+
     @Test func aRefusalNobodyKnowsEndsTheConnection() async throws {
         let client = try await client(["refused": "because"])
         await #expect(throws: ServiceError.self) {

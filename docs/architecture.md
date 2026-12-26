@@ -239,7 +239,7 @@ window of its own. It keeps the machine, the guest's window list and the display
 IOSurfaces to each window host: its own, for apps without a launcher, and each app's launcher, which reaches it on an
 endpoint osmatesd hands over. Every host draws its windows' crops and sends back the person's pointer, keys and window
 actions, which the worker maps through the desktop's layout to the machine's input and the agent's window methods
-({L}).
+([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 
 ### Launchers
 
@@ -248,7 +248,14 @@ template `OSMates App.app` that osmatesd writes, names, gives the app's icon and
 it from the Dock, Spotlight or the Apps view, and osmatesd starts it when its app's window shows. It asks osmatesd's
 launcher service for its machine's worker, which starts the machine if it is off, then owns its app's Dock tile, menu
 bar, app switcher entry and Mac windows, and quits when the app's last window closes. osmatesd knows each launcher by
-its code directory hash ({L}).
+its code directory hash
+([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
+
+A launcher claims its app's file types without becoming a default, and hands the descriptors of the files the person
+opens with it to the worker. `OpenedFiles` in Application copies each into the guest, unless the machine shares it, and
+writes what the Windows app saves back into the Mac's file. The other way, Explorer's Open on Mac asks through the
+agent, and the worker asks the person before it opens a quarantined copy in a Mac app. Both follow Drag and Drop
+([ADR-0283](adr/0283-files-open-on-both-sides-of-a-windows-machine.md)).
 
 ### `osmates`
 
@@ -968,14 +975,14 @@ Domain, Application, Device, Questions and Client, and on no networking package.
 
 SeamlessWire holds the messages between a window host and its worker and a launcher's request to osmatesd, as checked
 `Codable` values in `XPCDictionary`s with an IOSurface or an endpoint beside them. It depends on no other module, as the
-launcher links no `OSMatesCore` ({L}).
+launcher links no `OSMatesCore` ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 
 ### `OSMatesSeamlessHost`
 
 SeamlessHost is the Mac side of the apps-only view: `SeamlessHost` keeps a set of borderless `SeamlessWindow`s as the
 worker's window specs say, draws each one's crop of the display's IOSurface with one Metal blit a frame, reports the
 windows' state and the person's input, and speaks through a `SeamlessHostTransport`: XPC in a launcher, a direct one in
-the worker. It depends only on SeamlessWire and system frameworks ({L}).
+the worker. It depends only on SeamlessWire and system frameworks ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 
 ### `OSMatesLaunchers`
 
@@ -983,7 +990,7 @@ Launchers implements osmatesd's side of the launchers: `LauncherPlan` decides wh
 `LauncherStore` copies the template, writes its `Info.plist` and icon, signs it ad hoc with `codesign` and registers it
 with LaunchServices, `Launchers` keeps each machine's `launchers.json` and implements `LauncherCatalog` and
 `MachineLaunchers`, and `LauncherService` serves the launcher Mach service, checking each sender's code directory hash.
-It depends on Application, Domain and SeamlessWire. Only osmatesd links it ({L}).
+It depends on Application, Domain and SeamlessWire. Only osmatesd links it ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)).
 
 ### `OSMatesReports`
 
@@ -1244,8 +1251,10 @@ placeholder ([ADR-0160](adr/0160-proxy-credentials.md)).
 Port forwards are worker listeners on host loopback whose streams pass through the guest agent. They do not require
 stable guest addresses or vmnet port-forward rules. SSH can try direct guest connectivity within a budget and fall back
 to that transport. Remote MCP listeners belong to the remote helper and use their own authentication; they are distinct
-from forwarding a guest port ([ADR-0056](adr/0056-ssh.md),
+from forwarding a guest port. The guest agent lists the guest's listening ports only when a client asks, and a listed
+port opens nothing on the Mac ([ADR-0056](adr/0056-ssh.md),
 [ADR-0084](adr/0084-port-forwards-through-the-guest-agent.md),
+[ADR-0285](adr/0285-listening-ports-of-a-guest.md),
 [ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)).
 
 ## Account

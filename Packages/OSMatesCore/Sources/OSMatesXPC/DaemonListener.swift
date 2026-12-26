@@ -938,8 +938,8 @@ struct Router: Sendable {
             case .remoteViewEnded(let view, let end, let worker, let id):
                 try await coordinator.remoteViewEnded(view, end, worker: worker, for: id)
                 return (.done, nil)
-            case .launcherApps(let id, let apps, let digest):
-                return (.launcherIconsWanted(try await launched().launcherApps(apps, digest: digest, of: id)), nil)
+            case .launcherApps(let id, let list):
+                return (.launcherIconsWanted(try await launched().launcherApps(list, of: id)), nil)
             case .launcherIcon(let id, let icon, let pixels):
                 try await launched().launcherIcon(icon, pixels: pixels, of: id)
                 return (.done, nil)

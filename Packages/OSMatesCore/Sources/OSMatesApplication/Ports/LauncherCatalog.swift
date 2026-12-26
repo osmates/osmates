@@ -5,8 +5,7 @@ import OSMatesDomain
 public protocol LauncherCatalog: Sendable {
     // The apps of the guest's list as it is now; osmatesd answers the icons it has no pixels for, and the apps that
     // have a launcher.
-    func launcherApps(_ apps: [GuestApp], digest: String, of machine: VirtualMachineID) async throws
-        -> LauncherIconsWanted
+    func launcherApps(_ list: GuestAppList, of machine: VirtualMachineID) async throws -> LauncherIconsWanted
     // An icon's 256 by 256 premultiplied BGRA pixels, whose SHA-256 is `icon`.
     func launcherIcon(_ icon: String, pixels: Data, of machine: VirtualMachineID) async throws
     // Opens the app's launcher without activating it; refused when the app has none.

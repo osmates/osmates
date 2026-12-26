@@ -4,16 +4,18 @@ import SwiftUI
 
 public struct LibrarySidebar: View {
     @Environment(\.libraryHandlers) private var handlers
-    @Binding private var selection: SidebarItem?
+    @Binding private var selection: Set<SidebarItem>
+    // The list keeps showing rows the selection leaves out, such as a page beside machines, unless its value changes.
+    @State private var selectedRows: Set<SidebarItem> = []
     private let sections: LibrarySections
 
-    public init(_ sections: LibrarySections, selection: Binding<SidebarItem?>) {
+    public init(_ sections: LibrarySections, selection: Binding<Set<SidebarItem>>) {
         self.sections = sections
         _selection = selection
     }
 
     public var body: some View {
-        List(selection: $selection) {
+        List(selection: $selectedRows) {
             Section(LibraryWords.machines) {
                 rows(sections.machines)
             }
@@ -48,9 +50,15 @@ public struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .onChange(of: selectedRows) {
+            selection = selectedRows
+            selectedRows = selection
+        }
+        .onChange(of: selection, initial: true) { selectedRows = selection }
         .contextMenu(forSelectionType: SidebarItem.self) { items in
-            if let entry = items.first.flatMap(entry(of:)) {
-                MachineActionItems(entry, in: .libraryContextMenu)
+            let entries = sections.entries.filter { items.contains(.machine($0.id)) }
+            if !entries.isEmpty {
+                MachineActionItems(entries, in: .libraryContextMenu)
             } else if items.isEmpty {
                 Button(LibraryWords.newMachine) { handlers.newMachine() }
                     .disabled(!handlers.isAvailable)
@@ -59,7 +67,7 @@ public struct LibrarySidebar: View {
             }
         } primaryAction: { items in
             // Return and a double-click in the row whose name is a field are the field's.
-            if handlers.isAvailable, let entry = items.first.flatMap(entry(of:)),
+            if handlers.isAvailable, items.count == 1, let entry = items.first.flatMap(entry(of:)),
                 handlers.renaming?.machine != entry.id
             {
                 handlers.primary(entry)

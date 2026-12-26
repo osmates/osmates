@@ -15,11 +15,14 @@ import Foundation
 // machine's security key while it is stopped, as the worker opens its passkeys at a start (ADR-0199), and nested
 // virtualization while it is stopped, on a Mac whose engine offers it (ADR-0205). A name at any time, which a running
 // machine's worker takes for its windows' titles, and a host name while it is shut down (ADR-0235). Whether a Windows
-// machine's apps get launchers at any time, which a running machine's worker follows (ADR-0249 point 15). When osmatesd
-// suspends an idle machine at any time, and the end of an agent's time limit (ADR-0289).
+// machine's apps get launchers at any time, which a running machine's worker follows (ADR-0249 point 15). Tags at any
+// time, on a template too (ADR-0284). A temporary machine becomes one the library keeps at any time, which a running
+// machine's worker takes for its window (ADR-0286). When osmatesd suspends an idle machine at any time, and the end of
+// an agent's time limit (ADR-0289).
 public enum MachineSettingChange: Codable, Hashable, Sendable {
     // Either or both; nil keeps the one there is.
     case rename(name: String?, hostName: String?)
+    case tags(MachineTagEdit)
     case clipboard(ClipboardSharing)
     // Files dragged across a Windows or macOS guest's window (ADR-0243).
     case dragAndDrop(Bool)
@@ -66,6 +69,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case secureBoot(Bool)
     case securityKey(Bool)
     case nestedVirtualization(Bool)
+    // A temporary machine is no longer deleted when it stops (ADR-0286).
+    case keep
     case egress(EgressEdit)
     case disc(DiscChange)
     // Adds a grant, or renews the credential's one in its place.
@@ -92,8 +97,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
             .whileStopped
-        case .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit,
-            .grantCredential, .revokeCredential, .endCredential:
+        case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit,
+            .grantCredential, .revokeCredential, .endCredential, .keep:
             .anyTime
         }
     }
@@ -168,7 +173,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.watchdog }
         case .suspendsAfterIdle(let minutes?):
             _ = try IdleSuspend.setting(minutes)
-        case .recording, .keepsMacAwake, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit:
+        case .tags, .recording, .keepsMacAwake, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit:
             break
         case .mute, .microphone:
             guard spec.takesSound else { throw SoundError.notOnThisMachine }
@@ -202,7 +207,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .securityKey:
             guard spec.takesSecurityKey else { throw SecurityKeyError.notOnThisMachine }
         case .nestedVirtualization(let on):
-            guard spec.takesNestedVirtualization else { throw NestedVirtualizationError.notOnMacOS }
+            guard spec.takesNestedVirtualization else {
+                throw NestedVirtualizationError.notOn(spec.guestSystem)
+            }
             // Turning it off needs no check, as on a Mac the bundle moved to.
             if on, limits?.nestedVirtualization == false { throw NestedVirtualizationError.notOnThisMac }
         case .egress(let edit):
@@ -219,7 +226,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         case .grantCredential(let grant):
             try grant.validate()
-        case .revokeCredential, .endCredential:
+        case .revokeCredential, .endCredential, .keep:
             break
         }
     }
@@ -229,6 +236,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .rename(let name, let hostName):
             if let name { configuration.name = name }
             if let hostName { configuration.hostName = hostName }
+        case .tags(let edit): configuration.tags = Self.recorded(edit.applied(to: configuration.tags ?? []))
         case .clipboard(let sharing): configuration.clipboard = sharing
         case .dragAndDrop(let on): configuration.dragAndDrop = on ? nil : false
         case .appLaunchers(let on): configuration.appLaunchers = on ? nil : false
@@ -258,6 +266,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .secureBoot(let on): configuration.secureBoot = on
         case .securityKey(let on): configuration.securityKey = on ? true : nil
         case .nestedVirtualization(let on): configuration.nestedVirtualization = on ? true : nil
+        case .keep:
+            configuration.isEphemeral = false
+            configuration.timeLimit = nil
+            configuration.snapshotPolicy = .standard
         case .egress(let edit): configuration.egress = Self.recorded(edit.applied(to: configuration.egress ?? .open))
         // A library machine's one drive is drive 1.
         case .disc(let change): if change.drive == 1 { configuration.disc = change.disc }
@@ -313,9 +325,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         // A running machine with display ports takes it at once (ADR-0226).
         case .displayCount(let count): spec.displayCount = count == 1 ? nil : count
-        case .rename, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin,
-            .watchdog, .suspendsAfterIdle, .endTimeLimit, .rosetta, .acceleratedGraphics, .highDynamicRange,
-            .secureBoot, .securityKey, .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential:
+        case .rename, .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording,
+            .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit, .rosetta, .acceleratedGraphics,
+            .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization, .grantCredential, .revokeCredential,
+            .endCredential, .keep:
             break
         }
     }
@@ -361,6 +374,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     }
 
     // Nor a camera that is off and follows macOS's choice, which is what absent means.
+    private static func recorded(_ tags: [String]) -> [String]? {
+        tags.isEmpty ? nil : tags
+    }
+
     private static func recorded(_ camera: CameraSettings?) -> CameraSettings? {
         camera == .off ? nil : camera
     }
@@ -411,6 +428,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .rename(let name, let hostName):
             [name.map { "name \"\($0)\"" }, hostName.map { "host name \($0)" }].compactMap(\.self).joined(
                 separator: ", ")
+        case .tags(let edit): edit.description
         case .clipboard(let sharing): "clipboard \(sharing.rawValue)"
         case .dragAndDrop(let on): "drag and drop \(on ? "on" : "off")"
         case .appLaunchers(let on): "apps in Applications \(on ? "on" : "off")"
@@ -448,6 +466,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .secureBoot(let on): "Secure Boot \(on ? "on" : "off")"
         case .securityKey(let on): "security key \(on ? "on" : "off")"
         case .nestedVirtualization(let on): "nested virtualization \(on ? "on" : "off")"
+        case .keep: "keep"
         case .egress(let edit): edit.description
         case .disc(let change): change.description
         case .grantCredential(let grant): "grant credential \(grant.credential) \(grant.expiry)"
@@ -517,6 +536,39 @@ public enum NetworkChoice: Codable, Hashable, Sendable, CustomStringConvertible 
     }
 }
 
+extension NetworkChoice: EncodedCases {
+    public enum EncodedCase: String, CaseIterable, Hashable, Sendable {
+        case nat, shared, hostOnly
+    }
+
+    public var encodedCase: EncodedCase {
+        switch self {
+        case .nat: .nat
+        case .shared: .shared
+        case .hostOnly: .hostOnly
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let coded = try CaseDecoder<EncodedCase>(decoder)
+        switch coded.name {
+        case .nat: self = .nat
+        case .shared: self = .shared(name: try coded.value("name"))
+        case .hostOnly: self = .hostOnly(name: try coded.value("name"))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .nat:
+            try CaseEncoder.name(encodedCase, to: encoder)
+        case .shared(let name), .hostOnly(let name):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(name, "name")
+        }
+    }
+}
+
 // A network that serves the Mac's own VPN names its interface, or it would follow that tunnel (ADR-0078).
 public enum NetworkInterfaceChoice: Codable, Hashable, Sendable, CustomStringConvertible {
     case route
@@ -541,6 +593,8 @@ public enum NetworkInterfaceChoice: Codable, Hashable, Sendable, CustomStringCon
 public protocol ConfigurableMachine: ConfiguredMachine {
     var name: String { get set }
     var hostName: String { get set }
+    var tags: [String]? { get set }
+    var isEphemeral: Bool { get set }
     var clipboard: ClipboardSharing { get set }
     var dragAndDrop: Bool? { get set }
     var appLaunchers: Bool? { get set }

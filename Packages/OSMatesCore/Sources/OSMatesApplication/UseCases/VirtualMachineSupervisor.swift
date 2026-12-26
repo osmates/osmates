@@ -280,6 +280,8 @@ public actor VirtualMachineSupervisor {
     // The library's networks with fixed addresses; nil leaves machines without them (ADR-0148 point 8, amended).
     let networkRecords: (any NetworkRecordStore)?
     let launcher: any WorkerLauncher
+    // Tells a creation whether the Mac's ports it asks for are free; nil doesn't look (ADR-0287).
+    let listening: (any LoopbackListening)?
     // Nil leaves machines without Vulkan and Direct3D (ADR-0254).
     let renderServers: (any RenderServerLauncher)?
     let library: MachineLibrary
@@ -368,6 +370,8 @@ public actor VirtualMachineSupervisor {
     var creationsStarting: [UUID: StartingCreation] = [:]
     var reverting: Set<VirtualMachineID> = []
     var deleting: Set<VirtualMachineID> = []
+    // Temporary machines being kept now, which their stop does not delete meanwhile (ADR-0286).
+    var keeping: Set<VirtualMachineID> = []
     // Machines that become templates now, which neither revert nor compact meanwhile (ADR-0161).
     var templating: Set<VirtualMachineID> = []
     // Reverts that restore memory of a run that recorded the Mac's microphone, which no lease waits out (ADR-0144).
@@ -498,9 +502,11 @@ public actor VirtualMachineSupervisor {
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
         releases: ReleaseCheck? = nil,
-        renderServers: (any RenderServerLauncher)? = nil
+        renderServers: (any RenderServerLauncher)? = nil,
+        listening: (any LoopbackListening)? = nil
     ) {
         self.renderServers = renderServers
+        self.listening = listening
         self.networkRecords = networkRecords
         self.releases = releases
         self.editions = editions
@@ -942,13 +948,16 @@ public actor VirtualMachineSupervisor {
             append(.workspaceKept(reason: reason), for: id, name: machine.name)
             return
         }
-        try? await remove(machine)
+        try? await remove(machine, onlyIfEphemeral: true)
     }
 
     // The machine takes no other work from here: a stop under way ends first, forced past ADR-0049's old bound as any
     // stop that throws the disk away (ADR-0060), then its worker, and it goes only if nothing started it meanwhile. A
-    // cancelled job's delete stops waiting for the stop and leaves the machine. `check` throws to keep it, last of all.
-    func remove(_ machine: MachineConfiguration, check: () async throws -> Void = {}) async throws {
+    // cancelled job's delete stops waiting for the stop and leaves the machine. `onlyIfEphemeral`: one kept since
+    // `machine` was read stays (ADR-0286). `check` throws to keep it, last of all.
+    func remove(
+        _ machine: MachineConfiguration, onlyIfEphemeral: Bool = false, check: () async throws -> Void = {}
+    ) async throws {
         await endStartWait(of: machine.id, because: .cancelled)
         let isStopping = records[machine.id]?.status.state == .stopping
         if isActive(machine.id), !isStopping {
@@ -959,8 +968,10 @@ public actor VirtualMachineSupervisor {
         }
         try refuseWhileBusy(machine.id, name: machine.name)
         try refuseDuringWorkspaceWork(machine)
+        if onlyIfEphemeral, keeping.contains(machine.id) { return }
         deleting.insert(machine.id)
         defer { deleting.remove(machine.id) }
+        if onlyIfEphemeral, await library.machine(id: machine.id)?.isEphemeral != true { return }
         if isStopping {
             let stopped = try await forceUnlessStopped(machine.id)
             guard stopped else { throw ServiceError.controlFailed(.machine(.didNotStop(machine.name))) }
@@ -1273,7 +1284,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     private func forceUnlessStoppedLater(_ id: VirtualMachineID) {
-        Task { _ = try? await self.forceUnlessStopped(id) }
+        Task {
+            guard (try? await waitUntilFinal(id, timeout: timing.stopTimeout)) == false else { return }
+            // One kept meanwhile runs on (ADR-0286).
+            guard await library.machine(id: id)?.isEphemeral == true else { return }
+            try? await forceStop(id)
+        }
     }
 
     // In the machine's turn, so that a start reads the suspension either before the discard or after it.
@@ -2033,8 +2049,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // A forward change binds in the worker, which probes a port in use for up to a second on each address.
     static let forwardChangeAnswer = Duration.seconds(11)
 
-    // Removals first, then additions, checked whole against the machine's forwards before any goes in; each then goes
-    // as a setting change, so that the worker binds first and only then is it recorded.
+    // Checked whole against the machine's forwards before any goes in; each then goes as a setting change, so that the
+    // worker binds first and only then is it recorded.
     public func changeForwards(of name: String, adding: [PortForward], removing: [PortForward.Key]) async throws
         -> [ForwardStatus]
     {
@@ -2063,7 +2079,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             } catch {
                 throw ServiceError.invalidForward(FailureReason(error))
             }
-            let changes = removing.map(MachineSettingChange.unforward) + adding.map(MachineSettingChange.forward)
+            let changes = PortForward.steps(from: current.forwards ?? [], adding: adding, removing: removing)
             var made: [MachineSettingChange] = []
             for change in changes {
                 do {
@@ -2089,7 +2105,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // The running machine that forwards the Mac port, other than `machine`.
-    func runningForwarder(of key: PortForward.Key, besides machine: VirtualMachineID) -> String? {
+    func runningForwarder(of key: PortForward.Key, besides machine: VirtualMachineID? = nil) -> String? {
         records.values.first { record in
             record.status.id != machine && !record.status.state.isFinal
                 && (record.spec.forwards ?? []).contains { $0.key == key }
@@ -2539,8 +2555,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 "\(record.status.name) is \(record.status.state.rawValue)"
                     + (record.status.detail.map { ": \($0)" } ?? "."))
         }
-        beginCall(to: id)
-        defer { endCall(to: id) }
+        if request.isUse { beginCall(to: id) }
+        defer { if request.isUse { endCall(to: id) } }
         let control = try await startedMachine(id, allowingPaused: request.continuesAProcess)
         let sent = await withCredentials(request, in: id)
         let reply: GuestReply
@@ -3062,9 +3078,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             keepReasons[machine.id] = .diffFailed(FailureReason(error))
             if isActive(machine.id) {
                 try? await requestStop(machine.id)
-                if machine.isEphemeral {
-                    Task { _ = try? await self.forceUnlessStopped(machine.id) }
-                }
+                if machine.isEphemeral { forceUnlessStoppedLater(machine.id) }
             }
             throw error
         }

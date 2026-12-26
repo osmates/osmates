@@ -37,6 +37,8 @@ public protocol GuestAgent: Sendable {
     // Connects to each target ("a.b.c.d:port") and closes without data, at once, each within `timeout`; with `lookup`,
     // also asks up to three of the guest's own name servers for the root zone's name servers (ADR-0078).
     func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck
+    // The TCP ports programs in the guest listen on now (ADR-0285).
+    func listeningPorts() async throws -> ListeningPorts
     func sessionState() async throws -> GuestSessionState
     // The heartbeat, whose reply may come up to `timeout` late (ADR-0071).
     func sessionState(within timeout: Duration) async throws -> GuestSessionState
@@ -157,7 +159,16 @@ public protocol GuestAgent: Sendable {
     // The Start menu's apps once their digest is other than `after`, or `wait` has passed, at most 10 seconds.
     func listApps(after digest: String?, waiting wait: Duration) async throws -> GuestAppList
     func icon(ofApp id: String) async throws -> GuestAppIcon
-    func openApp(_ id: String) async throws
+    // With a file, which the app opens as Windows' Open With gives it one (ADR-0283).
+    func openApp(_ id: String, file: GuestAppFile?) async throws
+    // The file's new version after a replace.
+    @discardableResult
+    func changeHome(_ change: HomeFileChange) async throws -> String?
+}
+
+public enum GuestAppFile: Hashable, Sendable {
+    case place(HomePlace)
+    case path(String)
 }
 
 // A connection to the guest's agent, of whatever build. Only an agent of the app's build serves requests; any other is
@@ -214,7 +225,15 @@ extension GuestAgent {
         throw Self.noDesktop
     }
 
+    public func openApp(_ id: String, file: GuestAppFile?) async throws {
+        throw Self.noDesktop
+    }
+
     public func openApp(_ id: String) async throws {
+        try await openApp(id, file: nil)
+    }
+
+    public func changeHome(_ change: HomeFileChange) async throws -> String? {
         throw Self.noDesktop
     }
 

@@ -51,18 +51,18 @@ import XPC
         let (opened, endpoint) = (opened, worker.endpoint)
         return try LauncherService(
             service: nil, launchers: launchers,
-            open: { id, app, wasOpened in
-                opened.calls.withLock { $0.append("\(id) \(app) \(wasOpened)") }
+            open: { id, app, opening in
+                opened.calls.withLock { $0.append("\(id) \(app) \(opening.map { "\($0)" } ?? "-")") }
                 return SeamlessEndpoint(endpoint)
             }, log: { line in opened.logged.withLock { $0.append(line) } })
     }
 
     // As a launcher sends it: the request's JSON under `m`, through XPC's coder.
-    func connect(to service: LauncherService, build: String = "b1") async throws -> LauncherReply {
+    func connect(to service: LauncherService, build: String = "b1", files: Bool? = nil) async throws -> LauncherReply {
         let session = try XPCSession(endpoint: service.endpoint)
         defer { session.cancel(reason: "done") }
         let request = LauncherRequest.connect(
-            machine: machine.id.description, app: notepad.app.id, build: build, opened: true)
+            machine: machine.id.description, app: notepad.app.id, build: build, opened: true, files: files)
         let message = try LauncherMessage(request)
         return try await withCheckedThrowingContinuation { continuation in
             do {
@@ -94,7 +94,17 @@ import XPC
         let reply = try await reply(from: service)
         #expect(try answer(of: reply) == .endpoint)
         #expect(reply.e != nil)
-        #expect(opened.calls.withLock { $0 } == ["\(machine.id) \(notepad.app.id) true"])
+        #expect(
+            opened.calls.withLock { $0 } == ["\(machine.id) \(notepad.app.id) \(SeamlessOpening.app(notepad.app.id))"])
+    }
+
+    @Test func aLauncherWithFilesAsksForTheViewAlone() async throws {
+        let service = try service(hash: try Self.ownCodeDirectoryHash())
+        _ = try await connect(to: service, files: true)
+        #expect(
+            opened.calls.withLock { $0 } == [
+                "\(machine.id) \(notepad.app.id) \(SeamlessOpening.files(app: notepad.app.id))"
+            ])
     }
 
     @Test func anotherProcessEndsItsSession() async throws {

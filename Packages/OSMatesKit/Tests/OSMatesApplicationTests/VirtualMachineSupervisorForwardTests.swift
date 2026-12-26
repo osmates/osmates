@@ -33,7 +33,7 @@ extension VirtualMachineSupervisorTests {
         let statuses = try await supervisor.changeForwards(
             of: "dev", adding: [Self.dns, Self.api], removing: [Self.web.key])
 
-        #expect(control.appliedChanges == [.unforward(Self.web.key), .forward(Self.dns), .forward(Self.api)])
+        #expect(control.appliedChanges == [.forward(Self.dns), .forward(Self.api), .unforward(Self.web.key)])
         #expect(try await library.machine(named: "dev").forwards == [Self.dns, Self.api])
         #expect(statuses.map(\.forward) == [Self.dns, Self.api] && statuses.allSatisfy { $0.state == .listening })
     }
@@ -57,6 +57,23 @@ extension VirtualMachineSupervisorTests {
             _ = try await supervisor.changeForwards(of: "dev", adding: [Self.api], removing: [])
         }
         #expect(try await library.machine(named: "dev").forwards == [Self.web], "the record is as it was")
+    }
+
+    // A forward that moves to a Mac port another program holds stays where it was.
+    @Test func aRefusedMoveKeepsTheForward() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await createMachine(in: supervisor)
+        _ = try await supervisor.changeForwards(of: "dev", adding: [Self.web], removing: [])
+        try await run(machine, in: supervisor)
+        let moved = PortForward(hostPort: 18_090, guestPort: 80)
+        control.busyPorts = [moved.key]
+
+        await #expect(throws: ServiceError.self) {
+            _ = try await supervisor.changeForwards(of: "dev", adding: [moved], removing: [Self.web.key])
+        }
+
+        #expect(control.appliedChanges.isEmpty)
+        #expect(try await library.machine(named: "dev").forwards == [Self.web])
     }
 
     // A Mac port serves one machine at a time. Only here: the integration suite runs one guest at a time.

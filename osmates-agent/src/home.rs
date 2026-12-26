@@ -1,5 +1,6 @@
 // The files of the account signed in at the screen, as a paired phone or tablet browses, reads and writes them
-// (ADR-0276). Nothing here reaches past the account's home folder, or does what the account itself may not.
+// (ADR-0276), and as the Mac opens its files with Windows' apps (ADR-0283). Nothing here reaches past the account's
+// home folder, or does what the account itself may not.
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
@@ -26,7 +27,7 @@ const MAX_NUMBER: usize = 1000;
 const PART: &str = ".osmates-upload-";
 const PART_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum Folder {
     Downloads,
@@ -35,7 +36,7 @@ pub enum Folder {
     Home,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Place {
     // The account the host found at the screen.
@@ -97,6 +98,30 @@ pub struct FinishParams {
 pub struct DiscardParams {
     pub place: Place,
     pub upload: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FolderParams {
+    pub place: Place,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RemoveParams {
+    pub place: Place,
+    // The only content it removes.
+    pub version: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReplaceParams {
+    // The file, whose folder has the upload's part.
+    pub place: Place,
+    pub upload: String,
+    // The only content it replaces.
+    pub version: String,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq)]
@@ -327,6 +352,125 @@ pub fn discard(params: DiscardParams) -> Result<Outcome<Written>, RpcError> {
     })
 }
 
+#[cfg(not(windows))]
+fn windows_only() -> RpcError {
+    RpcError::unavailable("only a Windows guest keeps files the Mac opened in its apps")
+}
+
+// The folder, made in one that is there; one that is there already stays as it is.
+pub fn folder(params: FolderParams) -> Result<Outcome<Written>, RpcError> {
+    #[cfg(windows)]
+    {
+        outcome(made(&params.place).map(|()| Written {}))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = params.place;
+        Err(windows_only())
+    }
+}
+
+#[cfg(windows)]
+fn made(place: &Place) -> Result<(), Failure> {
+    let (parent, name) = parent(place);
+    if !is_name(&name) || !system::is_name(&name) {
+        return Err(Refusal::BadName.into());
+    }
+    let home = Home::open(&place.user)?;
+    let path = resolve(&home, &parent)?.join(name);
+    match std::fs::create_dir(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            // A link there leads where `resolve` says.
+            home.folder(&resolve(&home, place)?).map(|_| ())
+        }
+        made => Ok(made?),
+    }
+}
+
+// The folder a place is in, and its name there.
+#[cfg(any(windows, test))]
+fn parent(place: &Place) -> (Place, String) {
+    let path = place.path.trim_end_matches('/');
+    let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+    let parent = Place {
+        path: folder.to_string(),
+        ..place.clone()
+    };
+    (parent, name.to_string())
+}
+
+pub fn remove(params: RemoveParams) -> Result<Outcome<Written>, RpcError> {
+    #[cfg(windows)]
+    {
+        outcome(removed(&params).map(|()| Written {}))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (params.place, params.version);
+        Err(windows_only())
+    }
+}
+
+#[cfg(windows)]
+fn removed(params: &RemoveParams) -> Result<(), Failure> {
+    let home = Home::open(&params.place.user)?;
+    let path = resolve(&home, &params.place)?;
+    let (file, read) = home.file(&path)?;
+    if read.version != params.version {
+        return Err(Refusal::Changed.into());
+    }
+    drop(file);
+    Ok(std::fs::remove_file(path)?)
+}
+
+// The upload's part takes the file's place, and the answer is the file's new version.
+pub fn replace(params: ReplaceParams) -> Result<Outcome<Read>, RpcError> {
+    let part = part_name(&params.upload)?;
+    #[cfg(windows)]
+    {
+        outcome(replaced(&params, &part))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (params.place, params.version, part);
+        Err(windows_only())
+    }
+}
+
+#[cfg(windows)]
+fn replaced(params: &ReplaceParams, part: &str) -> Result<Read, Failure> {
+    let home = Home::open(&params.place.user)?;
+    let path = resolve(&home, &params.place)?;
+    let (above, _) = parent(&params.place);
+    let folder = home.folder(&resolve(&home, &above)?)?;
+    folder.settle(part)?;
+    let (file, read) = home.file(&path)?;
+    if read.version != params.version {
+        return Err(Refusal::Changed.into());
+    }
+    drop(file);
+    folder.replace(part, &path)?;
+    Ok(home.file(&path)?.1)
+}
+
+// The path Windows' shell takes for a file of the home folder, which `resolve` found inside it.
+#[cfg(windows)]
+pub fn shell_path(place: &Place) -> Result<String, RpcError> {
+    let path = || {
+        let home = Home::open(&place.user)?;
+        home.file(&resolve(&home, place)?)?;
+        let mut path = home.base(place.folder)?;
+        path.extend(place.path.split('/').filter(|name| !name.is_empty()));
+        Ok(path.to_string_lossy().into_owned())
+    };
+    path().map_err(|failure| match failure {
+        Failure::Refused(refusal) => {
+            RpcError::failed(format!("the file cannot be opened: {refusal:?}"))
+        }
+        Failure::Error(error) => error,
+    })
+}
+
 fn part_name(upload: &str) -> Result<String, RpcError> {
     if upload.len() != 32 || !upload.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(RpcError::invalid_params("upload must be 32 hex digits"));
@@ -477,6 +621,56 @@ mod tests {
         let long = format!("{}.txt", "é".repeat(125));
         let name = numbered(&long, 1000);
         assert!(name.len() <= MAX_NAME && name.ends_with(" 1000.txt"));
+    }
+
+    #[test]
+    fn a_place_is_in_the_folder_above_it() {
+        let place = |path: &str| Place {
+            user: "me".into(),
+            folder: Folder::Home,
+            path: path.into(),
+        };
+        let above = |path: &str| {
+            let (parent, name) = parent(&place(path));
+            (parent.path, name)
+        };
+        assert_eq!(above("a/b/c.txt"), ("a/b".into(), "c.txt".into()));
+        assert_eq!(above("Opened/"), (String::new(), "Opened".into()));
+        assert_eq!(above(""), (String::new(), String::new()));
+        assert!(!is_name(&above("").1) && !is_name(&above("a/..").1));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn only_windows_keeps_files_the_mac_opened() {
+        let place = Place {
+            user: "me".into(),
+            folder: Folder::Home,
+            path: "a".into(),
+        };
+        let upload = "0123456789abcdef0123456789abcdef".to_string();
+        let version = "1".to_string();
+        let codes = [
+            folder(FolderParams {
+                place: place.clone(),
+            })
+            .unwrap_err()
+            .code,
+            remove(RemoveParams {
+                place: place.clone(),
+                version: version.clone(),
+            })
+            .unwrap_err()
+            .code,
+            replace(ReplaceParams {
+                place,
+                upload,
+                version,
+            })
+            .unwrap_err()
+            .code,
+        ];
+        assert_eq!(codes, [RpcError::UNAVAILABLE; 3]);
     }
 
     #[test]

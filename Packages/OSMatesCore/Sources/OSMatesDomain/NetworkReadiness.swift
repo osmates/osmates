@@ -289,7 +289,9 @@ public struct HostNetworkProblem: Codable, Hashable, Sendable, Worded {
         }
         return switch (isFirewallOn, isStealthModeOn) {
         case (true?, true?):
-            "Restart the Mac and start the machine again."
+            """
+            A busy Mac can answer late, so start the machine again. If its network fails the same way, restart the Mac.
+            """
         case (false?, _):
             """
             On macOS 27.0, the network sharing service stops answering unless the firewall's stealth mode is on. Until \

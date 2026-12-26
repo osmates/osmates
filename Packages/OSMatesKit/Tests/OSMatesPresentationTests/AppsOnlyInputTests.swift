@@ -201,6 +201,27 @@ import Testing
                 macModifiers: [.control, .command], at: Tests.at(40)) == [.keySteps(.worker, serial: 3, menus: true)])
     }
 
+    // ADR-0291: a host's router takes the choice, one made before its first key and one made after.
+    @Test func theRightCommandIsTheWindowsKeyInAppWindows() {
+        var (state, _) = Tests.on([Tests.window(1, z: 0)], style: .mac)
+        func press(_ serial: UInt64) -> [AppsOnlyState.Effect] {
+            _ = state.key(
+                .worker, .modifier(.rightCommand, isDown: true), serial: serial, window: 1,
+                macModifiers: [.rightCommand], at: Tests.at(20))
+            let down = state.key(
+                .worker, .keyDown(.v, isRepeat: false, characters: "v"), serial: serial + 1, window: 1,
+                macModifiers: [.rightCommand], at: Tests.at(30))
+            _ = state.key(
+                .worker, .modifier(.rightCommand, isDown: false), serial: serial + 2, window: 1, macModifiers: [],
+                at: Tests.at(40))
+            return down
+        }
+        state.styleChanged(.mac, rightCommand: .windows)
+        #expect(press(1).contains(.keys([.down(.command), .down(.v)])))
+        state.styleChanged(.mac, rightCommand: .shortcuts)
+        #expect(press(4).contains(.keys([.down(.control), .down(.v)])))
+    }
+
     // MARK: - Order and focus (ADR-0249 point 9)
 
     // A window made key on the Mac reads the order, and asks the guest's foreground when keys would not reach it.

@@ -16,6 +16,13 @@ public enum ShortcutProfile: String, Codable, Hashable, Sendable, CaseIterable {
     }
 }
 
+// What the right Command key is in a Windows or Linux guest in Mac Style (ADR-0291): the same as the left one, or the
+// Windows or Super key. PC Style makes both that key.
+public enum RightCommandKey: String, Codable, Hashable, Sendable, CaseIterable {
+    case shortcuts
+    case windows
+}
+
 public enum ShortcutProfileError: Error, Codable, Hashable, Sendable, Worded {
     case notOnMacOS
 

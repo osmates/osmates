@@ -74,7 +74,8 @@ import Testing
             #expect(preset.refusal(of: change, policy: policy) == refusal, "\(change)")
         }
         let allowed: [MachineSettingChange] = [
-            .clipboard(.off), .dragAndDrop(false), .unshare(name: "work"), .shortcuts(.pc), .egress(.mode(.blocked)),
+            .clipboard(.off), .dragAndDrop(false), .unshare(name: "work"), .shortcuts(.pc), .rightCommand(.windows),
+            .egress(.mode(.blocked)),
             .egress(.allow(try Self.rules(["tcp host:22"]))), .egress(.remove(Self.global)),
             .egress(.replace(.blocked)), .recording(.video), .mute(false), .keepsMacAwake(true),
         ]

@@ -200,7 +200,7 @@ extension WorkerMessage {
             try cursor?.validate()
         case .end(let reason):
             try WireCoding.check(reason, WireLimits.reason, "reason")
-        case .surface, .activate, .keySteps, .beep, .attention, .forceQuitFailed:
+        case .surface, .activate, .keySteps, .rightCommandIsTheGuests, .beep, .attention, .forceQuitFailed:
             break
         }
     }

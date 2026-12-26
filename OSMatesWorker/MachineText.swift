@@ -161,6 +161,13 @@ enum MachineText {
         }
     }
 
+    static func rightCommand(system: GuestOperatingSystem?) -> String {
+        system == .windows
+            ? String(localized: "Right ⌘ Is the Windows Key") : String(localized: "Right ⌘ Is the Super Key")
+    }
+
+    static let rightCommandHelp = String(localized: "The left ⌘ keeps the Mac Style shortcuts")
+
     static func shortcutsHelp(_ profile: ShortcutProfile, system: GuestOperatingSystem?) -> String {
         switch (profile, system) {
         case (.mac, _): String(localized: "⌘C is Ctrl+C, ⌘Tab is Alt+Tab")

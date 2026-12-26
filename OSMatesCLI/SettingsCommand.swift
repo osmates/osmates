@@ -60,6 +60,17 @@ struct ShortcutsArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { ShortcutProfile.allCases.map(\.rawValue) }
 }
 
+struct RightCommandArgument: ExpressibleByArgument {
+    var key: RightCommandKey
+
+    init?(argument: String) {
+        guard let key = RightCommandKey(rawValue: argument) else { return nil }
+        self.key = key
+    }
+
+    static var allValueStrings: [String] { RightCommandKey.allCases.map(\.rawValue) }
+}
+
 // A network as --network takes it: nat, shared:<name> or host-only:<name> (ADR-0148).
 struct NetworkArgument: ExpressibleByArgument {
     var choice: NetworkChoice
@@ -207,6 +218,16 @@ extension VirtualMachineCommand {
                     either way. macOS machines get the Mac's keys as they are.
                     """))
         var shortcuts: ShortcutsArgument?
+
+        @Option(
+            help: ArgumentHelp(
+                "What the right Command key is in a Windows or Linux guest: shortcuts or windows.",
+                discussion: """
+                    shortcuts, which new machines have, makes it the same as the left one. windows makes it the \
+                    Windows or Super key, while the left one keeps the Mac Style shortcuts. With --shortcuts pc both \
+                    are that key either way.
+                    """))
+        var rightCommand: RightCommandArgument?
 
         @OptionGroup var sharing: ShareOptions
 
@@ -494,7 +515,7 @@ extension VirtualMachineCommand {
         func validate() throws {
             guard
                 clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil
-                    || !sharing.share.isEmpty
+                    || rightCommand != nil || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
                     || memory != nil || network != nil || processorName != nil || !forward.isEmpty
@@ -523,6 +544,7 @@ extension VirtualMachineCommand {
                     dragAndDrop.map { MachineSettingChange.dragAndDrop($0) },
                     appLaunchers.map { MachineSettingChange.appLaunchers($0) },
                     shortcuts.map { MachineSettingChange.shortcuts($0.profile) },
+                    rightCommand.map { MachineSettingChange.rightCommand($0.key) },
                     cpus.map { MachineSettingChange.cpuCount($0) },
                     memory.map { MachineSettingChange.memorySize($0.bytes) },
                     network.map {
@@ -602,6 +624,12 @@ extension VirtualMachineCommand {
             }
             if let shortcuts {
                 lines.append("Shortcuts: \(VirtualMachineToolbox.describe(shortcuts.profile)).")
+            }
+            if let rightCommand {
+                let key = info.configuration?.operatingSystem == .windows ? "Windows" : "Super"
+                lines.append(
+                    rightCommand.key == .windows
+                        ? "The right Command key is the \(key) key." : "The right Command key is as the left one.")
             }
             if !sharing.share.isEmpty || !unshare.isEmpty {
                 lines.append(VirtualMachineToolbox.describeShares(info).description)

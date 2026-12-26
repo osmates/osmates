@@ -66,6 +66,7 @@ public struct DiagnosticsMachine: Encodable, Hashable, Sendable {
     public var shares: [Share]
     public var clipboard: String?
     public var shortcuts: String?
+    public var rightCommand: String?
     public var processor: ProcessorModel?
     public var snapshotPolicy: SnapshotPolicy?
     public var recording: String?
@@ -117,6 +118,7 @@ public struct DiagnosticsMachine: Encodable, Hashable, Sendable {
         shares = (configuration?.shares ?? []).map { Share(readOnly: $0.readOnly) }
         clipboard = configuration?.clipboard.rawValue
         shortcuts = configuration?.shortcuts?.rawValue
+        rightCommand = configuration?.rightCommand?.rawValue
         processor = configuration?.processor
         snapshotPolicy = configuration?.snapshotPolicy
         recording = configuration?.recording?.rawValue

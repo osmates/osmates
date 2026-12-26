@@ -180,6 +180,13 @@ public final class MachineWindowModel {
         return report.shortcuts ?? ShortcutProfile.effective(spec.shortcuts, for: spec.system)
     }
 
+    public var rightCommand: RightCommandKey {
+        if report.state.isFinal, let configuration = recorded?.configuration {
+            return configuration.rightCommand ?? .shortcuts
+        }
+        return report.rightCommand ?? spec.rightCommand ?? .shortcuts
+    }
+
     // Returns once the machine has stopped and its last report is in. A report supersedes what a change from here
     // said, as after the guest's own eject.
     public func follow() async {
@@ -366,6 +373,10 @@ public final class MachineWindowModel {
     // How Command reaches a Windows or Linux guest from the window; the runner's report tells the window (ADR-0054).
     public func setShortcuts(_ profile: ShortcutProfile) async throws {
         _ = try await change(.shortcuts(profile))
+    }
+
+    public func setRightCommand(_ key: RightCommandKey) async throws {
+        _ = try await change(.rightCommand(key))
     }
 
     // While the machine runs its reports carry a change; once the run ended the window shows what osmatesd answers.

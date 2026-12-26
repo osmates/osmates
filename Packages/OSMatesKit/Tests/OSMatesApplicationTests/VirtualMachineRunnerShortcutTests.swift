@@ -21,6 +21,21 @@ extension VirtualMachineRunnerTests {
         await run.value
     }
 
+    // ADR-0291
+    @Test func rightCommandChangeReachesTheReports() async throws {
+        var spec = spec
+        spec.guestSystem = .windows
+        let (runner, machine, run, _) = try await runningMachine(spec)
+        var reports = await runner.reports().makeAsyncIterator()
+        #expect(await reports.next()?.rightCommand == nil, "unset is the same as the left one")
+
+        try await runner.apply(.rightCommand(.windows))
+
+        #expect(await reports.next()?.rightCommand == .windows)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     @Test func aMacOSGuestReportsNoShortcuts() async throws {
         var spec = spec
         spec.guestSystem = .macOS

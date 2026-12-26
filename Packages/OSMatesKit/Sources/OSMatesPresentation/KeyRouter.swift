@@ -55,6 +55,8 @@ public struct KeyRouter<Token> {
 
     // Nil for a macOS guest, which gets Command at once and as it is.
     public var style: ShortcutProfile?
+    // In Mac Style the right Command can be the Windows key, whose combinations are the guest's alone (ADR-0291).
+    public var rightCommand = RightCommandKey.shortcuts
     // Q is Alt+F4 in Mac Style on Windows only: GNOME's and KDE's apps quit on Ctrl+Q.
     public var system: GuestOperatingSystem?
     // ⌘V is Edit > Paste while the machine's clipboard carries to the guest (ADR-0045).
@@ -70,13 +72,23 @@ public struct KeyRouter<Token> {
     public var watchesReleaseChord: Bool
     public private(set) var isWatching = false
 
-    // The person's Command keys, in the order pressed, undecided until the next event decides what they are in the
-    // guest: `role`, the keys they hold there.
-    private var commands: [(key: Key, token: Token)] = []
+    private struct HeldCommand {
+        var key: Key
+        var token: Token
+        // The guest's Windows key it is; nil for one that makes Mac Style's shortcuts.
+        var windowsKey: Key?
+        var isInGuest = false
+    }
+
+    // The person's Command keys, in the order pressed. Each waits for the next event: those of Mac Style's shortcuts
+    // then hold `role` in the guest together, once `isDecided`, and the others their own Windows key.
+    private var commands: [HeldCommand] = []
     private var isDecided = false
     private var role: Set<Key> = []
-    // The style Command went down under; a change applies at its next press.
+    private var windowsKeys: Set<Key> = []
+    // The style and the right Command's use that the first Command went down under; a change applies at the next press.
     private var commandStyle: ShortcutProfile?
+    private var commandRight = RightCommandKey.shortcuts
     // ⌘V, ⌃⌘P or ⌃⌘A went to the menus, or a host's menus took a key, so Command's release taps nothing.
     private var commandWentToMenus = false
     // A lone Control in Mac Style, which the next event decides: a left press makes it the secondary click, `isUsed`,
@@ -210,6 +222,7 @@ public struct KeyRouter<Token> {
         commands = []
         isDecided = false
         role = []
+        windowsKeys = []
         commandStyle = nil
         commandWentToMenus = false
         waitingControl = nil
@@ -224,7 +237,7 @@ public struct KeyRouter<Token> {
     }
 
     private var guestModifiers: Set<Key> {
-        personModifiers.union(role).union(heldOption.map { [$0.key] } ?? [])
+        personModifiers.union(role).union(windowsKeys).union(heldOption.map { [$0.key] } ?? [])
     }
 
     private func isDownInGuest(_ key: Key) -> Bool {
@@ -310,7 +323,8 @@ public struct KeyRouter<Token> {
 
     private mutating func keyDown(_ key: Key, isRepeat: Bool, characters: String?, _ token: Token) -> [Step] {
         chord.interrupt()
-        let commandWaits = !commands.isEmpty && !isDecided
+        let commandWaits =
+            !commands.isEmpty && !isDecided && commands.allSatisfy { !$0.isInGuest } && !isRightTheWindowsKey
         let goesToTheMenus =
             if pasteIsTheMacs, Self.types(characters, "v") {
                 commandWaits && personModifiers.isEmpty && waitingControl == nil
@@ -342,6 +356,11 @@ public struct KeyRouter<Token> {
         return control + decision.steps + [.key(.down(key), token)]
     }
 
+    // A combination with it is the guest's: Win+V is Windows' clipboard history, not the Mac's paste.
+    private var isRightTheWindowsKey: Bool {
+        commandStyle == .mac && commands.contains { $0.windowsKey != nil }
+    }
+
     // Control and no other modifier of the person's: waiting in Mac Style, in the guest in PC Style.
     private var isControlAlone: Bool {
         if waitingControl != nil {
@@ -364,31 +383,54 @@ public struct KeyRouter<Token> {
         guard !commands.contains(where: { $0.key == key }) else { return [] }
         if commands.isEmpty {
             commandStyle = style
+            commandRight = rightCommand
             commandWentToMenus = false
             isDecided = false
         }
-        commands.append((key, token))
-        // In PC Style a Command pressed once the others decided is its side's Windows key at once.
-        guard commandStyle == .pc, isDecided else { return [] }
-        return press(key, token, into: \.role)
+        let othersAreInGuest = commands.contains(where: \.isInGuest)
+        commands.append(HeldCommand(key: key, token: token, windowsKey: windowsKey(of: key)))
+        // A Windows key pressed once another is in the guest goes at once.
+        return othersAreInGuest ? pressWindowsKeys() : []
+    }
+
+    // PC Style sends the key of its side. In Mac Style it is the left one, as for ⌘Space: GNOME's overview opens on
+    // that one alone in some releases.
+    private func windowsKey(of key: Key) -> Key? {
+        switch commandStyle {
+        case .pc: key
+        case .mac where commandRight == .windows && key == .rightCommand: .command
+        case .mac, nil: nil
+        }
     }
 
     private mutating func commandUp(_ key: Key, _ token: Token) -> [Step] {
-        guard let index = commands.firstIndex(where: { $0.key == key }) else { return [] }
+        guard let command = commands.first(where: { $0.key == key }) else { return [] }
         var steps: [Step] = []
-        // A lone tap, as Windows opens Start and GNOME the overview on. Mac Style sends nothing for it.
-        if !isDecided, commandStyle == .pc, !commandWentToMenus {
-            steps += decide(byKey: nil, characters: nil).steps
+        // A lone tap, as Windows opens Start and GNOME the overview on. Mac Style's shortcuts send nothing for it.
+        if command.windowsKey != nil, !command.isInGuest, !commandWentToMenus {
+            steps += sendWaitingControl() + pressWindowsKeys()
         }
-        commands.remove(at: index)
+        return steps + letGo(key, token)
+    }
+
+    // A Command goes up: the keys pressed with it first, then what it was in the guest once no other is the same there.
+    // One that never reached the guest goes nowhere.
+    private mutating func letGo(_ key: Key, _ token: Token?) -> [Step] {
+        guard let index = commands.firstIndex(where: { $0.key == key }) else { return [] }
+        let command = commands.remove(at: index)
+        let isLastOfItsKind = !commands.contains { ($0.windowsKey == nil) == (command.windowsKey == nil) }
+        var steps = isLastOfItsKind ? liftPressedWithCommand() : []
+        if let windowsKey = command.windowsKey {
+            steps += release(windowsKey, windowsKey == key ? token : nil, from: \.windowsKeys)
+        } else if isLastOfItsKind {
+            for key in role.sorted(by: Self.order) {
+                steps += release(key, nil, from: \.role)
+            }
+            isDecided = false
+        }
         if commands.isEmpty {
-            steps += liftPressedWithCommand()
-        }
-        if isDecided, commandStyle == .pc {
-            steps += release(key, token, from: \.role)
-        }
-        if commands.isEmpty {
-            steps += endCommand()
+            commandStyle = nil
+            commandWentToMenus = false
         }
         return steps
     }
@@ -401,51 +443,38 @@ public struct KeyRouter<Token> {
         }
     }
 
-    // Keys pressed with Command go up with it, then what it was in the guest.
-    private mutating func endCommand() -> [Step] {
-        var steps = liftPressedWithCommand()
-        for key in role.sorted(by: Self.order) {
-            steps += release(key, nil, from: \.role)
+    private mutating func pressWindowsKeys() -> [Step] {
+        var steps: [Step] = []
+        for index in commands.indices where !commands[index].isInGuest {
+            guard let windowsKey = commands[index].windowsKey else { continue }
+            commands[index].isInGuest = true
+            let token = windowsKey == commands[index].key ? commands[index].token : nil
+            steps += press(windowsKey, token, into: \.windowsKeys)
         }
-        isDecided = false
-        commandStyle = nil
-        commandWentToMenus = false
         return steps
     }
 
-    // What an undecided Command becomes, from the key that follows it or a click or scroll (nil); Mac Style sends
-    // Space and Q whole, and they take Command back to undecided.
-    // A Control that waits beside Command goes first.
-    private mutating func decide(byKey key: Key?, characters: String?) -> (
-        steps: [Step], tookTheKey: Bool
-    ) {
-        guard !commands.isEmpty, !isDecided else { return ([], false) }
-        let control = sendWaitingControl()
-        switch commandStyle {
-        case .pc:
+    // What the waiting Commands become, from the key that follows them or a click or scroll (nil). Mac Style sends
+    // Space and Q whole, and they take its Command back to undecided.
+    private mutating func decide(byKey key: Key?, characters: String?) -> (steps: [Step], tookTheKey: Bool) {
+        let windows = pressWindowsKeys()
+        guard !isDecided, commands.contains(where: { $0.windowsKey == nil }) else { return (windows, false) }
+        let others = personModifiers.union(windowsKeys)
+        switch key {
+        case .tab where others.isSubset(of: [.shift, .rightShift]):
             isDecided = true
-            return (control + commands.flatMap { press($0.key, $0.token, into: \.role) }, false)
-        case .mac:
-            let others = personModifiers
-            switch key {
-            case .tab where others.isSubset(of: [.shift, .rightShift]):
-                isDecided = true
-                return (control + press(.option, nil, into: \.role), false)
-            case .space where others.isEmpty:
-                dropsRelease.insert(.space)
-                return ([.key(.down(.command), nil), .key(.up(.command), nil)], true)
-            case let key? where Self.types(characters, "q") && others.isEmpty && system == .windows:
-                dropsRelease.insert(key)
-                return (
-                    [.key(.down(.option), nil), .key(.down(.f4), nil), .key(.up(.f4), nil), .key(.up(.option), nil)],
-                    true
-                )
-            default:
-                isDecided = true
-                return (control + press(.control, nil, into: \.role), false)
-            }
-        case nil:
-            return (control, false)
+            return (press(.option, nil, into: \.role), false)
+        case .space where others.isEmpty:
+            dropsRelease.insert(.space)
+            return ([.key(.down(.command), nil), .key(.up(.command), nil)], true)
+        case let key? where Self.types(characters, "q") && others.isEmpty && system == .windows:
+            dropsRelease.insert(key)
+            return (
+                [.key(.down(.option), nil), .key(.down(.f4), nil), .key(.up(.f4), nil), .key(.up(.option), nil)], true
+            )
+        default:
+            isDecided = true
+            return (windows + press(.control, nil, into: \.role), false)
         }
     }
 
@@ -510,16 +539,7 @@ public struct KeyRouter<Token> {
         }
         var steps: [Step] = []
         for command in commands.map(\.key) where !macModifiers.contains(command) && command != own {
-            commands.removeAll { $0.key == command }
-            if commands.isEmpty {
-                steps += liftPressedWithCommand()
-            }
-            if isDecided, commandStyle == .pc {
-                steps += release(command, nil, from: \.role)
-            }
-            if commands.isEmpty {
-                steps += endCommand()
-            }
+            steps += letGo(command, nil)
         }
         for key in personModifiers.sorted(by: Self.order) where !macModifiers.contains(key) && key != own {
             steps += release(key, nil, from: \.personModifiers)

@@ -241,3 +241,5 @@ the machine is paused (only the engine was seen).
   Keys offers it the engine's entries, the Keys a Mac Keyboard Lacks submenu included.
 - Point 8 is amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): a Mac on macOS 26 lists the pane
   as Accessibility, so the worker names the pane by the Mac's own macOS.
+- Points 1 and 2 are amended by [ADR-0291](0291-the-right-command-key-as-the-windows-key.md) on 2026-12-26: a machine in
+  Mac Style can have the right Command as the Windows key, with the left one's shortcuts unchanged.

@@ -245,6 +245,8 @@ public enum WorkerMessage: Codable, Hashable, Sendable {
     case yield(to: Int32)
     case cursor(WireCursor?)
     case keySteps(serial: UInt64, menus: Bool)
+    // The right Command's combinations are the guest's, the host's own menus left out (ADR-0291).
+    case rightCommandIsTheGuests(Bool)
     case beep
     // Bounce the Dock tile once: the guest brought a window of this app forward while another Mac app is active.
     case attention

@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.hidsystem
 import OSMatesSeamlessWire
 
 // Keys in an app window go to the worker's KeyRouter before AppKit's menus see them, as with the keyboard
@@ -9,6 +10,8 @@ final class SeamlessKeys {
     // The window a key event is for, when it is one of the host's.
     var window: (NSEvent) -> UInt64? = { _ in nil }
     var send: (WireKey) -> Void = { _ in }
+    // Win+V, not Edit > Paste, while the right Command is the guest's Windows key (ADR-0291).
+    var rightCommandIsTheGuests = false
 
     private var monitor: Any?
     private var serial: UInt64 = 0
@@ -39,7 +42,9 @@ final class SeamlessKeys {
         let characters =
             [.keyDown, .keyUp].contains(event.type) ? event.characters(byApplyingModifiers: .command) : nil
         switch event.type {
-        case .keyDown where Self.isTheMenus(characters: characters, keyCode: event.keyCode, flags: event.modifierFlags):
+        case .keyDown
+        where Self.isTheMenus(characters: characters, keyCode: event.keyCode, flags: event.modifierFlags)
+            && !(rightCommandIsTheGuests && Self.hasRightCommand(event.modifierFlags)):
             kept.insert(event.keyCode)
             serial += 1
             send(key(event, .down, characters: characters, window: window, menusTook: true))
@@ -80,6 +85,10 @@ final class SeamlessKeys {
         default:
             return false
         }
+    }
+
+    static func hasRightCommand(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.rawValue & UInt(NX_DEVICERCMDKEYMASK) != 0
     }
 
     private func hold(_ event: NSEvent, _ kind: WireKey.Kind, characters: String?, window: UInt64) -> WireKey {

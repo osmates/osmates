@@ -176,16 +176,19 @@ extension AppsOnlyState {
     }
 
     // I/O > Keyboard Shortcuts changed: each router takes it at its next Command press.
-    public mutating func styleChanged(_ style: ShortcutProfile?) {
+    public mutating func styleChanged(_ style: ShortcutProfile?, rightCommand: RightCommandKey) {
         conditions?.style = style
+        conditions?.rightCommand = rightCommand
         for host in routers.keys {
             routers[host]?.style = style
+            routers[host]?.rightCommand = rightCommand
         }
     }
 
     func makeRouter() -> KeyRouter<UInt64> {
         var router = KeyRouter<UInt64>(style: conditions?.style, system: .windows, watchesReleaseChord: false)
         router.appsOnlyIsTheMacs = true
+        router.rightCommand = conditions?.rightCommand ?? .shortcuts
         return router
     }
 

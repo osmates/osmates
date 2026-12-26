@@ -271,10 +271,10 @@ enum MainMenu {
         return item
     }
 
-    // Radio items, which the window checks as its machine's style is.
+    // Radio items and the right Command's checkmark, which the window sets as its machine's are.
     @MainActor
     private static func styleItems(system: GuestOperatingSystem?) -> [NSMenuItem] {
-        ShortcutProfile.allCases.map { profile in
+        let styles = ShortcutProfile.allCases.map { profile in
             let item = NSMenuItem(
                 title: MachineText.shortcuts(profile),
                 action: #selector(MachineWindowController.chooseShortcuts(_:)), keyEquivalent: "")
@@ -282,6 +282,11 @@ enum MainMenu {
             item.toolTip = MachineText.shortcutsHelp(profile, system: system)
             return item
         }
+        let right = NSMenuItem(
+            title: MachineText.rightCommand(system: system),
+            action: #selector(MachineWindowController.toggleRightCommand(_:)), keyEquivalent: "")
+        right.toolTip = MachineText.rightCommandHelp
+        return styles + [.separator(), right]
     }
 
     private static func windowMenu() -> NSMenu {

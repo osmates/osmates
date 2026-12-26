@@ -319,6 +319,10 @@ extension VirtualMachineToolbox {
             }
             if let shortcuts = ShortcutProfile.effective(machine.shortcuts, for: machine.operatingSystem) {
                 lines.append("Shortcuts: \(host: describe(shortcuts)), for the person's keys in the window.")
+                if shortcuts == .mac, machine.rightCommand == .windows {
+                    let name = machine.operatingSystem == .windows ? "Windows" : "Super"
+                    lines.append("The right Command key is the \(host: name) key.")
+                }
             }
             lines.append(HostText(host: describe(machine.recording ?? .off)))
             lines.append(HostText(host: describe(keepsMacAwake: machine.keepsMacAwake == true)))

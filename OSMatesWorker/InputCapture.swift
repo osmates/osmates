@@ -169,6 +169,11 @@ final class InputCapture {
         set { router.style = newValue }
     }
 
+    var rightCommand: RightCommandKey {
+        get { router.rightCommand }
+        set { router.rightCommand = newValue }
+    }
+
     func firstResponderChanged(_ responder: NSResponder?) {
         focusChanged()
     }

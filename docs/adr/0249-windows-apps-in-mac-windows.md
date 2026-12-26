@@ -364,3 +364,5 @@ date: 2026-12-09
   opens with it.
 - Points 4, 5 and 12 are amended by [ADR-0288](0288-console-float-screens-and-force-quit.md) on 2026-12-26: `windows/act` takes `end` with
   a `process`, the window dwm.exe draws over a hung one is listed as the hung program's, and the menus have Force Quit.
+- Point 11 is amended by [ADR-0291](0291-the-right-command-key-as-the-windows-key.md) on 2026-12-26: with the right
+  Command as the Windows key, a host's menus leave its combinations to the guest.

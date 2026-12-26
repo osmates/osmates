@@ -41,6 +41,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var shares: [SharedFolder]
     // How Command reaches a Windows or Linux guest from its window; unset is Mac Style (ADR-0054).
     public var shortcuts: ShortcutProfile?
+    // Absent is the same as the left Command; only the Windows key is written (ADR-0291).
+    public var rightCommand: RightCommandKey?
     // The VM Generation ID of a machine on the engine, renewed at a revert, a clone and on another volume (ADR-0064).
     public var generation: MachineGeneration?
     // An engine machine's, written when it is made and never at a start (ADR-0096).
@@ -178,6 +180,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         appLaunchers: Bool? = nil,
         shares: [SharedFolder] = [],
         shortcuts: ShortcutProfile? = nil,
+        rightCommand: RightCommandKey? = nil,
         generation: MachineGeneration? = nil,
         processor: ProcessorModel? = nil,
         snapshotPolicy: SnapshotPolicy = .standard,
@@ -242,6 +245,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.appLaunchers = appLaunchers
         self.shares = shares
         self.shortcuts = shortcuts
+        self.rightCommand = rightCommand
         self.generation = generation
         self.snapshotPolicy = snapshotPolicy
         self.requirements = requirements
@@ -318,6 +322,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         spec.appLaunchers = appLaunchers
         spec.shares = shares
         spec.shortcuts = shortcuts
+        spec.rightCommand = rightCommand
         spec.generation = generation
         spec.forwards = forwards.flatMap { $0.isEmpty ? nil : $0 }
         spec.sound = takesSound ? sound ?? .quiet : nil

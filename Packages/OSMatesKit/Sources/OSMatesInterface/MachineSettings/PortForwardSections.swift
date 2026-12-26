@@ -156,7 +156,6 @@ struct ListeningPortsSection: View {
                 .foregroundStyle(.primary)
         }
         .settingsItem(.listeningPorts)
-        .task(id: model.readsListeningPorts) { await model.followListeningPorts() }
     }
 }
 

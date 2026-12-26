@@ -71,6 +71,8 @@ struct NetworkPane: View {
             ForwardSheet(model: model, subject: subject)
         }
         .task { await policy?.refresh() }
+        // On the form: a section can hand its modifiers to each row.
+        .task(id: model.readsListeningPorts) { await model.followListeningPorts() }
     }
 
     @ViewBuilder private var connection: some View {

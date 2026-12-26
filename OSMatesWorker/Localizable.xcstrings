@@ -453,6 +453,16 @@
         }
       }
     },
+    "Float on Top" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nổi trên đầu"
+          }
+        }
+      }
+    },
     "Help" : {
       "comment" : "A menu bar item's menu",
       "localizations" : {

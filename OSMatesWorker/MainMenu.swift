@@ -114,6 +114,8 @@ enum MainMenu {
         add(
             String(localized: "Always Show Toolbar in Full Screen"),
             #selector(MachineWindowController.toggleToolbarInFullScreen(_:)), to: menu)
+        menu.addItem(.separator())
+        add(String(localized: "Float on Top"), #selector(MachineWindowController.toggleFloatOnTop(_:)), to: menu)
         if offersAppsOnly {
             menu.addItem(.separator())
             add(

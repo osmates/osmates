@@ -206,6 +206,7 @@ final class DisplayWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillEnterFullScreen(_ notification: Notification) {
         isFullScreen = true
+        displayWindow.floatOnTop(false)
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) {
@@ -217,6 +218,7 @@ final class DisplayWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidExitFullScreen(_ notification: Notification) {
         isFullScreen = false
+        machine?.followFloatOnTop()
         machine?.displayWindowFullScreenChanged()
         machine?.displayWindowMoved(self)
         sizer.fullScreenChanged()
@@ -229,6 +231,7 @@ final class DisplayWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         isFullScreen = false
+        machine?.followFloatOnTop()
         machine?.allDisplays?.windowFailedToEnter(index)
     }
 

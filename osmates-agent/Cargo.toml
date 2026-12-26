@@ -12,13 +12,15 @@ publish = false
 other-protocol = []
 # Another build with the same protocol, which `make update-variant` puts in the app an update test installs (ADR-0093).
 build-variant = []
-# The fuzz crate's build of the library, whose AT-SPI reply decoding takes zvariant from here off Linux (ADR-0146).
-fuzz = ["dep:zvariant"]
+# The fuzz crate's build of the library, whose AT-SPI reply decoding takes zvariant from here off Linux (ADR-0146), and
+# whose clipboard takes png (ADR-0290).
+fuzz = ["dep:png", "dep:zvariant"]
 
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = { version = "0.11.3", default-features = false }
+png = { version = "0.18.1", default-features = false, optional = true }
 zvariant = { version = "5.15.1", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
@@ -32,6 +34,11 @@ async-io = { version = "2.6.0", default-features = false }
 futures-lite = { version = "2.7.0", default-features = false }
 # The X server's screen for a view, in pure Rust so the agent stays static (ADR-0174).
 x11rb = { version = "0.14.0", default-features = false, features = ["damage", "xfixes", "shm", "randr"] }
+# The desktop's clipboard, without libwayland, and its images (ADR-0290).
+png = { version = "0.18.1", default-features = false }
+wayland-client = { version = "0.31.15", default-features = false }
+wayland-protocols = { version = "0.32.13", default-features = false, features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3.12", default-features = false, features = ["client"] }
 
 [target.'cfg(windows)'.dependencies]
 # For UI Automation, WMI and the shell's items and property stores, whose COM interfaces windows-sys lacks (ADR-0058,
@@ -98,6 +105,22 @@ windows-sys = { version = "0.61.2", features = [
 # Linux tests take zbus's re-export (ADR-0146).
 [target.'cfg(not(target_os = "linux"))'.dev-dependencies]
 zvariant = { version = "5.15.1", default-features = false }
+
+# The clipboard's tests run on any Unix, against a compositor and an X server of their own (ADR-0290).
+[target.'cfg(unix)'.dev-dependencies]
+png = { version = "0.18.1", default-features = false }
+wayland-client = { version = "0.31.15", default-features = false }
+wayland-protocols = { version = "0.32.13", default-features = false, features = ["client", "server", "staging"] }
+wayland-protocols-wlr = { version = "0.3.12", default-features = false, features = ["client", "server"] }
+wayland-server = { version = "0.31.14", default-features = false }
+x11rb = { version = "0.14.0", default-features = false, features = ["request-parsing", "xfixes"] }
+
+# The library's clipboard as the program's own tests take it off Linux.
+[dev-dependencies]
+osmates-agent = { path = ".", features = ["fuzz"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+png = { version = "0.18.1", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }

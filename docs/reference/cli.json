@@ -2130,7 +2130,7 @@
                   "to-mac",
                   "both"
                 ],
-                "discussion": "to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives the Mac what changes in the guest while its window is in front. Linux shares plain text only.",
+                "discussion": "to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives the Mac what changes in the guest while its window is in front.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",

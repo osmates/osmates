@@ -1183,7 +1183,8 @@ version matches. The host checks message sizes and reply shapes before accepting
 Privilege inside a guest does not grant access to its interactive desktop. Windows uses session helpers for desktop
 programs, the clipboard and accessibility, macOS uses a signed per-user app with accessibility permission that also
 holds the pasteboard, starts desktop programs and shows the windows of drag and drop, and Linux uses helpers for the
-active graphical session. Helpers communicate with the privileged guest service over restricted local sockets or pipes;
+active graphical session, one for accessibility and one that owns the clipboard
+([ADR-0290](adr/0290-images-and-files-on-a-linux-clipboard.md)). Helpers communicate with the privileged guest service over restricted local sockets or pipes;
 macOS's daemon passes a desktop program's pipes to its helper over that socket. Preserve both boundaries when adding an
 operation: host to guest service, then guest service to user session. A view's capture connection follows the same
 rule: the Linux service hands the connection, not root, to `session capture` in an X session or `session screencast`

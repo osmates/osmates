@@ -105,6 +105,7 @@ fn the_helper_runs_as_the_screens_user_with_its_session_environment() {
     );
     let x11 = plan(
         "/usr/local/bin/osmates-agent",
+        Purpose::Accessibility,
         &screen("2", "me"),
         &account(),
         environment.clone(),
@@ -127,6 +128,7 @@ fn the_helper_runs_as_the_screens_user_with_its_session_environment() {
     };
     let on_wayland = plan(
         "/usr/local/bin/osmates-agent",
+        Purpose::Accessibility,
         &wayland,
         &account(),
         environment,
@@ -134,6 +136,12 @@ fn the_helper_runs_as_the_screens_user_with_its_session_environment() {
     );
     assert_eq!(on_wayland.arguments, ["session", "wayland"]);
     assert_eq!(on_wayland.directory, "/");
+    let clipboard = |session_type| Purpose::Clipboard.arguments(session_type);
+    assert_eq!(clipboard(SessionType::X11), ["session", "clipboard", "x11"]);
+    assert_eq!(
+        clipboard(SessionType::Wayland),
+        ["session", "clipboard", "wayland"]
+    );
 }
 
 #[test]
@@ -142,8 +150,14 @@ fn a_new_session_or_user_ends_the_old_helper() {
     let (launched, closed) = (Arc::clone(&launch.launched), Arc::clone(&launch.closed));
     let helpers = Helpers::new(launch);
     let first = screen("2", "me");
-    assert_eq!(helper_of(helpers.call(&first, "tree", json!({}), WAIT)), 1);
-    assert_eq!(helper_of(helpers.call(&first, "tree", json!({}), WAIT)), 1);
+    assert_eq!(
+        helper_of(helpers.call(&first, "tree", json!({}), &[], WAIT)),
+        1
+    );
+    assert_eq!(
+        helper_of(helpers.call(&first, "tree", json!({}), &[], WAIT)),
+        1
+    );
     helpers.keep_only(&first);
     assert!(helpers.running());
 
@@ -155,13 +169,13 @@ fn a_new_session_or_user_ends_the_old_helper() {
         "the old helper's socket closed"
     );
     assert_eq!(
-        helper_of(helpers.call(&signed_in_again, "tree", json!({}), WAIT)),
+        helper_of(helpers.call(&signed_in_again, "tree", json!({}), &[], WAIT)),
         2
     );
 
     let another = screen("3", "lan");
     assert_eq!(
-        helper_of(helpers.call(&another, "tree", json!({}), WAIT)),
+        helper_of(helpers.call(&another, "tree", json!({}), &[], WAIT)),
         3
     );
     assert_eq!(launched.load(Ordering::SeqCst), 3);
@@ -207,12 +221,18 @@ fn a_closed_helper_is_started_again_at_the_next_call() {
     let launched = Arc::clone(&launch.launched);
     let helpers = Helpers::new(launch);
     let at = screen("2", "me");
-    assert_eq!(helper_of(helpers.call(&at, "tree", json!({}), WAIT)), 1);
+    assert_eq!(
+        helper_of(helpers.call(&at, "tree", json!({}), &[], WAIT)),
+        1
+    );
     assert!(
         wait_for(|| !helpers.running()),
         "the reader saw the socket close"
     );
-    assert_eq!(helper_of(helpers.call(&at, "tree", json!({}), WAIT)), 2);
+    assert_eq!(
+        helper_of(helpers.call(&at, "tree", json!({}), &[], WAIT)),
+        2
+    );
     assert_eq!(launched.load(Ordering::SeqCst), 2);
 }
 
@@ -273,27 +293,71 @@ fn frames_cross_the_socket_pair() {
     )
     .unwrap();
     let (tree, _) = started
-        .call("tree", json!({ "scope": "screen", "epoch": EPOCH }), WAIT)
+        .call(
+            "tree",
+            json!({ "scope": "screen", "epoch": EPOCH }),
+            &[],
+            WAIT,
+        )
         .unwrap();
     assert_eq!(tree["scope"], "screen");
     let (acted, _) = started
         .call(
             "act",
             json!({ "ref": "kqzxw41", "action": "invoke", "epoch": EPOCH }),
+            &[],
             WAIT,
         )
         .unwrap();
     assert_eq!(acted["acted"], "kqzxw41");
-    let refused = started.call("clipboard", json!({}), WAIT).unwrap_err();
+    let refused = started.call("clipboard", json!({}), &[], WAIT).unwrap_err();
     assert_eq!(refused.code, RpcError::METHOD_NOT_FOUND);
     let wrong = started
-        .call("tree", json!({ "depth": 3 }), WAIT)
+        .call("tree", json!({ "depth": 3 }), &[], WAIT)
         .unwrap_err();
     assert_eq!(wrong.code, RpcError::INVALID_PARAMS);
     assert_eq!(jobs.load(Ordering::SeqCst), 2);
     started.end();
     let ended = started
-        .call("tree", json!({ "epoch": EPOCH }), WAIT)
+        .call("tree", json!({ "epoch": EPOCH }), &[], WAIT)
         .unwrap_err();
     assert!(ended.message.ends_with("ended"), "{}", ended.message);
+}
+
+// Bytes past one frame, such as a picture's, reach the helper whole.
+#[test]
+fn a_calls_bytes_cross_with_it() {
+    let (agent, mut helper) = UnixStream::pair().unwrap();
+    let data: Vec<u8> = (0..osmates_agent::protocol::MAX_MESSAGE + 5)
+        .map(|at| at as u8)
+        .collect();
+    let expected = data.clone();
+    let reading = thread::spawn(move || {
+        let mut inbox = Inbox::default();
+        let mut calls = Calls::default();
+        let mut buffer = vec![0u8; 64 * 1024];
+        loop {
+            while let Some((json, data)) = inbox.next().unwrap() {
+                if let Some((call, data)) = calls.take(&json, data).unwrap() {
+                    let answer = Answer::new(call.id, &Ok(json!({ "same": data == expected })));
+                    let answer = serde_json::to_vec(&answer).unwrap();
+                    return write_frame(&mut helper, &answer, &[]).unwrap();
+                }
+            }
+            let read = helper.read(&mut buffer).unwrap();
+            inbox.push(&buffer[..read]);
+        }
+    });
+    let started = Helper::start(
+        &screen("2", "me"),
+        Launched {
+            stream: agent,
+            #[cfg(target_os = "linux")]
+            child: None,
+        },
+    )
+    .unwrap();
+    let (answer, _) = started.call("set", json!({}), &data, WAIT).unwrap();
+    assert_eq!(answer["same"], true);
+    reading.join().unwrap();
 }

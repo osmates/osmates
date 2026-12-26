@@ -289,7 +289,7 @@ public actor ClipboardSync {
 
     private func carry(_ state: GuestClipboardState, from clipboard: AgentGuestClipboard) async throws {
         guard state.origin == .guest else { return }
-        let (parts, leftOut) = state.fitting(for: clipboard.system)
+        let (parts, leftOut) = state.fitting()
         pendingFiles = nil
         guard !parts.isEmpty else {
             if !leftOut.isEmpty { await emptyMac(leftOut: leftOut) }
@@ -344,8 +344,14 @@ public actor ClipboardSync {
             start()
             report(copying: .toMac, 0)
             let cleared = await host.pasteboard.clear()
+            // A Linux guest's files are copied from a share too: any program there may offer a path without holding
+            // the file, and it would name a place on the Mac (ADR-0290).
+            var guestShares: SharePaths?
+            if clipboard.system != .linux {
+                guestShares = await shares(clipboard.agent)
+            }
             let copy = try await ClipboardFiles(clipboard: clipboard, host: host.files).copyToMac(
-                current, into: folder, shares: await shares(clipboard.agent)
+                current, into: folder, shares: guestShares
             ) { fraction in
                 await self.report(copying: .toMac, fraction)
             }

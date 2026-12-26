@@ -11,4 +11,6 @@ pub mod host_request;
 pub mod input_wire;
 pub mod logon_wire;
 pub mod protocol;
+#[cfg(any(target_os = "linux", feature = "fuzz", test))]
+pub mod selection;
 pub mod tree;

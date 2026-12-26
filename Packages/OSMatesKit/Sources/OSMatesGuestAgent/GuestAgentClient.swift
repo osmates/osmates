@@ -703,8 +703,11 @@ public final class GuestAgentClient: GuestAgent {
             case .files:
                 let paths = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
                 guard (1...ClipboardLimits.maximumFiles).contains(paths.count),
-                    paths.allSatisfy({ GuestFile.isWindowsPath($0) && !$0.contains("\0") && !$0.contains("\r") })
-                else { throw ClipboardError.malformed("the agent listed files that are not absolute Windows paths") }
+                    paths.allSatisfy({ path in
+                        (system == .windows ? GuestFile.isWindowsPath(path) : path.hasPrefix("/"))
+                            && !path.contains("\0") && !path.contains("\r")
+                    })
+                else { throw ClipboardError.malformed("the agent listed files that are not absolute paths") }
                 return ClipboardContent(files: paths)
             }
         } catch let error as ClipboardError {

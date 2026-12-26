@@ -172,7 +172,7 @@ extension VirtualMachineCommand {
                 "How the clipboard meets the Mac's: off, to-guest, to-mac or both.",
                 discussion: """
                     to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives \
-                    the Mac what changes in the guest while its window is in front. Linux shares plain text only.
+                    the Mac what changes in the guest while its window is in front.
                     """))
         var clipboard: SharingArgument?
 

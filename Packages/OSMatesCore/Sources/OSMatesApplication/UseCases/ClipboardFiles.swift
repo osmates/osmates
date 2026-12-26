@@ -2,7 +2,7 @@ import Foundation
 import OSMatesDomain
 
 // The guest's end of the tar stream is the agent's own `archive`, on the desktop, so the guest's files are read and
-// written with the user's rights, in Windows and macOS. Windows' tar takes names only in the ANSI code page (ADR-0045).
+// written with the user's rights. Windows' tar takes names only in the ANSI code page (ADR-0045).
 public struct ClipboardFiles: Sendable {
     static let archive = ["osmates-agent", "archive"]
 
@@ -113,13 +113,14 @@ public struct ClipboardFiles: Sendable {
         return ClipboardFileCopy(paths: paths, bytes: sent)
     }
 
-    // The staging folder's form tells the guest's system: a Windows path, or a macOS one.
+    // The staging folder's form tells Windows from macOS and Linux.
     static func names(of paths: [String], in staging: String) throws -> [String] {
-        GuestFile.isWindowsPath(staging) ? try windowsNames(of: paths) : try macOSNames(of: paths)
+        GuestFile.isWindowsPath(staging) ? try windowsNames(of: paths) : try unixNames(of: paths)
     }
 
-    // As the agent's archive keeps them in macOS, whose volumes do not tell case apart unless made to.
-    static func macOSNames(of paths: [String]) throws -> [String] {
+    // As the agent's archive keeps them in macOS and Linux. Two that differ only in case are one on most Macs, where a
+    // Linux guest's copy may go back.
+    static func unixNames(of paths: [String]) throws -> [String] {
         let names = paths.map { URL(filePath: $0).lastPathComponent }
         if let name = names.first(where: { $0.unicodeScalars.contains { $0.properties.generalCategory == .control } }) {
             throw ServiceError.clipboardLeftOut(
@@ -129,7 +130,7 @@ public struct ClipboardFiles: Sendable {
         }
         guard Set(names.map { $0.lowercased() }).count == names.count else {
             throw ServiceError.clipboardLeftOut(
-                "Two of the files have one name in macOS, which does not tell case apart; rename one on the Mac first.")
+                "Two of the files have names that differ only in case; rename one on the Mac first.")
         }
         return names
     }
@@ -219,12 +220,17 @@ public struct ClipboardFiles: Sendable {
         }
         var arguments = archive + ["create"]
         var parent: String?
-        var names = Set<String>()
+        var names: [String: String] = [:]
         for path in paths {
             let name = GuestFile.lastComponent(of: path)
+            if let other = names.updateValue(name, forKey: name.lowercased()) {
+                throw ServiceError.clipboardLeftOut(
+                    FailureReason(
+                        "\(GuestText.quoted(other)) and \(GuestText.quoted(name)) are one name on the Mac, which does "
+                            + "not tell case apart; rename one in the guest first."))
+            }
             guard GuestFile.isWindowsPath(path) || path.hasPrefix("/"), !path.contains("\0"),
-                !["", ".", "..", "-C"].contains(name),
-                names.insert(name.lowercased()).inserted
+                !["", ".", "..", "-C"].contains(name)
             else { throw ServiceError.guestRequestFailed("The guest listed a file \(path.debugDescription).") }
             let folder = GuestFile.parent(of: path)
             if folder != parent {

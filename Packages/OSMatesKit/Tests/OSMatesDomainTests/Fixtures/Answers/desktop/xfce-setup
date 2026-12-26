@@ -2,7 +2,7 @@
 set -u
 export DEBIAN_FRONTEND=noninteractive
 console=/dev/hvc0
-packages='xfce4 xfce4-terminal lightdm at-spi2-core dbus-user-session firefox-esr xclip'
+packages='xfce4 xfce4-terminal lightdm at-spi2-core dbus-user-session firefox-esr'
 marker=/var/lib/osmates/desktop-installed
 status=/run/osmates-desktop-apt-status
 

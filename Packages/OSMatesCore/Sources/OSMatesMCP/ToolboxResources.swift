@@ -292,8 +292,8 @@ extension VirtualMachineToolbox {
 
         ## The guest's clipboard
         - `vm_read_clipboard` reads the clipboard of the user at a Windows, macOS or Linux guest's screen: text, an \
-        image or the paths of files, and on Linux text only. `vm_write_clipboard` puts text or a PNG there for a \
-        program in the guest to paste, and on Linux text only.
+        image or the paths of files. `vm_write_clipboard` puts text or a PNG there for a program in the guest to \
+        paste.
         - Neither touches the Mac's pasteboard. Whether a machine's clipboard is shared with the Mac is the person's \
         setting, and what the person pasted from the Mac is withheld from you.
 

@@ -109,6 +109,9 @@ comment first: it says what the text names and where it shows.
 | pair | Ghép đôi |
 | audit trail | nhật ký kiểm tra |
 | recording (screen) | bản ghi |
+| console | bảng điều khiển |
+| Float on Top | Nổi trên đầu |
+| Force Quit | Bắt buộc thoát |
 | background service, daemon | dịch vụ nền |
 | client (network) | ứng dụng khách |
 | Settings | Cài đặt |

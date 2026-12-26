@@ -359,3 +359,5 @@ date: 2026-12-09
 
 - Amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23: `release.sh` alone checks
   for the apps-only check channel, in the built app.
+- Points 4, 5 and 12 are amended by [ADR-0288](0288-console-float-screens-and-force-quit.md) on 2026-12-26: `windows/act` takes `end` with
+  a `process`, the window dwm.exe draws over a hung one is listed as the hung program's, and the menus have Force Quit.

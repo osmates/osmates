@@ -235,7 +235,8 @@ In the apps-only view a Windows machine's worker hides its window and shows each
 window of its own. It keeps the machine, the guest's window list and the display's frames, which it hands as
 IOSurfaces to each window host: its own, for apps without a launcher, and each app's launcher, which reaches it on an
 endpoint osmatesd hands over. Every host draws its windows' crops and sends back the person's pointer, keys and window
-actions, which the worker maps through the desktop's layout to the machine's input and the agent's window methods
+actions, which the worker maps through the desktop's layout to the machine's input and the agent's window methods.
+Force Quit asks the person in the host that shows the app, and the agent then ends the app's programs
 ({L}).
 
 ### Launchers

@@ -235,3 +235,6 @@ date: 2026-12-05
 - ADR-0193 point 2's scanouts become ports.
 - ADR-0085 point 8 (the agent's pointer on the named display), ADR-0113 (the window draws the cursor while held),
   ADR-0170 point 5 (Display N windows follow screen changes).
+- The screens and "a subset of screens in full screen" in the consequences are amended by [ADR-0288](0288-console-float-screens-and-force-quit.md)
+  on 2026-12-26: View > Displays for Full Screen turns screens of the Mac off for the mode, and a gap that leaves
+  closes. A picker of modes stays rejected: the command is still one.

@@ -787,7 +787,7 @@ extension VirtualMachineToolbox {
     // `vm info` and `vm_info` say it only when it is on; `vm set` says either (ADR-0205).
     public static func describe(nestedVirtualization: Bool) -> String {
         nestedVirtualization
-            ? "Nested virtualization: on; the guest can run its own hypervisor, such as KVM or Hyper-V."
+            ? "Nested virtualization: on; a Linux guest can run its own hypervisor, such as KVM."
             : "Nested virtualization: off."
     }
 

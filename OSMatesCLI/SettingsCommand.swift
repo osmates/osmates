@@ -462,10 +462,11 @@ extension VirtualMachineCommand {
         @Flag(
             inversion: .prefixedNo,
             help: ArgumentHelp(
-                "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM.",
+                "Let a Linux machine run its own hypervisor, such as KVM.",
                 discussion: """
                     It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's \
-                    off on new machines. A snapshot with memory keeps it, and a revert to one puts it back.
+                    off on new machines. A snapshot with memory keeps it, and a revert to one puts it back. A Windows \
+                    machine takes it, but WSL2 and Hyper-V don't start with it yet.
                     """))
         var nestedVirtualization: Bool?
 

@@ -24396,6 +24396,16 @@
         }
       }
     },
+    "Lets a Linux machine run its own hypervisor, such as KVM. WSL2 and Hyper-V don’t start in Windows yet. Needs a Mac with an M3 chip or later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép máy ảo Linux chạy trình ảo hóa riêng, chẳng hạn KVM. WSL2 và Hyper-V chưa chạy được trong Windows. Cần máy Mac có chip M3 trở lên."
+          }
+        }
+      }
+    },
     "Lets ssh, scp and editors reach machines by name: adds two lines at the top of ~/.ssh/config, after copying it to %@. Turning this off removes exactly those lines." : {
       "localizations" : {
         "vi" : {
@@ -24412,16 +24422,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép ssh, scp và trình soạn thảo truy cập máy ảo theo tên: tạo ~/.ssh/config với hai dòng. Tắt mục này sẽ xóa tệp đó."
-          }
-        }
-      }
-    },
-    "Lets the machine run its own hypervisor, such as WSL2 in Windows or KVM in Linux. Needs a Mac with an M3 chip or later." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép máy ảo chạy trình ảo hóa riêng, chẳng hạn WSL2 trong Windows hoặc KVM trong Linux. Cần máy Mac có chip M3 trở lên."
           }
         }
       }

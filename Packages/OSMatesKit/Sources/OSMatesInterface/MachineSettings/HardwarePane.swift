@@ -172,7 +172,7 @@ private struct NestedVirtualizationSection: View {
             }
         } footer: {
             Text(
-                "Lets the machine run its own hypervisor, such as WSL2 in Windows or KVM in Linux. Needs a Mac with an M3 chip or later.",
+                "Lets a Linux machine run its own hypervisor, such as KVM. WSL2 and Hyper-V don’t start in Windows yet. Needs a Mac with an M3 chip or later.",
                 bundle: .module
             )
             .foregroundStyle(.primary)

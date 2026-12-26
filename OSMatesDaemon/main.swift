@@ -389,7 +389,8 @@ let supervisor = VirtualMachineSupervisor(
     policy: policy,
     networkRecords: FileNetworkRecordStore(),
     releases: releases,
-    renderServers: renderServers
+    renderServers: renderServers,
+    listening: LoopbackListeners()
 )
 // A recording copies its machine's egress log lines from the folder the workers write them to (ADR-0101 point 17).
 let recorder = SessionRecorder(

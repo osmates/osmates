@@ -36,10 +36,13 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
             discussion: """
                 The template for agents is Debian without a desktop, with 2 CPUs, 1 GiB of memory and an 8 GiB \
                 disk. The first run that needs it makes it, a minute or two more. `osmates template list` lists it.
-                """))
+                """),
+        completion: .names(.machinesAndTemplates))
     var machine: String?
 
-    @Option(help: "A snapshot of the machine to clone instead of its current state.")
+    @Option(
+        help: "A snapshot of the machine to clone instead of its current state.",
+        completion: .names(.snapshots(afterSubcommands: 1)))
     var snapshot: String?
 
     @Option(

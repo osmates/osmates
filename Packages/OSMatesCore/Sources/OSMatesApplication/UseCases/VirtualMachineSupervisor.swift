@@ -280,6 +280,8 @@ public actor VirtualMachineSupervisor {
     // The library's networks with fixed addresses; nil leaves machines without them (ADR-0148 point 8, amended).
     let networkRecords: (any NetworkRecordStore)?
     let launcher: any WorkerLauncher
+    // Tells a creation whether the Mac's ports it asks for are free; nil doesn't look (ADR-0287).
+    let listening: (any LoopbackListening)?
     // Nil leaves machines without Vulkan and Direct3D (ADR-0254).
     let renderServers: (any RenderServerLauncher)?
     let library: MachineLibrary
@@ -497,9 +499,11 @@ public actor VirtualMachineSupervisor {
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
         releases: ReleaseCheck? = nil,
-        renderServers: (any RenderServerLauncher)? = nil
+        renderServers: (any RenderServerLauncher)? = nil,
+        listening: (any LoopbackListening)? = nil
     ) {
         self.renderServers = renderServers
+        self.listening = listening
         self.networkRecords = networkRecords
         self.releases = releases
         self.editions = editions
@@ -2083,7 +2087,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // The running machine that forwards the Mac port, other than `machine`.
-    func runningForwarder(of key: PortForward.Key, besides machine: VirtualMachineID) -> String? {
+    func runningForwarder(of key: PortForward.Key, besides machine: VirtualMachineID? = nil) -> String? {
         records.values.first { record in
             record.status.id != machine && !record.status.state.isFinal
                 && (record.spec.forwards ?? []).contains { $0.key == key }

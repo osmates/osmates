@@ -33,7 +33,7 @@ struct SSHCommand: AsyncParsableCommand, CommandExitStatuses {
             """
     )
 
-    @Argument(help: MachineArgument.help)
+    @Argument(help: MachineArgument.help, completion: .names(.machines))
     var machine: String
 
     @Option(

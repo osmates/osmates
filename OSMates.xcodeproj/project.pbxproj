@@ -873,6 +873,7 @@
 				0C0000000000000000000028 /* Write Acknowledgments */,
 				0C0000000000000000000024 /* Embed Helpers */,
 				0C0000000000000000000025 /* Embed LaunchAgents */,
+				0C000000000000000000002A /* Write Completions */,
 				0C0000000000000000000029 /* Write Engine Revision */,
 			);
 			buildRules = (
@@ -1550,6 +1551,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/scripts/build/write-acknowledgments.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$BUILT_PRODUCTS_DIR/osmates-sbom\"\n";
+		};
+		0C000000000000000000002A /* Write Completions */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/build/write-completions.sh",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/osmates",
+			);
+			name = "Write Completions";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/osmates.bash",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/_osmates",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/osmates.fish",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/build/write-completions.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/osmates\"\n";
 		};
 		0C0000000000000000000029 /* Write Engine Revision */ = {
 			isa = PBXShellScriptBuildPhase;

@@ -62,7 +62,7 @@ struct RunnerCommand: AsyncParsableCommand {
         @Argument(help: "The pool's name: lowercase letters, digits and hyphens.")
         var name: String
 
-        @Option(help: "The machine or template each slot clones.")
+        @Option(help: "The machine or template each slot clones.", completion: .names(.machinesAndTemplates))
         var from: String
 
         @Option(help: ArgumentHelp("The repository, as owner/repository, or the organization.", valueName: "scope"))
@@ -193,7 +193,7 @@ extension RunnerCommand {
             static let configuration = CommandConfiguration(
                 abstract: "Print the job's folders, clone and shell, as GitLab Runner's config stage reads them.")
 
-            @Option(help: "The machine or template each job clones.")
+            @Option(help: "The machine or template each job clones.", completion: .names(.machinesAndTemplates))
             var from: String
 
             @Option(help: "The shell the job's scripts are written for: bash, pwsh or powershell.")

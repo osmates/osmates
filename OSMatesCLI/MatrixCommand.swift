@@ -29,7 +29,7 @@ struct MatrixCommand: AsyncParsableCommand, JSONCommand, CommandExitStatuses {
             $ osmates matrix dev --script ci.sh --copy-in ./src --copy-out /tmp/out.log
             """)
 
-    @Argument(help: "The machines or templates to clone, each once.")
+    @Argument(help: "The machines or templates to clone, each once.", completion: .names(.machinesAndTemplates))
     var machines: [String] = []
 
     @Option(

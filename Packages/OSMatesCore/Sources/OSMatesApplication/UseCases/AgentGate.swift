@@ -708,6 +708,10 @@ extension AgentGate: JobService {
             if machine.shares?.isEmpty == false {
                 throw Self.personOnly("Sharing a folder of this Mac with a new machine")
             }
+            // Nor its forwards, which `vm_forward` asks for, its network or its hypervisors (ADR-0287).
+            if !machine.settings.isEmpty {
+                throw Self.personOnly("Choosing a new machine's port forwards, network or nested virtualization")
+            }
             machine.creator = session.client.key
             return .createMachine(machine)
         case .cloneMachine(let clone):

@@ -163,3 +163,5 @@ node's `interrupts` with the maintenance interrupt, PPI 9, and the MADT's GICC s
     registers written at EL0t or at EL1h the nested guest panicked the machine; written at EL2h it ran, and vCPU 1
     exited at EL2 562,974 times as KVM ran it. With the change, the nested guest runs after a revert and after a
     suspend and a start.
+- Point 1 is amended by [ADR-0287](0287-a-machine-ready-in-one-command.md) (2026-12-26): `osmates vm create
+  --nested-virtualization` turns it on for a new machine, from its first start. It stays off otherwise.

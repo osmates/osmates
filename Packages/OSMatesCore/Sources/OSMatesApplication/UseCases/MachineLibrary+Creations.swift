@@ -336,8 +336,7 @@ extension MachineLibrary {
         try await storing {
             try await store.stage(machine, rootDiskFrom: base.url, seed: .cloudInit(seed), firmware: firmware)
         }
-        var install = machine.spec(in: store.stagingBundle(for: machine.id))
-        install.suspension = nil
+        let install = creationSpec(of: machine, in: store.stagingBundle(for: machine.id))
         return (creation, machine, install)
     }
 
@@ -418,8 +417,7 @@ extension MachineLibrary {
             creation.mediaStaged = true
             try await update(creation)
         }
-        var install = machine.spec(in: bundle)
-        install.suspension = nil
+        var install = creationSpec(of: machine, in: bundle)
         install.disks = install.disks.filter { $0.image != bundle.seed }
         install.discDrives = [
             DiscDrive(disc: bundle.installationMedia, isRequired: true),
@@ -644,8 +642,7 @@ extension MachineLibrary {
         creation.phase = .install
         try await update(creation)
         let bundle = try await storing { try await store.stage(machine) }
-        var install = machine.spec(in: bundle)
-        install.suspension = nil
+        var install = creationSpec(of: machine, in: bundle)
         install.boot = .macOS(
             MacOSBoot(
                 hardwareModel: bundle.hardwareModel, auxiliaryStorage: bundle.auxiliaryStorage, restoreImage: file))
@@ -662,8 +659,7 @@ extension MachineLibrary {
         guard let password = try password(ofCreation: creation.id), !password.isEmpty else {
             throw ServiceError.invalidSpecification(.request(MachineRequestProblem(.password, .passwordRequired)))
         }
-        var spec = machine.spec(in: store.stagingBundle(for: creation.id))
-        spec.suspension = nil
+        var spec = creationSpec(of: machine, in: store.stagingBundle(for: creation.id))
         spec.discDrives = nil
         spec.provisioning = GuestProvisioning(
             fullName: machine.account.user, user: machine.account.user, password: password,
@@ -690,11 +686,10 @@ extension MachineLibrary {
     public func xcodeSetUpSpec(for creation: MachineCreation, machine: MachineConfiguration, xcode: XcodeApp)
         -> VirtualMachineSpec
     {
-        var spec = machine.spec(in: store.stagingBundle(for: creation.id))
-        spec.suspension = nil
+        var spec = creationSpec(of: machine, in: store.stagingBundle(for: creation.id))
         spec.discDrives = nil
         spec.provisioning = nil
-        spec.shares = (spec.shares ?? []) + [XcodeSetUp.share(of: xcode)]
+        spec.shares = [XcodeSetUp.share(of: xcode)]
         return spec
     }
 
@@ -785,8 +780,7 @@ extension MachineLibrary {
             throw ServiceError.installationMediaRefused(
                 creation: creation.name, file: creation.installationFile?.name ?? "the ISO image", problem)
         }
-        var install = machine.spec(in: bundle)
-        install.suspension = nil
+        var install = creationSpec(of: machine, in: bundle)
         install.discDrives = [
             DiscDrive(disc: bundle.answerFile, isRequired: true),
             DiscDrive(disc: bundle.installationMedia, isRequired: true),
@@ -1181,6 +1175,18 @@ extension MachineLibrary {
         try mapStorageErrors { try secrets.secret(for: id.description) }
     }
 
+    // The boots a creation makes itself: on private NAT, and with none of the machine's shares, forwards or nested
+    // virtualization, which count from its first start (ADR-0287).
+    private func creationSpec(of machine: MachineConfiguration, in bundle: MachineBundle) -> VirtualMachineSpec {
+        var spec = machine.spec(in: bundle)
+        spec.suspension = nil
+        spec.network = NetworkChoice.nat.attachment(keeping: spec.network)
+        spec.shares = nil
+        spec.forwards = nil
+        spec.nestedVirtualization = nil
+        return spec
+    }
+
     private func newMachine(for creation: MachineCreation, template: MachineTemplate) throws -> MachineConfiguration {
         let request = creation.request
         let user = request.user ?? defaultUser
@@ -1205,9 +1211,9 @@ extension MachineLibrary {
         if template.sound {
             machine.sound = Self.newSound(muted: request.creator != nil)
         }
-        if let shares = request.shares, !shares.isEmpty {
-            try checkShares(shares)
-            machine.shares = shares
+        try checkShares(request.shares ?? [])
+        for setting in request.settings {
+            setting.apply(to: &machine)
         }
         // A request that asks for it where it can't be is refused by the check below; a template's default needs this
         // Mac to offer it (ADR-0221). Windows has it unless the request turns it off (ADR-0193).

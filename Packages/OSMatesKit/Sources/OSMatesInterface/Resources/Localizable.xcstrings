@@ -28030,6 +28030,9 @@
         }
       }
     },
+    "OSMates offers no nested virtualization for FreeBSD machines." : {
+
+    },
     "OSMates pastes text while the machine types through an input method." : {
       "localizations" : {
         "vi" : {
@@ -43933,6 +43936,9 @@
           }
         }
       }
+    },
+    "This creation ends as a template, whose settings don’t change." : {
+
     },
     "This edition installs Pro and upgrades at the first sign-in with Microsoft's setup key; enter your product key in Settings > System > Activation once Windows runs." : {
       "localizations" : {

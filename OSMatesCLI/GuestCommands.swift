@@ -33,7 +33,7 @@ extension VirtualMachineCommand {
                 """
         )
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @OptionGroup var program: ProgramOptions

@@ -289,3 +289,4 @@ and 0137 to 0140 were never used.
 | 0279 | [A Mac is a client of another Mac's remote API through its remote helper, with the iPhone app's client](0279-a-mac-is-a-client-of-another.md) | accepted |
 | 0281 | [The iPhone and iPad app goes to App Store Connect by hand from GitHub Actions, and a release signs CloudKit](0281-app-store-release-of-the-mobile-app.md) | proposed |
 | 0282 | [One yes for each machine, and after it only what crosses into the Mac or can't be undone asks](0282-one-yes-for-each-machine.md) | accepted |
+| 0287 | [`osmates vm create` takes a machine's shares, forwards, network and nested virtualization, and the shells complete names](0287-a-machine-ready-in-one-command.md) | accepted |

@@ -26,6 +26,21 @@ import Testing
             report, showsNetwork: network, capture: capture, releasesWithChord: chord, transfer: transfer)
     }
 
+    // Whatever else the title bar says, it says that the machine goes (ADR-0286).
+    @Test func aTemporaryMachineAlwaysSaysItIsDeleted() {
+        let deleted = MachineStatus.Overlay.temporary.title
+        var report = MachineReport(state: .running)
+        report.isTemporary = true
+        #expect(subtitle(report) == deleted)
+        #expect(subtitle(report, capture: .keyboard).contains("release the keyboard"))
+        #expect(subtitle(report, capture: .keyboard).hasSuffix(deleted))
+        #expect(subtitle(report, capture: .clickToType).contains(deleted))
+        report.network = .off
+        #expect(subtitle(report).contains(deleted) && subtitle(report).contains("No Network"))
+        report.state = .stopped
+        #expect(!subtitle(report).contains(deleted), "it is gone")
+    }
+
     @Test func aMachineThatSimplyRunsHasNone() {
         #expect(subtitle(MachineReport(state: .running)) == "")
     }

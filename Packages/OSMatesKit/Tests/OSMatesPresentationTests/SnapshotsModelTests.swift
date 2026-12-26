@@ -259,7 +259,7 @@ import Testing
         let model = try await model(machine)
 
         #expect(model.details(of: snapshot.id)?.reclaimableBytes == 1_200_000_000)
-        await model.delete(snapshot)
+        await model.delete([snapshot.id])
         #expect(model.snapshots.isEmpty)
     }
 
@@ -357,12 +357,12 @@ import Testing
         let machine = try await machine()
         let snapshot = try await supervisor.createSnapshot(of: "dev", named: "clean", includingMemory: false)
         let model = try await model(machine)
-        model.selection = snapshot.id
+        model.selection = [snapshot.id]
         #expect(model.selected?.id == snapshot.id)
 
-        await model.delete(snapshot)
+        await model.delete([snapshot.id])
 
-        #expect(model.selection == nil && model.selected == nil)
+        #expect(model.selection.isEmpty && model.selected == nil)
     }
 
     @Test func sortsByEachColumnAndTiesKeepTheNewestFirst() async throws {

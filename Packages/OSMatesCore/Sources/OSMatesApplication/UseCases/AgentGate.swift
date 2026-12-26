@@ -68,6 +68,10 @@ public struct AgentGate: Sendable {
         if options.installsDrivers {
             throw personOnly("Installing the app's Windows drivers")
         }
+        // An agent makes its own temporary machine, within what it may clone (ADR-0286).
+        if options.discardsChanges {
+            throw personOnly("Starting a machine without saving its changes; an agent clones it with ephemeral")
+        }
     }
 
     private static func personOnly(_ what: String) -> ServiceError {

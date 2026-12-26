@@ -1123,6 +1123,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // osmatesd stops the machine and starts it again with its window; this worker ends with the stop (ADR-0086).
         case .restart:
             run(failure: String(localized: "\(model.name) could not restart")) { try await $0.restart() }
+        case .keep:
+            run(failure: String(localized: "\(model.name) could not be kept")) { try await $0.keep() }
         case .forceStop: confirmForceStop()
         case .isolate: askIsolate()
         case .takeControl: takeControl(nil)
@@ -1145,7 +1147,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // A template never runs, so its window never offers what the library does with one (ADR-0161).
         case .showWindow, .openTerminal, .openVSCode, .compactDisk, .exportDisk, .stopCreating, .resumeCreation,
             .delete, .moveToVolume, .showInFinder, .rename, .duplicate, .tags, .makeTemplate,
-            .removeTemplate, .newFromTemplate, .updateMacOS, .checkpoint, .park, .moveHere:
+            .removeTemplate, .newFromTemplate, .updateMacOS, .checkpoint, .park, .moveHere, .startWithoutSaving:
             break
         }
     }

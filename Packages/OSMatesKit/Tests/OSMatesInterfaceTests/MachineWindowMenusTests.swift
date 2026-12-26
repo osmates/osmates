@@ -36,8 +36,9 @@ import Testing
     @Test func theMachineMenuIsTheEnginesInItsGroups() {
         #expect(
             titles(menu(.machineWindowMenu, MachineReport(state: .running))) == [
-                "Pause", "Suspend", "Shut Down", "Restart", "Force Stop…", "-", "Take Snapshot…", "Show Snapshots", "-",
-                "Machine Settings…", "Isolate…", "-", "Show in Library", "Show Agent Activity", "Show Recordings",
+                "Pause", "Suspend", "Shut Down", "Restart", "Force Stop…", "-", "Take Snapshot…", "Show Snapshots",
+                "Keep This Machine", "-", "Machine Settings…", "Isolate…", "-", "Show in Library",
+                "Show Agent Activity", "Show Recordings",
                 "Ask Your Agent",
                 "-",
                 "Take Control", "Resume Agent", "End Agent Session", "Undo Agent Session…",

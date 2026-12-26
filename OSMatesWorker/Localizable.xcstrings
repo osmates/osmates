@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ could not be kept" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể giữ lại “%@”"
+          }
+        }
+      }
+    },
     "%@ could not be suspended" : {
       "localizations" : {
         "vi" : {

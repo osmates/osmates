@@ -700,14 +700,11 @@ public actor JobQueue {
     }
 
     // The limit counts on osmatesd's clock from the worker's launch; a start the line puts back waits again without a
-    // limit. `lookUp` defaults to the listing.
+    // limit.
     static func waitWhileStarting(
         _ started: VirtualMachineStatus, within limit: Duration, in service: VirtualMachineSupervisor,
-        lookUp: ((VirtualMachineStatus) async throws -> VirtualMachineStatus)? = nil,
         noting: (VirtualMachineStatus) async -> Void
     ) async throws -> VirtualMachineStatus {
-        let lookUp =
-            lookUp ?? { status in try await service.virtualMachines().first { $0.id == status.id } ?? status }
         var status = started
         var deadline: SuspendingClock.Instant?
         var shown = status.startWait
@@ -723,7 +720,11 @@ public actor JobQueue {
                 }
                 if let deadline, service.now >= deadline { break }
                 try await Task.sleep(for: .milliseconds(250))
-                status = try await lookUp(status)
+                if let listed = try await service.virtualMachines().first(where: { $0.id == started.id }) {
+                    status = listed
+                } else {
+                    status = try await ended(status, in: service)
+                }
                 if status.startWait != shown {
                     shown = status.startWait
                     await noting(status)
@@ -732,6 +733,21 @@ public actor JobQueue {
         } catch is CancellationError {
             await service.cancelStartWait(of: started.id)
             throw CancellationError()
+        }
+        return status
+    }
+
+    // osmatesd deletes a temporary machine that ended at once, which its last state event still tells.
+    private static func ended(_ status: VirtualMachineStatus, in service: VirtualMachineSupervisor) async throws
+        -> VirtualMachineStatus
+    {
+        let events = try await service.events(after: nil, of: status.id.description, waiting: .zero)
+        for event in events.reversed() {
+            guard case .state(let state, let detail) = event.kind else { continue }
+            var ended = status
+            ended.state = state
+            ended.detail = detail
+            return ended
         }
         return status
     }

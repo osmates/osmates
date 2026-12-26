@@ -58,10 +58,37 @@ public final class SnapshotsModel {
         public let id = UUID()
         public var action: Action
         public var error: any Error
+        // Of several snapshots deleted together; nil for one.
+        public var together: Together?
 
-        public init(action: Action, error: any Error) {
+        public init(action: Action, error: any Error, together: Together? = nil) {
             self.action = action
             self.error = error
+            self.together = together
+        }
+    }
+
+    // Snapshots deleted one after another: those osmatesd refused, each with its reason, and those that wait for the
+    // person to go ahead on a disk that may stall Windows (ADR-0286).
+    public struct Together: Sendable {
+        public struct Refusal: Sendable {
+            public var name: String
+            public var error: any Error
+
+            public init(name: String, error: any Error) {
+                self.name = name
+                self.error = error
+            }
+        }
+
+        public var total: Int
+        public var refused: [Refusal]
+        public var waiting: [UUID]
+
+        public init(total: Int, refused: [Refusal] = [], waiting: [UUID] = []) {
+            self.total = total
+            self.refused = refused
+            self.waiting = waiting
         }
     }
 
@@ -125,8 +152,8 @@ public final class SnapshotsModel {
     // The machine was deleted: the model follows it no more.
     public private(set) var isGone = false
     public var failure: Failure?
-    // One snapshot: every action takes the one the person chose.
-    public var selection: UUID?
+    // Several are deleted together; every other action takes the one the person chose.
+    public var selection: Set<UUID> = []
     public var sort = SnapshotSort.newestFirst {
         didSet {
             if sort != oldValue { changed() }
@@ -182,7 +209,17 @@ public final class SnapshotsModel {
     }
 
     public var selected: SnapshotDetails? {
-        selection.flatMap(details(of:))
+        selection.count == 1 ? selection.first.flatMap(details(of:)) : nil
+    }
+
+    public var selectedRows: [SnapshotDetails] {
+        rows.filter { selection.contains($0.id) }
+    }
+
+    // What deleting them frees at least: blocks only they share come on top, and nil when one's part isn't known.
+    public nonisolated static func reclaimableBytes(of snapshots: [SnapshotDetails]) -> UInt64? {
+        let known = snapshots.compactMap(\.reclaimableBytes)
+        return known.count == snapshots.count ? known.reduce(0, +) : nil
     }
 
     // Loads, then follows the machine's events until cancelled or the machine is deleted.
@@ -223,8 +260,8 @@ public final class SnapshotsModel {
             .map(\.element)
         let ids = Set(snapshots.map(\.id))
         screens = screens.filter { ids.contains($0.key) }
-        if let selection, !ids.contains(selection) {
-            self.selection = nil
+        if !selection.isSubset(of: ids) {
+            selection.formIntersection(ids)
         }
         changed()
     }
@@ -469,16 +506,37 @@ public final class SnapshotsModel {
 
     // MARK: - Delete, Rename, Keep
 
-    public func delete(_ snapshot: SnapshotRecord) async {
-        await delete(snapshot.id.uuidString, force: false)
+    // One after another, as no snapshot needs another; one osmatesd refuses leaves the rest to go.
+    public func delete(_ snapshots: [UUID]) async {
+        await delete(snapshots, in: Together(total: snapshots.count), force: false)
     }
 
-    private func delete(_ snapshot: String, force: Bool) async {
+    private func delete(_ snapshots: [UUID], in deletion: Together, force: Bool) async {
+        var deletion = deletion
+        for (index, id) in snapshots.enumerated() {
+            let name = details(of: id)?.record.name(in: words) ?? id.uuidString
+            do {
+                try await service.deleteSnapshot(id.uuidString, of: machine.description, force: force)
+            } catch {
+                if Explanation(error).actions.contains(where: { $0.kind == .goAheadWhileRunning }) {
+                    deletion.waiting = Array(snapshots[index...])
+                    return await deletionEnded(deletion, error)
+                }
+                deletion.refused.append(Together.Refusal(name: name, error: error))
+            }
+        }
+        await deletionEnded(deletion, deletion.refused.first?.error)
+    }
+
+    private func deletionEnded(_ deletion: Together, _ problem: (any Error)?) async {
+        var problem = problem
         do {
-            try await service.deleteSnapshot(snapshot, of: machine.description, force: force)
             try await reload()
         } catch {
-            failure = Failure(action: .delete, error: error)
+            problem = problem ?? error
+        }
+        if let problem {
+            failure = Failure(action: .delete, error: problem, together: deletion)
         }
     }
 
@@ -488,15 +546,20 @@ public final class SnapshotsModel {
     public static let failureActions: Set<RecoveryAction.Kind> = [.compactDisk, .goAheadWhileRunning]
 
     public func actions(of failure: Failure) -> [RecoveryAction] {
-        Explanation(failure.error).actions.filter { Self.failureActions.contains($0.kind) }
+        // The reasons of several differ, and so does what helps.
+        if let deletion = failure.together, deletion.total > 1, deletion.waiting.isEmpty { return [] }
+        return Explanation(failure.error).actions.filter { Self.failureActions.contains($0.kind) }
     }
 
-    public func perform(_ action: RecoveryAction) async {
+    public func perform(_ action: RecoveryAction, for failure: Failure? = nil) async {
         switch action {
         case .goAheadWhileRunning(_, .snapshot(let name, let memory)):
             await takeSnapshot(named: name, includingMemory: memory, force: true)
-        case .goAheadWhileRunning(_, .deleteSnapshot(let snapshot)):
-            await delete(snapshot, force: true)
+        case .goAheadWhileRunning(_, .deleteSnapshot):
+            guard var deletion = failure?.together else { return }
+            let waiting = deletion.waiting
+            deletion.waiting = []
+            await delete(waiting, in: deletion, force: true)
         case .compactDisk:
             await shutDownAndCompact()
         default:

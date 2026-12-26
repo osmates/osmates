@@ -71,7 +71,8 @@ struct LibraryAlerts: ViewModifier {
     private func title(of failure: LibraryModel.Failure) -> String {
         let name = failure.machine ?? ""
         return switch failure.action {
-        case .start: String(localized: "\(name) could not start")
+        case .start, .startWithoutSaving: String(localized: "\(name) could not start")
+        case .keep: String(localized: "\(name) could not be kept")
         case .shutDown: String(localized: "\(name) could not shut down")
         case .restart: String(localized: "\(name) could not restart")
         case .forceStop: String(localized: "\(name) could not be forced to stop")

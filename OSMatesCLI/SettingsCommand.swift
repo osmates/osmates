@@ -494,6 +494,15 @@ extension VirtualMachineCommand {
                     """))
         var hdr: Bool?
 
+        @Flag(
+            help: ArgumentHelp(
+                "Keep a temporary machine when it stops.",
+                discussion: """
+                    It becomes a machine of the library, with snapshots and suspend from its next start. One that a \
+                    program, a run or an agent's sandbox started goes with it.
+                    """))
+        var keep = false
+
         @OptionGroup var output: OutputOptions<MachineInfo>
 
         func validate() throws {
@@ -506,7 +515,7 @@ extension VirtualMachineCommand {
                     || camera != nil || cameraDevice != nil
                     || keepAwake != nil || startAtLogin != nil || watchdog != nil || rosetta != nil
                     || graphics3D != nil || secureBoot != nil || securityKey != nil || displays != nil
-                    || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty
+                    || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty || keep
             else { throw ValidationError("Name a setting to change, such as --cpus, --clipboard or --forward.") }
             guard !readOnly || !share.isEmpty else { throw ValidationError("--read-only goes with --share.") }
             if address != nil, network?.choice.network == nil {
@@ -553,6 +562,7 @@ extension VirtualMachineCommand {
                     displays.map { MachineSettingChange.displayCount($0) },
                     nestedVirtualization.map { MachineSettingChange.nestedVirtualization($0) },
                     hdr.map { MachineSettingChange.highDynamicRange($0) },
+                    keep ? .keep : nil,
                 ].compactMap(\.self)
             let service = makeService()
             if let disk {
@@ -690,6 +700,9 @@ extension VirtualMachineCommand {
                     VirtualMachineToolbox.describe(
                         highDynamicRange: on, guestDrawsNone: info.guestDrawsNoHighDynamicRange == true,
                         fromNextStart: true))
+            }
+            if keep {
+                lines.append("\(info.status.name) is kept when it stops.")
             }
             print(lines.isEmpty ? "Changed \(machine)." : lines.joined(separator: "\n"))
         }

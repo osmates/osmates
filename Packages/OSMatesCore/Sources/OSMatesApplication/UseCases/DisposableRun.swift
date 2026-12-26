@@ -179,29 +179,9 @@ public struct DisposableRun: Sendable {
         } catch ServiceError.hardwareModelUnsupported(_, let installedOn, let runningOn) {
             throw ServiceError.hardwareModelUnsupported(machine: source, installedOn: installedOn, runningOn: runningOn)
         }
-        let lookUp: (VirtualMachineStatus) async throws -> VirtualMachineStatus = { status in
-            if let listed = try await service.virtualMachines().first(where: { $0.id == clone.id }) { return listed }
-            return try await endedStatus(of: clone, after: status)
-        }
-        return try await JobQueue.waitWhileStarting(started, within: startTimeout, in: service, lookUp: lookUp) {
-            status in
+        return try await JobQueue.waitWhileStarting(started, within: startTimeout, in: service) { status in
             await progress(JobProgress(message: status.startWait?.text ?? "Starting \(host: clone.name)"))
         }
-    }
-
-    // osmatesd deletes a clone that ended at once, which its last state event still tells.
-    private func endedStatus(of clone: MachineConfiguration, after status: VirtualMachineStatus) async throws
-        -> VirtualMachineStatus
-    {
-        let events = try await service.events(after: nil, of: clone.id.description, waiting: .zero)
-        for event in events.reversed() {
-            guard case .state(let state, let detail) = event.kind else { continue }
-            var ended = status
-            ended.state = state
-            ended.detail = detail
-            return ended
-        }
-        return status
     }
 
     // The account that owns what is copied in, the one the program runs as (ADR-0041). Windows takes no owner.

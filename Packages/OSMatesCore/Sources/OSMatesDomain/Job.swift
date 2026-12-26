@@ -745,7 +745,8 @@ extension StartOptions {
         ].compactMap(\.self)
         let drivers = installsDrivers ? ", installing Windows drivers," : ""
         let recovery = inRecovery ? " in macOS Recovery" : ""
-        return recovery + drivers + (parts.isEmpty ? "" : " without " + parts.joined(separator: " and "))
+        let discards = discardsChanges ? " without saving changes" : ""
+        return discards + recovery + drivers + (parts.isEmpty ? "" : " without " + parts.joined(separator: " and "))
     }
 }
 

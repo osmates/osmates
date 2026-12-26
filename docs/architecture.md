@@ -187,6 +187,9 @@ Keychain for running machines with active grants, and listens on 127.0.0.1 for t
 ([ADR-0164](adr/0164-free-pro-and-team-editions.md)), and in the official app it alone signs in to the person's
 account and holds its tokens ([Account](#account)). It keeps the person's GitHub Actions runner pools filled with
 throwaway clones, and sends a pool's token only to GitHub's API ([ADR-0184](adr/0184-ci-jobs-in-throwaway-clones.md)).
+Each minute it suspends machines nothing used for the time their setting names, and turns off and later deletes agents'
+machines whose time limit is over; the worker says what it sees using a machine
+([ADR-0289](adr/0289-idle-suspend-and-time-limits.md)).
 It pushes templates to and pulls them from the OCI registries the person names, with the login the command hands it
 for that job alone ([ADR-0186](adr/0186-templates-through-oci-registries.md)).
 
@@ -1184,7 +1187,8 @@ version matches. The host checks message sizes and reply shapes before accepting
 Privilege inside a guest does not grant access to its interactive desktop. Windows uses session helpers for desktop
 programs, the clipboard and accessibility, macOS uses a signed per-user app with accessibility permission that also
 holds the pasteboard, starts desktop programs and shows the windows of drag and drop, and Linux uses helpers for the
-active graphical session. Helpers communicate with the privileged guest service over restricted local sockets or pipes;
+active graphical session, one for accessibility and one that owns the clipboard
+([ADR-0290](adr/0290-images-and-files-on-a-linux-clipboard.md)). Helpers communicate with the privileged guest service over restricted local sockets or pipes;
 macOS's daemon passes a desktop program's pipes to its helper over that socket. Preserve both boundaries when adding an
 operation: host to guest service, then guest service to user session. A view's capture connection follows the same
 rule: the Linux service hands the connection, not root, to `session capture` in an X session or `session screencast`

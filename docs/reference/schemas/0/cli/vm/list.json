@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "AgentMachineTerms": {
+      "properties": {
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
+        "timeLimitHours": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -1784,6 +1795,9 @@
         "requirements": {
           "$ref": "#/$defs/MachineRequirements"
         },
+        "rightCommand": {
+          "$ref": "#/$defs/RightCommandKey"
+        },
         "roaming": {
           "$ref": "#/$defs/MachineRoaming"
         },
@@ -1820,6 +1834,9 @@
         "startsAtLogin": {
           "type": "boolean"
         },
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
         "tags": {
           "items": {
             "type": "string"
@@ -1829,6 +1846,9 @@
         "templateSince": {
           "format": "date-time",
           "type": "string"
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/MachineTimeLimit"
         },
         "usbDevices": {
           "items": {
@@ -1922,6 +1942,9 @@
         "acceleratedGraphics": {
           "type": "boolean"
         },
+        "agentTerms": {
+          "$ref": "#/$defs/AgentMachineTerms"
+        },
         "authorizedKeys": {
           "items": {
             "type": "string"
@@ -1987,6 +2010,9 @@
         },
         "locale": {
           "$ref": "#/$defs/LocaleChoices"
+        },
+        "macOSVersion": {
+          "$ref": "#/$defs/MacOSVersion"
         },
         "memorySize": {
           "minimum": 0,
@@ -2095,6 +2121,24 @@
       "required": [
         "bundle",
         "snapshots"
+      ],
+      "type": "object"
+    },
+    "MachineTimeLimit": {
+      "properties": {
+        "hours": {
+          "type": "integer"
+        },
+        "reachedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runUnaccounted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hours"
       ],
       "type": "object"
     },
@@ -2501,6 +2545,13 @@
         "version"
       ],
       "type": "object"
+    },
+    "RightCommandKey": {
+      "enum": [
+        "shortcuts",
+        "windows"
+      ],
+      "type": "string"
     },
     "RoamingMachineStatus": {
       "properties": {

@@ -92,11 +92,17 @@ extension VirtualMachineRunner {
 
     public func personUsedWindow() async {
         lastPersonInput = .now
+        personUsedTheRun = true
         await personTookControl()
+    }
+
+    public func personActed() {
+        personUsedTheRun = true
     }
 
     // Also Take Control: the agent stops here at once, before osmatesd hears of it.
     public func personTookControl() async {
+        personUsedTheRun = true
         guard var state = control, !state.isPaused else { return }
         state.lease.pausedSince = .now
         await setControl(state, reportingTheTouch: true)
@@ -105,6 +111,23 @@ extension VirtualMachineRunner {
     public func windowShown() {
         windowShows = true
         windowClosedByThePerson = false
+    }
+
+    public func windowSeen(_ isVisible: Bool) {
+        windowIsVisible = isVisible
+    }
+
+    // The windows, the Mac's connections and the videos, and a program an agent or a command started, which its guest
+    // agent says still runs. The answer counts for the idle suspend alone, never for the time limit (ADR-0289).
+    // Launchers hold the apps' windows of an apps-only view, and nothing here says which of them show on a screen.
+    public func use() async throws -> WorkerUse {
+        let apps = await seamless?.state()
+        let showsApps = apps.map { $0.on && $0.windows > 0 } ?? false
+        return WorkerUse(
+            window: WindowUse(
+                isOpen: windowShows || showsApps, isVisible: windowIsVisible || showsApps, wasUsed: personUsedTheRun),
+            connections: await forwarding?.openConnections() ?? 0, runsProgram: await runsAProgram(),
+            isRecording: !videos.isEmpty || lastMicrophone == .live || lastCamera == .live)
     }
 
     // It only hides the window (ADR-0048); a clone osmatesd kept for the person goes then.

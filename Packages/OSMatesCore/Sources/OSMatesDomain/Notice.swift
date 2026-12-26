@@ -16,6 +16,9 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
     public static func watchdog(_ machine: VirtualMachineID) -> NoticeID {
         NoticeID(rawValue: "watchdog-\(machine)")
     }
+    public static func timeLimit(_ machine: VirtualMachineID) -> NoticeID {
+        NoticeID(rawValue: "time-limit-\(machine)")
+    }
     // Once for each version Software Update offers the machine (ADR-0133).
     public static func macOSSave(_ machine: VirtualMachineID, offered: MacOSVersion?) -> NoticeID {
         NoticeID(rawValue: "macos-save-\(machine)-\(offered?.description ?? "update")")
@@ -55,7 +58,7 @@ public struct NoticeID: RawRepresentable, Codable, Hashable, Sendable, CustomStr
         self == .room || self == .hostMemory || self == .update
             || [
                 "ready-", "creation-", "hang-", "login-", "memory-", "watchdog-", "macos-save-", "moved-away-",
-                "rollback-", "checkpoint-", "arrived-",
+                "rollback-", "checkpoint-", "arrived-", "time-limit-",
             ].contains {
                 rawValue.hasPrefix($0)
             }
@@ -91,6 +94,8 @@ public enum NoticeSubject: Codable, Hashable, Sendable {
     case macLowOnMemory(machines: [MemoryHolder])
     // A machine its watchdog left stopped, the fourth time in an hour or after a start that failed (ADR-0158).
     case stoppedByWatchdog(machine: VirtualMachineID, name: String, explanation: Explanation)
+    // A machine an agent made is off as its time limit is over, and is deleted a day later when `isDeleted` (ADR-0289).
+    case timeLimitReached(machine: VirtualMachineID, name: String, hours: Int, isDeleted: Bool)
     // A running macOS machine OSMates could not save while Software Update offered it an update (ADR-0133).
     case macOSUpdateNotSaved(machine: VirtualMachineID, name: String, offered: MacOSVersion?, reason: FailureReason)
     // Files the Mac can run that programs in the machine changed in its writable shares: the first
@@ -173,7 +178,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
             .macOSUpdateNotSaved(let machine, _, _, _),
             .returnPathsChanged(let machine, _, _, _), .roamingMovedAway(let machine, _, _),
             .roamingRollback(let machine, _, _, _, _, _), .roamingCheckpointFailed(let machine, _, _),
-            .arrived(let machine, _, _):
+            .arrived(let machine, _, _), .timeLimitReached(let machine, _, _, _):
             machine
         case .roomRunningLow, .pausedForRoom, .macLowOnMemory, .updateAvailable:
             nil
@@ -216,6 +221,7 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
         case .overMemoryBudget(_, let name, _): words("\(name) uses too much memory")
         case .macLowOnMemory: words("Your Mac is low on memory")
         case .stoppedByWatchdog(_, let name, _): words("\(name) stopped responding")
+        case .timeLimitReached(_, let name, _, _): words("\(name) reached its time limit")
         case .macOSUpdateNotSaved(_, let name, let offered?, _):
             words("\(name) wasn’t saved before macOS \(offered.description)")
         case .macOSUpdateNotSaved(_, let name, nil, _): words("\(name) wasn’t saved before a macOS update")
@@ -265,6 +271,18 @@ public struct Notice: Codable, Hashable, Sendable, Identifiable {
                 """)
         case .returnPathsChanged(_, _, let changes, let count): Self.returnPaths(changes, count: count, in: words)
         case .updateAvailable(let offer): words("OSMates \(offer.shown) is available.")
+        case .timeLimitReached(_, _, let hours, true):
+            words(
+                """
+                An agent made it for \(words.duration(.seconds(hours * 60 * 60))). OSMates turned it off and deletes it \
+                after this Mac was awake for 24 more hours. To keep it, start it or change its settings.
+                """)
+        case .timeLimitReached(_, _, let hours, false):
+            words(
+                """
+                An agent made it for \(words.duration(.seconds(hours * 60 * 60))). OSMates turned it off and keeps it \
+                until you delete it.
+                """)
         case .roamingMovedAway: words("A forced move took it. This copy no longer sends checkpoints.")
         case .roamingRollback(_, _, let store, let held, let found, true):
             words(

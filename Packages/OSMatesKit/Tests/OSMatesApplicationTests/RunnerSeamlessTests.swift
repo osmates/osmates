@@ -49,6 +49,23 @@ import Testing
         }
     }
 
+    // Its launchers show the windows, whether or not the machine's own window was ever open (ADR-0289).
+    @Test func anOpenAppWindowIsUse() async throws {
+        let view = Locked(SeamlessState(machine: "Windows", on: true, windows: 1, apps: 1))
+        let spec = Fixtures.spec()
+        let runner = VirtualMachineRunner(
+            id: spec.id, worker: 77, coordinator: FakeWorkerCoordinator(assignment: MachineAssignment(spec: spec)),
+            engine: FakeEngine(), hostNetwork: FakeHostNetwork([]), guestAgents: .success(FakeGuestAgent.packages),
+            seamless: SeamlessWindows(
+                set: { _, _ in view.value }, state: { view.value },
+                endpoint: { _, _ in throw ServiceError.guestFeatureUnavailable("no sessions") }))
+        #expect(try await runner.use().window == WindowUse(isOpen: true, isVisible: true))
+        view.withLock { $0.windows = 0 }
+        #expect(try await runner.use().window == WindowUse())
+        view.withLock { $0 = SeamlessState(machine: "Windows", on: false, windows: 1, apps: 1) }
+        #expect(try await runner.use().window == WindowUse())
+    }
+
     @Test func theViewReachesTheGuestsDesktopThroughTheAgent() async throws {
         let world = RunnerWorld()
         let windows = FakeGuestDesktop.list([FakeGuestDesktop.window(1, z: 1), FakeGuestDesktop.window(2, z: 0)])

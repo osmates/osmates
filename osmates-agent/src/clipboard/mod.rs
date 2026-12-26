@@ -1,4 +1,4 @@
-// The user's clipboard (ADR-0045): the session helper serves it in Windows and macOS, the session's tools in Linux.
+// The user's clipboard (ADR-0045, ADR-0290), which the session helper serves.
 
 pub use osmates_agent::clipboard_limits::{
     MAX_PIXELS, MAX_PNG, MAX_SIDE, MAX_STAGE, MAX_TEXT, fits,
@@ -7,6 +7,10 @@ pub use osmates_agent::clipboard_limits::{
 pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
+#[cfg(unix)]
+pub mod service;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+pub mod session;
 #[cfg(windows)]
 pub mod windows;
 
@@ -23,7 +27,6 @@ use serde_json::Value;
 use crate::protocol::RpcError;
 
 pub const MAX_FILES: usize = 1000;
-#[cfg_attr(target_os = "linux", expect(dead_code))]
 pub const MAX_FILE_BYTES: u64 = 1 << 30;
 pub const MAX_CHUNK: usize = 512 * 1024;
 pub const MAX_WAIT_MS: u64 = 10_000;
@@ -137,26 +140,6 @@ const SYSTEM: System = System::MacOS;
 #[cfg(windows)]
 const SYSTEM: System = System::Windows;
 
-// Linux transfers plain text.
-pub fn refusal(system: System, set: &SetParams) -> Option<RpcError> {
-    match system {
-        System::Windows | System::MacOS => None,
-        System::Linux => {
-            if set.image.is_some() || set.png.is_some() || set.files.is_some() {
-                Some(RpcError::unavailable(
-                    "the agent shares only plain text on the Linux clipboard",
-                ))
-            } else {
-                None
-            }
-        }
-    }
-}
-
-fn refuse(set: &SetParams) -> Result<(), RpcError> {
-    refusal(SYSTEM, set).map_or(Ok(()), Err)
-}
-
 pub fn watch(params: WatchParams) -> Result<Value, RpcError> {
     if params.wait_ms > MAX_WAIT_MS {
         return Err(RpcError::invalid_params(format!(
@@ -225,7 +208,6 @@ pub fn write(connection: u64, params: WriteParams, data: &[u8]) -> Result<(), Rp
 }
 
 pub fn set(connection: u64, params: SetParams) -> Result<Value, RpcError> {
-    refuse(&params)?;
     let stage = params
         .stage
         .map(|number| STAGES.take(connection, number))
@@ -261,17 +243,10 @@ pub fn set(connection: u64, params: SetParams) -> Result<Value, RpcError> {
     }
     #[cfg(target_os = "linux")]
     {
-        let text = params.text.map(|range| {
-            if range.length == 0 {
-                &[][..]
-            } else {
-                stage
-                    .as_ref()
-                    .expect("nonempty text has a stage")
-                    .bytes(range)
-            }
-        });
-        linux::set(&params, text)
+        linux::set(
+            &params,
+            stage.as_ref().map_or(&[][..], |stage| &stage.data[..]),
+        )
     }
 }
 
@@ -381,12 +356,12 @@ pub fn check_set_on(
     Ok(())
 }
 
-// In macOS an absolute path; in Windows C:\ or C:/, or \\server\share; neither with a control character.
+// In Linux and macOS an absolute path; in Windows C:\ or C:/, or \\server\share; none with a control character.
 fn check_path(system: System, path: &str) -> Result<(), RpcError> {
-    if system == System::MacOS {
+    if system != System::Windows {
         if !path.starts_with('/') || path.chars().any(char::is_control) {
             return Err(RpcError::invalid_params(format!(
-                "{path:?} is not an absolute macOS path"
+                "{path:?} is not an absolute path"
             )));
         }
         return Ok(());
@@ -726,48 +701,24 @@ mod tests {
     }
 
     #[test]
-    fn linux_shares_text_only() {
-        let text = set(serde_json::json!({ "origin": "host" }));
-        assert!(refusal(System::Linux, &text).is_none());
-    }
-
-    #[test]
-    fn linux_refuses_images_and_files() {
-        for json in [
-            serde_json::json!({ "png": { "offset": 0, "length": 8 }, "origin": "host" }),
-            serde_json::json!({ "files": ["/tmp/file"], "origin": "host" }),
-        ] {
-            assert_eq!(
-                refusal(System::Linux, &set(json)).unwrap().code,
-                RpcError::UNAVAILABLE
-            );
-        }
-    }
-
-    #[test]
-    fn macos_shares_text_images_and_files() {
-        for json in [
-            serde_json::json!({ "stage": 1, "text": { "offset": 0, "length": 1 }, "origin": "host" }),
-            serde_json::json!({ "image": { "offset": 0, "length": 4, "width": 1, "height": 1 }, "origin": "mac" }),
-            serde_json::json!({ "files": ["/Users/me/a"], "origin": "mac" }),
-        ] {
-            assert!(refusal(System::MacOS, &set(json)).is_none());
-        }
+    fn linux_and_macos_take_absolute_paths() {
         let files = |paths: &[&str]| set(serde_json::json!({ "files": paths, "origin": "mac" }));
-        check_set_on(
-            System::MacOS,
-            &files(&[
-                "/private/var/folders/x/T/OSMates Clipboard/a1/Ghi chú.txt",
-                "/Volumes/My Shared Files/b",
-            ]),
-            None,
-        )
-        .unwrap();
-        for path in ["a.txt", "C:\\a.txt", "/tmp/a\nb", "~/a"] {
-            assert!(
-                check_set_on(System::MacOS, &files(&[path]), None).is_err(),
-                "{path:?}"
-            );
+        for system in [System::Linux, System::MacOS] {
+            check_set_on(
+                system,
+                &files(&[
+                    "/home/me/.cache/OSMates Clipboard/a1/Ghi chú.txt",
+                    "/Volumes/My Shared Files/b",
+                ]),
+                None,
+            )
+            .unwrap();
+            for path in ["a.txt", "C:\\a.txt", "/tmp/a\nb", "~/a"] {
+                assert!(
+                    check_set_on(system, &files(&[path]), None).is_err(),
+                    "{path:?}"
+                );
+            }
         }
         assert!(check_set_on(System::Windows, &files(&["/Users/me/a"]), None).is_err());
     }

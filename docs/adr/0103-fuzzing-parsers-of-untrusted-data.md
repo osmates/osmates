@@ -384,3 +384,5 @@ Tools on this platform:
   `relay-messages`, the lines and frames between `osmates-remoted` and the app.
 - Point 2 is amended by [ADR-0270](0270-standard-checks-in-place-of-home-made-ones.md) on 2026-12-23:
   `ThreatModelTests` checks the fuzz coverage alone, not the headings.
+- Point 7 is amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: `agent_clipboard_files`
+  reads a Linux desktop's lists of copied files and `agent_clipboard_png` its PNG, in the agent's `selection` module.

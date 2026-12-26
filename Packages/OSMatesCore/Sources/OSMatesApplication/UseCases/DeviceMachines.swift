@@ -290,7 +290,7 @@ public struct DeviceMachines: Sendable {
         let template = try await template(system)
         let estimate = try await service.storageEstimate(
             template: template.id, diskSize: size ?? template.defaults.diskSize, file: nil, imageURL: nil, image: nil,
-            volume: volume)
+            volume: volume, macOSVersion: nil)
         return ServedEstimate(needed: estimate.needed, available: estimate.available, download: estimate.download)
     }
 
@@ -355,7 +355,12 @@ public struct DeviceMachines: Sendable {
     // MARK: - Orders
 
     public func perform(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
-        try await saying { try await carryOut(order, by: device) }
+        try await saying {
+            if let id = order.usedMachine, let machine = try? await find(id) {
+                await service.personUses(machine.id)
+            }
+            return try await carryOut(order, by: device)
+        }
     }
 
     private func carryOut(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
@@ -572,6 +577,7 @@ public struct DeviceMachines: Sendable {
             throw ServedProblem(
                 .creationNeedsMac, "Go on with “\(found.name)” at the Mac: it needs its installation file.")
         }
+        await service.personUses(found.id)
         return try await recorded(try await jobs.startJob(.resumeCreation(id), media: nil))
     }
 

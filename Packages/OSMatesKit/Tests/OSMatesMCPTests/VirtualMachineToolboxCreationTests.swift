@@ -133,6 +133,21 @@ import Testing
         try await harness.supervisor.deleteMachine(named: "win")
     }
 
+    // The newest macOS unless a release is named; an unknown one's error lists them (ADR-0292).
+    @Test func vmCreateTakesAMacOSVersion() async throws {
+        _ = try await harness.callTool(
+            "vm_create", ["name": "old", "image": "macos", "macos_version": "26.6.2", "wait_seconds": 0])
+        try await eventually(every: .milliseconds(10)) { await !store.records.isEmpty }
+        #expect(await store.records.values.first?.request.macOSVersion == MacOSVersion(26, 6, 2))
+        try await harness.supervisor.deleteMachine(named: "old")
+
+        for version in ["15.6", "newest"] {
+            let refused = try await harness.callTool(
+                "vm_create", ["name": "no", "image": "macos", "macos_version": .string(version), "wait_seconds": 0])
+            #expect(refused["isError"] == true && text(refused).contains("26.6.2"), "\(text(refused))")
+        }
+    }
+
     // A macOS machine's set-up takes the values given and the Mac's for the others (ADR-0125), and so does a Linux
     // machine's cloud-init; Omarchy's installer takes none (ADR-0165).
     @Test func vmCreateTakesTheLocale() async throws {

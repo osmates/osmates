@@ -41,7 +41,7 @@ public enum RestoreImageProblem: Codable, Hashable, Sendable {
             case .unsupported: "Use an IPSW of a macOS this Mac runs, such as the latest one from Apple."
             case .unreadable: "Download the IPSW again, or use another one."
             case .needsHostUpdate, .needsMacOS:
-                "Update this Mac in System Settings > General > Software Update, or use an IPSW of an older macOS."
+                "Update this Mac in System Settings > General > Software Update, or install an older macOS."
             }
         return words.explanation(
             problem: problem, suggestion: suggestion, actions: [.resumeCreation(name: creation, file: .ipsw)],

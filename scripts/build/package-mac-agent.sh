@@ -54,7 +54,7 @@ if [[ ! -f "$COMPILED/OSMates.icns" ]]; then
     rm -rf "$COMPILED.new"
     mkdir -p "$COMPILED.new"
     xcrun actool "$ICON" --compile "$COMPILED.new" --app-icon OSMates --platform macosx --target-device mac \
-        --minimum-deployment-target 27.0 --output-partial-info-plist "$COMPILED.new/partial.plist" \
+        --minimum-deployment-target 26.0 --output-partial-info-plist "$COMPILED.new/partial.plist" \
         --output-format human-readable-text >/dev/null
     rm -rf "$COMPILED"
     mv "$COMPILED.new" "$COMPILED"

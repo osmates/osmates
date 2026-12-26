@@ -173,6 +173,11 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         case watchdogRefused(Explanation)
         // The watchdog left it stopped, the fourth time in an hour or after a start that failed.
         case watchdogLeftStopped(Explanation)
+        // osmatesd suspended it, idle for as many minutes; it is idle but keeps running, for this reason, told once a
+        // run; its time limit is over and it is off (ADR-0289).
+        case idleSuspended(minutes: Int)
+        case idleSuspendRefused(reason: FailureReason)
+        case timeLimitReached(hours: Int, deletion: TimeLimitDeletion)
         // osmatesd's own, never a worker's (ADR-0160).
         case credential(CredentialEvent)
         // The guest agent reported another macOS than the one recorded, and the newest snapshot saved before an
@@ -243,6 +248,8 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .notStartedWhenReady(let explanation): "not started once created: \(explanation)"
         case .watchdogLeftStopped(let explanation): "its watchdog left it stopped: \(explanation)"
         case .roamingCheckpointFailed(let explanation): "its checkpoint at shutdown failed: \(explanation)"
+        case .idleSuspendRefused(let reason):
+            "idle, but it keeps running as it can't be suspended: \(guest: reason.description)"
         case .watchdogRefused(let explanation):
             "its guest agent did not answer for 3 minutes; its watchdog could not act and tries again in 3 minutes: "
                 + "\(explanation)"
@@ -304,8 +311,12 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
             .notStartedWhenReady,
             .watchdogLeftStopped, .watchdogRefused, .windowsDriversInstalled, .windowsDriversNotInstalled,
             .rosettaNotRegistered, .screenNotKeptOn, .screenKeptOn(account: .some), .returnPathsChanged,
-            .roamingCheckpointFailed:
+            .roamingCheckpointFailed, .idleSuspendRefused:
             text.description
+        case .idleSuspended(let minutes):
+            "suspended, as nothing used it for \(minutes) minutes; an agent's next call to it resumes it"
+        case .timeLimitReached(let hours, let deletion):
+            "its time limit of \(hours) hour\(hours == 1 ? "" : "s") is over\(deletion.clause)"
         case .screenKeptOn(account: nil): "the guest's display stays on and its screen unlocked while idle"
         case .guestRequest(let action, let snapshot, let outcome):
             snapshot.map { _ in text.description } ?? "a program in the guest asked to \(action): \(outcome)"
@@ -537,6 +548,8 @@ public struct MachineInfo: Codable, Hashable, Sendable {
     public var egress: EgressStatus?
     // Its DVD drives: the worker's while the machine runs, the configuration's otherwise (ADR-0152).
     public var discDrives: [DiscDrive]?
+    // Until its time limit is over, and past it until it's deleted, counted as osmatesd does (ADR-0289).
+    public var timeLeft: Milliseconds?
     // The volume and the path of a library machine's bundle (ADR-0159).
     public var volume: String?
     public var bundle: String?
@@ -769,6 +782,9 @@ extension VirtualMachineEvent.Kind {
             )
         case .workspaceKept(let reason): ("workspaceKept", ["reason": AuditValue(reason.description)])
         case .workspaceForgotten(let reason): ("workspaceForgotten", ["reason": AuditValue(reason)])
+        case .idleSuspended(let minutes): ("idleSuspended", ["minutes": AuditValue(minutes)])
+        case .timeLimitReached(let hours, let deletion):
+            ("timeLimitReached", ["hours": AuditValue(hours), "deletion": AuditValue(deletion.rawValue)])
         // A change OSMates made below the guest, the build it put in and what BitLocker did (ADR-0172).
         case .firmwareUpdated(let from, let to, let bitLocker):
             (
@@ -807,7 +823,8 @@ extension VirtualMachineEvent.Kind {
             .gpuPages, .rosettaUnavailable, .rosettaRegistered, .rosettaNotRegistered, .memoryOverBudget,
             .memoryWithinBudget,
             .discInserted, .discEjected, .discUnavailable, .screenKeptOn, .screenNotKeptOn, .watchdogRestarting,
-            .watchdogLeftStopped, .watchdogRefused, .macOSUpdateNotSaved, .macOSMemoryShort, .returnPathsChanged:
+            .watchdogLeftStopped, .watchdogRefused, .idleSuspendRefused, .macOSUpdateNotSaved, .macOSMemoryShort,
+            .returnPathsChanged:
             nil
         }
     }
@@ -855,6 +872,7 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case usbAttached, usbDetached, usbNotAttached
         case screenKeptOn, screenNotKeptOn
         case watchdogRestarting, watchdogLeftStopped, watchdogRefused
+        case idleSuspended, idleSuspendRefused, timeLimitReached
         case moveStarted, moveEnded
         case roamStarted, roamEnded, roamingMovedAway, roamingRollback, roamingCheckpointFailed
         case firmwareUpdateStarted, firmwareUpdated, firmwareUpdateEnded
@@ -962,6 +980,9 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case .watchdogRestarting: .watchdogRestarting
         case .watchdogLeftStopped: .watchdogLeftStopped
         case .watchdogRefused: .watchdogRefused
+        case .idleSuspended: .idleSuspended
+        case .idleSuspendRefused: .idleSuspendRefused
+        case .timeLimitReached: .timeLimitReached
         case .firmwareUpdateStarted: .firmwareUpdateStarted
         case .firmwareUpdated: .firmwareUpdated
         case .firmwareUpdateEnded: .firmwareUpdateEnded
@@ -1102,6 +1123,10 @@ extension VirtualMachineEvent.Kind {
         case .watchdogRestarting: self = .watchdogRestarting(count: try coded.value("count"))
         case .watchdogRefused: self = .watchdogRefused(try coded.value("error"))
         case .watchdogLeftStopped: self = .watchdogLeftStopped(try coded.value("error"))
+        case .idleSuspended: self = .idleSuspended(minutes: try coded.value("minutes"))
+        case .idleSuspendRefused: self = .idleSuspendRefused(reason: try coded.reason("reason"))
+        case .timeLimitReached:
+            self = .timeLimitReached(hours: try coded.value("hours"), deletion: try coded.value("deletion"))
         case .firmwareUpdateStarted: self = .firmwareUpdateStarted(job: try coded.value("job"))
         case .firmwareUpdated:
             self = .firmwareUpdated(
@@ -1387,6 +1412,16 @@ extension VirtualMachineEvent.Kind {
         case .watchdogLeftStopped(let error), .roamingCheckpointFailed(let error):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(error, "error")
+        case .idleSuspended(let minutes):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(minutes, "minutes")
+        case .idleSuspendRefused(let reason):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(reason: reason, "reason")
+        case .timeLimitReached(let hours, let deletion):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(hours, "hours")
+            try values.encode(deletion, "deletion")
         case .roamingMovedAway(let to):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encodeIfPresent(to, "to")

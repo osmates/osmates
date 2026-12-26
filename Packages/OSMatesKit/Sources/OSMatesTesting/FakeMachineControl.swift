@@ -648,6 +648,16 @@ public final class FakeMachineControl: MachineControl {
                 throw ServiceError.guestProcessLost(reason)
             }
         }
+        do {
+            return try await answer(request)
+        } catch ServiceError.guestAgentUnavailable where request.isRepeatable {
+            // As the worker, which has its caller ask again.
+            throw ServiceError.guestAgentSilent(
+                GuestSilence(agentSilentFor: .zero, quietFor: .zero, answeredSinceStart: true))
+        }
+    }
+
+    private func answer(_ request: GuestRequest) async throws -> GuestReply {
         switch request {
         case .startProcess(let process, let id, let again):
             return .process(try await guest.startProcess(process, id: id, again: again))
@@ -1533,6 +1543,19 @@ public final class FakeMachineControl: MachineControl {
 
     public func suspendRefusal() async throws -> SuspendRefusal? {
         refusal.withLock { $0 }
+    }
+
+    private let seenUse = Mutex<WorkerUse?>(WorkerUse())
+
+    // Nil fails the call, as a worker that doesn't say.
+    public var useAnswer: WorkerUse? {
+        get { seenUse.withLock { $0 } }
+        set { seenUse.withLock { $0 = newValue } }
+    }
+
+    public func use() async throws -> WorkerUse {
+        guard let use = useAnswer else { throw ServiceError.controlFailed("no answer") }
+        return use
     }
 }
 

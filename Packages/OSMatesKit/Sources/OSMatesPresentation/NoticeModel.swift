@@ -168,7 +168,7 @@ public final class NoticeModel {
         case .notResponding(_, _, _, let worker):
             worker != nil && context.frontmostProcess() == worker
         case .roomRunningLow, .pausedForRoom, .diffTaken, .notStartedAtLogin, .notStartedWhenReady, .overMemoryBudget,
-            .stoppedByWatchdog,
+            .stoppedByWatchdog, .timeLimitReached,
             .macOSUpdateNotSaved, .returnPathsChanged, .macLowOnMemory, .roamingMovedAway, .roamingCheckpointFailed,
             .arrived:
             false

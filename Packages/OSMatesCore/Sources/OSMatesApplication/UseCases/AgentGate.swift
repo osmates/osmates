@@ -38,17 +38,37 @@ public struct AgentGate: Sendable {
     // The holder's every call renews its lease; a change takes it when it is free. What reaches the guest of a
     // suspended machine says how it resumes, and takes no lease (ADR-0064). An answer for this call alone is used up
     // last, so a machine that is paused or held loses none.
-    private func authorize(_ operations: AgentOperation...) async throws {
-        try await authorize(operations)
+    private func authorize(_ operations: AgentOperation..., needsMachine: Bool = false) async throws {
+        try await authorize(operations, needsMachine: needsMachine)
     }
 
-    private func authorize(_ operations: [AgentOperation]) async throws {
+    // An operation that reaches the guest, or with `needsMachine` any, first resumes a machine osmatesd suspended while
+    // it was idle, which the session has to be allowed as a start (ADR-0289).
+    private func authorize(_ operations: [AgentOperation], needsMachine: Bool = false) async throws {
+        var operations = operations
         while true {
             let once = try await access.authorize(operations, for: session)
+            var wakes = false
             for operation in operations {
-                guard let id = operation.machine?.id else { continue }
+                guard let machine = operation.machine else { continue }
+                let id = machine.id
+                let needsGuest = operation.reachesGuest || needsMachine
+                if machine.isPastTimeLimit, needsGuest || operation.kind == .start || operation.kind == .revert {
+                    throw Self.personOnly("Using a machine whose time limit is over")
+                }
+                if needsGuest, await supervisor.isSuspendedIdle(id) {
+                    guard operations.contains(where: { $0.kind == .start && $0.machine?.id == id }) else {
+                        operations.append(.start(machine))
+                        wakes = true
+                        break
+                    }
+                    try await supervisor.wakeIfIdle(id)
+                }
                 if operation.reachesGuest {
                     try await supervisor.refuseIfSuspended(id)
+                }
+                if needsGuest {
+                    await supervisor.noteUse(of: id)
                 }
                 if operation.needsControl {
                     _ = try await supervisor.takeControl(of: id, for: holder, takingSnapshot: operation.kind != .delete)
@@ -56,6 +76,7 @@ public struct AgentGate: Sendable {
                     await supervisor.renewControl(of: id, by: session.id)
                 }
             }
+            if wakes { continue }
             if await access.use(once) { return }
         }
     }
@@ -72,6 +93,13 @@ public struct AgentGate: Sendable {
         if options.discardsChanges {
             throw personOnly("Starting a machine without saving its changes; an agent clones it with ephemeral")
         }
+    }
+
+    // An agent that names none has the default's, and a request of the person's carries none.
+    private static func terms(_ asked: AgentMachineTerms?, isEphemeral: Bool) throws -> AgentMachineTerms {
+        let terms = asked ?? AgentMachineTerms()
+        try terms.validate(isEphemeral: isEphemeral)
+        return terms
     }
 
     private static func personOnly(_ what: String) -> ServiceError {
@@ -246,9 +274,10 @@ extension AgentGate: VirtualMachineService {
         return try await supervisor.waitForDisplay(of: id, display: display, until: condition, timeout: timeout)
     }
 
+    // Unlike a description, the screen and the guest agent need the machine on.
     private func observe(_ id: VirtualMachineID) async throws {
         let facts = try await lookUp(id)
-        try await authorize(.observe(facts))
+        try await authorize(.observe(facts), needsMachine: true)
     }
 
     public func perform(_ actions: [InputAction], on id: VirtualMachineID, frame: FrameID?) async throws {
@@ -293,7 +322,7 @@ extension AgentGate: VirtualMachineService {
         default:
             break
         }
-        try await authorize(AgentOperation.classify(request, on: facts))
+        try await authorize(AgentOperation.classify(request, on: facts), needsMachine: request.isUse)
         // The session picks the id, and may send the start again before any answer came (ADR-0071).
         if case .startProcess(_, let process, false) = request {
             await access.started(process, on: id, by: session)
@@ -337,7 +366,7 @@ extension AgentGate: VirtualMachineService {
         if adding.isEmpty && removing.isEmpty {
             try await authorize(.observe(facts))
         } else {
-            try await authorize(.forward(facts, adding: adding))
+            try await authorize(.forward(facts, adding: adding), needsMachine: !adding.isEmpty)
         }
         return try await supervisor.changeForwards(of: machine, adding: adding, removing: removing)
     }
@@ -365,7 +394,7 @@ extension AgentGate: VirtualMachineService {
     }
 
     public func thumbnail(of machine: VirtualMachineID) async throws -> MachineThumbnail? {
-        try await observe(machine)
+        try await authorize(.observe(try await lookUp(machine)))
         return try await supervisor.thumbnail(of: machine)
     }
 
@@ -429,13 +458,14 @@ extension AgentGate: VirtualMachineService {
     // An image's URL has the Mac ask its server for the size.
     public func storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?
+        volume: String?, macOSVersion: MacOSVersion?
     ) async throws -> StorageEstimate {
         if imageURL != nil {
             try await authorize(.makeMachine(.create))
         }
         return try await supervisor.storageEstimate(
-            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume)
+            template: template, diskSize: diskSize, file: file, imageURL: imageURL, image: image, volume: volume,
+            macOSVersion: macOSVersion)
     }
 
     // An agent's clone is its own, with no shares, the clipboard off (ADR-0077 point 4) and its source's recording
@@ -492,6 +522,7 @@ extension AgentGate: VirtualMachineService {
             request.boundToSession = false
         }
         request.creator = session.client.key
+        request.agentTerms = try Self.terms(request.agentTerms, isEphemeral: request.isEphemeral)
         request.shares = []
         request.clipboard = .off
         request.recording = nil
@@ -674,7 +705,12 @@ extension AgentGate: JobService {
                 operations.append(.delete(machine, by: session.client.key))
             }
         }
-        try await authorize(operations)
+        let needsMachine =
+            switch request {
+            case .execute, .transfer, .clipboard, .workspacePush: true
+            default: false
+            }
+        try await authorize(operations, needsMachine: needsMachine)
         let status = try await queue.startJob(request, media: media)
         await access.started(status.id, by: session)
         return status
@@ -717,6 +753,7 @@ extension AgentGate: JobService {
                 throw Self.personOnly("Choosing a new machine's port forwards, network or nested virtualization")
             }
             machine.creator = session.client.key
+            machine.agentTerms = try Self.terms(machine.agentTerms, isEphemeral: false)
             return .createMachine(machine)
         case .cloneMachine(let clone):
             return .cloneMachine(try agents(clone))

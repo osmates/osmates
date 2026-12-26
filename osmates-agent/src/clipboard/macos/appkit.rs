@@ -6,8 +6,8 @@ use std::ffi::{CStr, c_void};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use super::{Contents, Image, Pasteboard, Picture, Put, Text};
 use crate::cf::{self, Cf, Raw};
+use crate::clipboard::service::{Contents, Image, Pasteboard, Picture, Put, Text};
 use crate::clipboard::{MAX_TEXT, Origin, fits};
 use crate::library::Library;
 use crate::objc;

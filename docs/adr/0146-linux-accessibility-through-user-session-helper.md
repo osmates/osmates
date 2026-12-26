@@ -382,3 +382,5 @@ What OSMates had:
   `focus`, which puts the view's cursor on the cell, then Space, which an agent sends with `input_actions`; the
   agent still synthesizes no input. The suite toggles Session and Startup's cell that way, and runs `toggle` on a
   GTK 3 check button instead, Prompt on logout on that window's General tab, which its 'click' toggles.
+- [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) starts a second helper the same way, for the clipboard,
+  which needs no session bus.

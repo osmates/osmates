@@ -158,7 +158,7 @@ public actor Notices: MachineEventSink, NoticeService {
             dropMemoryOver(id)
             for notice in [
                 NoticeID.ready(id), .creation(id), .hang(id), .login(id), .memory(id), .watchdog(id), .movedAway(id),
-                .arrived(id), .rollback(id), .checkpoint(id),
+                .arrived(id), .rollback(id), .checkpoint(id), .timeLimit(id),
             ] {
                 withdraw(notice)
             }
@@ -185,6 +185,7 @@ public actor Notices: MachineEventSink, NoticeService {
                 startingWhenReady.remove(id)
                 withdraw(.ready(id))
                 withdraw(.watchdog(id))
+                withdraw(.timeLimit(id))
             }
             if state == .running {
                 withdraw(.login(id))
@@ -215,6 +216,15 @@ public actor Notices: MachineEventSink, NoticeService {
             }
         case .watchdogLeftStopped(let explanation) where states[id] != .running && states[id] != .paused:
             publish(.watchdog(id), .stoppedByWatchdog(machine: id, name: event.name, explanation: explanation))
+        // A temporary machine is gone by now, as any that stops.
+        case .timeLimitReached(let hours, let deletion) where deletion != .atStop:
+            publish(
+                .timeLimit(id),
+                .timeLimitReached(
+                    machine: id, name: event.name, hours: hours, isDeleted: deletion == .afterADayOff))
+        // A machine past its limit has no other change than the person's, which ends the limit.
+        case .settingsChanged:
+            withdraw(.timeLimit(id))
         case .memoryOverBudget(let memory):
             await overMemoryBudget(id, memory)
         case .memoryWithinBudget:

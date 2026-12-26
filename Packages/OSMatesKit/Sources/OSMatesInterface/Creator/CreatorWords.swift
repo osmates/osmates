@@ -116,10 +116,17 @@ public enum CreatorWords {
         }
     }
 
-    static func formTitle(of choice: MachineCreatorModel.Choice, latest: RestoreImage?) -> String {
+    static func newestMacOS(_ image: RestoreImage?) -> String {
+        image.map {
+            String(localized: "Newest (\(MacOSVersion($0.version)?.description ?? $0.version))", bundle: .module)
+        }
+            ?? String(localized: "Newest", bundle: .module, comment: "The newest macOS, in a pop-up of versions")
+    }
+
+    static func formTitle(of choice: MachineCreatorModel.Choice, image: RestoreImage?) -> String {
         switch (choice.template.source, choice.takesFile) {
         case (.restoreImage, false):
-            latest.map { String(localized: "macOS \($0.version)", bundle: .module) }
+            image.map { String(localized: "macOS \($0.version)", bundle: .module) }
                 ?? String(localized: "macOS", bundle: .module)
         case (.restoreImage, true): String(localized: "macOS from an IPSW File", bundle: .module)
         case (.installationMedia, _), (.cloudImage, _): choice.template.title
@@ -149,13 +156,15 @@ public enum CreatorWords {
     @MainActor
     static func lead(of choice: MachineCreatorModel.Choice, in creator: MachineCreatorModel) -> String {
         [
-            what(choice, latest: creator.latestRestoreImage, latestFailed: creator.latestRestoreImageProblem != nil),
+            what(
+                choice, release: creator.macOSRelease, latest: creator.latestRestoreImage,
+                latestFailed: creator.latestRestoreImageProblem != nil),
             download(of: choice, size: creator.downloadSizes[choice.template.id]),
         ].compactMap(\.self).joined(separator: " ")
     }
 
     private static func what(
-        _ choice: MachineCreatorModel.Choice, latest: RestoreImage?, latestFailed: Bool
+        _ choice: MachineCreatorModel.Choice, release: MacOSRelease?, latest: RestoreImage?, latestFailed: Bool
     ) -> String? {
         switch (choice.template.source, choice.takesFile) {
         case (.cloudImage, _) where choice.template.system == .freeBSD:
@@ -166,6 +175,9 @@ public enum CreatorWords {
             }
             return String(localized: "A server without a screen, reached over SSH.", bundle: .module)
         case (.restoreImage, false):
+            if let release {
+                return String(localized: "Build \(release.build), downloaded from Apple.", bundle: .module)
+            }
             if let latest {
                 return String(
                     localized: "The newest macOS this Mac runs, build \(latest.build), downloaded from Apple.",
@@ -379,6 +391,9 @@ public enum CreatorWords {
             String(localized: "Give a URL without a user name or password.", bundle: .module)
         case .imageURLNotForTemplate:
             String(localized: "A URL and a checksum are for a disk image’s URL.", bundle: .module)
+        // The pop-up offers no other version, and the IPSW is a choice of its own (ADR-0292).
+        case .macOSVersionNotForTemplate, .macOSVersionWithFile, .macOSVersionNotOffered:
+            String(localized: "Choose another version.", bundle: .module)
         case .checksumRequired:
             String(localized: "Give a checksum: a digest, or the URL of the vendor’s checksum file.", bundle: .module)
         case .checksumInvalid:
@@ -521,7 +536,8 @@ public enum CreatorWords {
             String(localized: "These settings are for machines OSMates sets up from an image.", bundle: .module)
         case .localeNeedsSetUp:
             String(
-                localized: "macOS asks for these in Setup Assistant when its IPSW or this Mac is older than macOS 27.",
+                localized:
+                    "macOS asks for these in Setup Assistant when its version or this Mac’s is older than macOS 27.",
                 bundle: .module)
         // The creator leaves the template for Xcode work out (ADR-0179).
         case .xcodeNotForTemplate, .xcodeLicenseNotAgreed, .xcodeNotAnApp, .xcodeMissing, .xcodeNotApple,

@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import Testing
 
 // scripts/release/release.sh checks that the app and its worker need the deployment target, macOS 26.4, which
@@ -78,6 +79,19 @@ import Testing
         }
         let renderServer = try text("Configs/RenderServer/Info.plist")
         #expect(renderServer.contains("<key>LSMinimumSystemVersion</key>\n\t<string>\(target)</string>"))
+    }
+
+    // A new machine can have any release of the list, and its agent has to start there (ADR-0292).
+    @Test func theGuestAgentStartsOnTheOldestMacOSOffered() throws {
+        let target = try #require(MacOSRelease.catalog.map(\.version).min()).description
+        for (path, text) in [
+            ("scripts/build/build-guest-agent.sh", "\nMACOSX_DEPLOYMENT_TARGET=\(target) build aarch64-apple-darwin\n"),
+            ("osmates-agent/macos/Info.plist", "<key>LSMinimumSystemVersion</key>\n\t<string>\(target)</string>"),
+            ("osmates-agent/macos/capture/Package.swift", "platforms: [.macOS(\"\(target)\")]"),
+        ] {
+            let file = ReleaseNotesTests.repository.appending(path: path)
+            #expect(try String(contentsOf: file, encoding: .utf8).contains(text), "\(path)")
+        }
     }
 
     // The app's Info.plist files, which is all check_minimum_macos reads; the render server's is the worker's.

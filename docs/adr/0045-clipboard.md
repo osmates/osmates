@@ -88,15 +88,14 @@ person copies passwords and tokens on the same Mac.
      count is the one their write left, as when another program in the guest renders what it copied. The change
      count tells nothing of the content.
    - The machine's view takes no keys, so ⌘V reaches the menu. When the window captures the keyboard, ⌘V stays with the
-     menu while the setting carries to the guest, unless the agent answered `-32007` to the clipboard, as a Linux agent
-     without its tools does: ⌘V is then the guest's again. While the window keeps the keyboard, ⌘Q and
+     menu while the setting carries to the guest, unless the agent answered `-32007` to the clipboard, as on a Linux
+     desktop that lets no program share it: ⌘V is then the guest's again. While the window keeps the keyboard, ⌘Q and
      ⌘H typed there are the guest's; released, they reach the worker's menu
      ([ADR-0091](0091-quitting-a-machine-asks-first.md)).
 3. **Formats.**
    - Text: `CF_UNICODETEXT` and the pasteboard's plain text, with line ends turned into the destination's: CR-LF in
      Windows, LF on the Mac. In Windows text ends at its first null. Linux text crosses as it is.
-   - Linux carries text only (point 12). The host leaves a Mac image or files out with that reason before it asks the
-     agent, and takes no image or files from a Linux guest, so the agent's `-32007` for them never ends the channel.
+   - Linux's types are [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md)'s point 4.
    - Images to the guest: a `PNG` that the Mac encodes from the image's pixels, then `CF_DIBV5`, bottom-up, 32 bits,
      sRGB, premultiplied. Images to the Mac: the guest's DIB only, never its PNG, so the Mac parses no image file
      from the guest; PNG and TIFF on the Mac. The agent's messages carry 32-bit BGRA, top-down and premultiplied. The
@@ -145,7 +144,7 @@ person copies passwords and tokens on the same Mac.
    `ExcludeClipboardContentFromMonitorProcessing` when the Mac had it concealed. What the guest gives the Mac is
    written for this Mac only, and concealed when Windows kept it out of its history or its monitors, or when a Linux
    copy offers a password manager's mark (point 12).
-7. **Agent protocol** (Windows and Linux text; the frame of ADR-0032):
+7. **Agent protocol** (the frame of ADR-0032):
    - `clipboard/watch` `{after, waitMs}` waits up to 10 seconds for a sequence other than `after`, and answers the
      current one: `sequence`, under 2^53, `origin` (`guest`, `host` or `mac`), `concealed`, `user`, `folder` (the
      user's staging folder), and the parts: `text` `{bytes, sha256}`, `image` `{width, height, sha256}`, `files`
@@ -220,34 +219,10 @@ person copies passwords and tokens on the same Mac.
     `GuestClipboard`, which is the agent in the worker (`AgentGuestClipboard`) and the service in `osmatesd`
     (`ServiceGuestClipboard`, over `GuestClipboardTransfer`).
     The tar streams through a guest process move from `FileTransfers` into `GuestArchiveStream`, which both use.
-12. **Linux and macOS.** Updated 2026-11-08: Linux implements the same watch, read, write and set methods for
-    plain UTF-8 text. The active local graphical session on logind seat0 supplies the user and environment. A locked
-    session returns `-32008` with the user and lock state. Wayland uses
-    `wl-paste --no-newline --type text/plain` and `wl-copy --type text/plain`; X11 uses
-    `xclip -selection clipboard` with the `UTF8_STRING` target. Each tool runs as that user with the session's
-    environment. A missing executable returns `-32007` and names `wl-paste`, `wl-copy` or `xclip`. Images and files
-    return `-32007`. Debian's desktop template installs `xclip`.
-    - Watch polls text while a request is pending. A changed value or session advances a sequence below 2^53;
-      reads check that sequence and return chunks with the text's SHA-256. Text is bounded at 16 MiB. A larger
-      value is reported with a lower bound on its size and no digest, and cannot be read.
-    - A set records its origin and concealed flag in the agent. An unchanged read keeps those marks, so the agent
-      does not echo a host write. These tools expose no portable change counter or origin format: copying identical
-      text again cannot be distinguished, and marks last only for this agent and session.
-    - Updated 2026-11-09: a changed guest copy is concealed when it offers `x-kde-passwordManagerHint`, KDE's mark
-      that password managers such as KeePassXC set beside a password, as `wl-paste --list-types` or xclip's
-      `TARGETS` lists it. The list is read after the text, and the text again after the list; a list that fails or
-      a text that changed between the reads conceals the copy too. What the host sets carries no such mark, since
-      `wl-copy` and `xclip` offer one type.
-    - Tool reads and writes have deadlines, including pipe transfer. A clear uses `wl-copy --clear` on Wayland
-      and an empty selection on X11. A present text range with zero bytes publishes empty text, even without a
-      stage; an absent text field clears the clipboard. Reads capture at most 4 KiB of diagnostics in the C locale.
-      Exit status 1 means no text only with a known absence diagnostic and no output bytes. Other failures return
-      an error and keep the cached text, sequence, origin and concealed flag. No additional guest daemon or protocol
-      is introduced.
-    - Updated 2026-11-09: the host shares a Linux machine's clipboard with the Mac under points 1 to 4 and 10, as
-      Windows'. Mac to guest is the person's ⌘V; guest to Mac is what changes while the window is key, read by
-      `clipboard/watch`. An agent of another build is replaced by the host's (ADR-0040); one that lacks
-      `wl-paste`, `wl-copy` or `xclip` answers `-32007`, and the channel says it is not available.
+12. **Linux and macOS.** Linux implements watch, read, write and set through a helper of the user at seat0's
+    graphical session ([ADR-0290](0290-images-and-files-on-a-linux-clipboard.md)). A locked session returns `-32008`
+    with the user and lock state. The host shares a Linux machine's clipboard with the Mac under points 1 to 4 and 10,
+    as Windows'.
     - Updated 2026-11-10: macOS implements watch, read, write and set as Windows does, through the session helper
       of [ADR-0081](0081-macos-accessibility-tree.md), the LaunchAgent in the user's Aqua session. The daemon sends a
       call and its stage's bytes to the helper of the user at the screen: `-32008` with nobody signed in, `-32000`
@@ -294,8 +269,8 @@ person copies passwords and tokens on the same Mac.
 
 ## Consequences
 
-- Text, images and files cross both ways between the Mac and a Windows guest, and plain text with a Linux guest, in
-  the window the person is using: to the guest on ⌘V, to the Mac while the window is in front. An agent's machine
+- Text, images and files cross both ways between the Mac and a Windows, macOS or Linux guest, in the window the person
+  is using: to the guest on ⌘V, to the Mac while the window is in front. An agent's machine
   shares nothing with the Mac until the person turns it on.
 - The worker reads the pasteboard only inside the person's paste, which the SDK documents as allowed without an
   alert, and copies do not reach the guest when its window comes to the front. Whether macOS takes Edit > Paste as
@@ -394,3 +369,6 @@ Point 5's archive was tried on the `tar` crate 0.4.46 on 2026-11-03 and stays th
 - Points 5 and 12 are amended on 2026-12-11: a macOS guest's archive unpacks the symbolic links the Mac packs, so an
   app bundle a person drops or pastes keeps its frameworks' links. Before, it refused the whole copy at the first
   link. Windows guests still refuse links. A copy from the guest to the Mac still leaves them out.
+- Points 2, 3, 7 and 12 are amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: a Linux
+  guest shares images and files too, through a helper that owns the clipboard, in place of `wl-paste`, `wl-copy` and
+  `xclip`. It replaces the amendments above on Linux's text alone and on putting a group's text back.

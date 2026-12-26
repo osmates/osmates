@@ -126,7 +126,7 @@ extension VirtualMachineRunner {
             guard let machine, await machine.isRunning, !isShuttingDown else {
                 throw ServiceError.workerNotReady(machineName)
             }
-            guard pauseReason != .person else { return }
+            guard pauseReason != .person else { return await pauseReported() }
             isPausing = true
             defer { isPausing = false }
             if inputTurns.takeIfFree() {
@@ -137,6 +137,8 @@ extension VirtualMachineRunner {
             if pauseReason == nil {
                 await enterPause(.person)
             }
+            // The run loop may have entered it first, with its report still on the way.
+            await pauseReported()
         }
     }
 

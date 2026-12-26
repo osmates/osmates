@@ -60,6 +60,17 @@ struct ShortcutsArgument: ExpressibleByArgument {
     static var allValueStrings: [String] { ShortcutProfile.allCases.map(\.rawValue) }
 }
 
+struct RightCommandArgument: ExpressibleByArgument {
+    var key: RightCommandKey
+
+    init?(argument: String) {
+        guard let key = RightCommandKey(rawValue: argument) else { return nil }
+        self.key = key
+    }
+
+    static var allValueStrings: [String] { RightCommandKey.allCases.map(\.rawValue) }
+}
+
 // A network as --network takes it: nat, shared:<name> or host-only:<name> (ADR-0148).
 struct NetworkArgument: ExpressibleByArgument {
     var choice: NetworkChoice
@@ -172,7 +183,7 @@ extension VirtualMachineCommand {
                 "How the clipboard meets the Mac's: off, to-guest, to-mac or both.",
                 discussion: """
                     to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives \
-                    the Mac what changes in the guest while its window is in front. Linux shares plain text only.
+                    the Mac what changes in the guest while its window is in front.
                     """))
         var clipboard: SharingArgument?
 
@@ -207,6 +218,16 @@ extension VirtualMachineCommand {
                     either way. macOS machines get the Mac's keys as they are.
                     """))
         var shortcuts: ShortcutsArgument?
+
+        @Option(
+            help: ArgumentHelp(
+                "What the right Command key is in a Windows or Linux guest: shortcuts or windows.",
+                discussion: """
+                    shortcuts, which new machines have, makes it the same as the left one. windows makes it the \
+                    Windows or Super key, while the left one keeps the Mac Style shortcuts. With --shortcuts pc both \
+                    are that key either way.
+                    """))
+        var rightCommand: RightCommandArgument?
 
         @OptionGroup var sharing: ShareOptions
 
@@ -400,6 +421,28 @@ extension VirtualMachineCommand {
                     """))
         var watchdog: Bool?
 
+        @Option(
+            help: ArgumentHelp(
+                "Suspend the machine when nothing used it for this many minutes, 5 to 1440; 0 is never.",
+                discussion: """
+                    Its open window, a command, a job, a copy, a connection through a forward or ssh, a recording and \
+                    a view on another device are use. Work inside the guest that OSMates didn't start isn't. An \
+                    agent's next call resumes the machine; you start it as any suspended one. A machine that can't be \
+                    suspended goes on running, and `osmates vm events` says why. Machines agents make have 30 \
+                    minutes unless the agent asks otherwise.
+                    """, valueName: "minutes"))
+        var suspendWhenIdle: Int?
+
+        @Flag(
+            name: .customLong("no-time-limit"),
+            help: ArgumentHelp(
+                "Keep a machine an agent made with a time limit.",
+                discussion: """
+                    OSMates turns such a machine off at its limit and deletes it a day later. Starting it, opening its \
+                    window or changing any of its settings keeps it too.
+                    """))
+        var noTimeLimit = false
+
         @Flag(
             inversion: .prefixedNo,
             help: ArgumentHelp(
@@ -462,10 +505,11 @@ extension VirtualMachineCommand {
         @Flag(
             inversion: .prefixedNo,
             help: ArgumentHelp(
-                "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM.",
+                "Let a Linux machine run its own hypervisor, such as KVM.",
                 discussion: """
                     It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's \
-                    off on new machines. A snapshot with memory keeps it, and a revert to one puts it back.
+                    off on new machines. A snapshot with memory keeps it, and a revert to one puts it back. A Windows \
+                    machine takes it, but WSL2 and Hyper-V don't start with it yet.
                     """))
         var nestedVirtualization: Bool?
 
@@ -494,13 +538,14 @@ extension VirtualMachineCommand {
         func validate() throws {
             guard
                 clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil
-                    || !sharing.share.isEmpty
+                    || rightCommand != nil || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
                     || memory != nil || network != nil || processorName != nil || !forward.isEmpty
                     || !unforward.isEmpty || disk != nil || record != nil || mute != nil || microphone != nil
                     || camera != nil || cameraDevice != nil
                     || keepAwake != nil || startAtLogin != nil || watchdog != nil || rosetta != nil
+                    || suspendWhenIdle != nil || noTimeLimit
                     || graphics3D != nil || secureBoot != nil || securityKey != nil || displays != nil
                     || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty || keep
             else { throw ValidationError("Name a setting to change, such as --cpus, --clipboard or --forward.") }
@@ -523,6 +568,7 @@ extension VirtualMachineCommand {
                     dragAndDrop.map { MachineSettingChange.dragAndDrop($0) },
                     appLaunchers.map { MachineSettingChange.appLaunchers($0) },
                     shortcuts.map { MachineSettingChange.shortcuts($0.profile) },
+                    rightCommand.map { MachineSettingChange.rightCommand($0.key) },
                     cpus.map { MachineSettingChange.cpuCount($0) },
                     memory.map { MachineSettingChange.memorySize($0.bytes) },
                     network.map {
@@ -538,6 +584,8 @@ extension VirtualMachineCommand {
                     keepAwake.map { MachineSettingChange.keepsMacAwake($0) },
                     startAtLogin.map { MachineSettingChange.startsAtLogin($0) },
                     watchdog.map { MachineSettingChange.watchdog($0) },
+                    suspendWhenIdle.map { MachineSettingChange.suspendsAfterIdle($0 == 0 ? nil : $0) },
+                    noTimeLimit ? MachineSettingChange.endTimeLimit : nil,
                     rosetta.map { MachineSettingChange.rosetta($0) },
                     graphics3D.map { MachineSettingChange.acceleratedGraphics($0) },
                     secureBoot.map { MachineSettingChange.secureBoot($0) },
@@ -603,6 +651,12 @@ extension VirtualMachineCommand {
             if let shortcuts {
                 lines.append("Shortcuts: \(VirtualMachineToolbox.describe(shortcuts.profile)).")
             }
+            if let rightCommand {
+                let key = info.configuration?.operatingSystem == .windows ? "Windows" : "Super"
+                lines.append(
+                    rightCommand.key == .windows
+                        ? "The right Command key is the \(key) key." : "The right Command key is as the left one.")
+            }
             if !sharing.share.isEmpty || !unshare.isEmpty {
                 lines.append(VirtualMachineToolbox.describeShares(info).description)
             }
@@ -646,6 +700,13 @@ extension VirtualMachineCommand {
             if watchdog != nil {
                 let watches = info.configuration.map { $0.watchdog == true } ?? (watchdog == true)
                 lines.append(VirtualMachineToolbox.describe(watchdog: watches))
+            }
+            if suspendWhenIdle != nil {
+                lines.append(
+                    VirtualMachineToolbox.describe(suspendsAfterIdle: info.configuration?.suspendsAfterIdle))
+            }
+            if noTimeLimit {
+                lines.append("No time limit: OSMates keeps it until you delete it.")
             }
             if rosetta != nil, let status = info.rosetta {
                 lines.append(

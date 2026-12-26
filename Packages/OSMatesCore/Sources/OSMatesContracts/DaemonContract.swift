@@ -120,7 +120,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // On the volume a creation would go on (ADR-0159).
     case storageEstimate(
         template: String, diskSize: UInt64, file: InstallationFileInfo?, imageURL: URL?, image: DiskImageInfo?,
-        volume: String?)
+        volume: String?, macOSVersion: MacOSVersion?)
     case cloneMachine(CloneRequest)
     // The person's, from the app or the command line (ADR-0161).
     case makeTemplate(machine: String)
@@ -628,6 +628,7 @@ public enum WorkerRequest: Codable, Equatable, Sendable {
     case suspend
     // Whether the machine can suspend now, for an update's plan (ADR-0093 point 6).
     case suspendRefusal
+    case use
     case forwards
     case openGuestStream(port: UInt16)
     // A device's view, under the id osmatesd gave it; the reply carries its socket (ADR-0174).
@@ -678,6 +679,7 @@ public enum WorkerReply: Codable, Equatable, Sendable {
     case snapshot(SnapshotTaken)
     case suspended(Suspension)
     case suspendRefusal(SuspendRefusal?)
+    case use(WorkerUse)
     case controlBegan(pausedByPerson: Bool)
     case forwards([ForwardStatus])
     case delivered(Bool)

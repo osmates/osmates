@@ -306,6 +306,25 @@ import Testing
         try await isGone(copy)
     }
 
+    // ADR-0289: the machine's limit and idle time stay its own, and the copy ends as every temporary one does.
+    @Test func theCopyOfAnAgentsLimitedMachineHasNoLimit() async throws {
+        let dev = try await machine("dev") {
+            $0.creator = "team:EXAMPLE123"
+            $0.suspendsAfterIdle = 30
+            $0.timeLimit = MachineTimeLimit(hours: 1)
+        }
+        let copy = try await runningCopy()
+
+        #expect(copy.creator == nil && copy.timeLimit == nil && copy.suspendsAfterIdle == nil)
+        #expect(await world.supervisor.machinesToWatch()?.map(\.id) == [dev.id])
+        #expect(try await !world.supervisor.reachTimeLimit(copy.id))
+        #expect(try await !world.supervisor.stopAtTimeLimit(copy.id))
+
+        _ = try await world.supervisor.change(.keep, of: "dev copy")
+        #expect(try await !world.supervisor.deleteAtTimeLimit(copy.id))
+        #expect(await world.store.configurations[copy.id]?.timeLimit == nil)
+    }
+
     // MARK: - Keep
 
     @Test func aKeptMachineStaysWhenItStops() async throws {

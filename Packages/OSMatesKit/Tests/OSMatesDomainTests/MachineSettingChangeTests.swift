@@ -154,6 +154,38 @@ import Testing
         #expect(ShortcutProfileError.notOnMacOS.description == "macOS machines get the Mac's keys as they are.")
     }
 
+    // ADR-0291: only the Windows key is written, and a macOS guest has no such choice.
+    @Test func theRightCommandAppliesToConfigurationAndSpec() throws {
+        var machine = Self.machine(.windows)
+        var spec = Self.spec(of: machine)
+        #expect(machine.rightCommand == nil && spec.rightCommand == nil, "nothing writes it at create")
+        let change = MachineSettingChange.rightCommand(.windows)
+
+        try change.validate(for: spec)
+        change.apply(to: &machine)
+        change.apply(to: &spec)
+
+        #expect(machine.rightCommand == .windows && spec.rightCommand == .windows)
+        #expect(Self.spec(of: machine).rightCommand == .windows, "the spec takes it from the configuration")
+        #expect(change.description == "right Command windows")
+        #expect(try MachineConfiguration.decode(try machine.encoded()).rightCommand == .windows)
+        try machine.validate()
+
+        MachineSettingChange.rightCommand(.shortcuts).apply(to: &machine)
+        MachineSettingChange.rightCommand(.shortcuts).apply(to: &spec)
+        #expect(machine.rightCommand == nil && spec.rightCommand == nil, "as a machine before it")
+    }
+
+    @Test func theRightCommandIsRefusedForMacOS() throws {
+        var machine = Self.machine(.macOS)
+        machine.display = DisplaySpec(width: 1920, height: 1200)
+        #expect(throws: ShortcutProfileError.notOnMacOS) {
+            try MachineSettingChange.rightCommand(.windows).validate(for: Self.spec(of: machine))
+        }
+        machine.rightCommand = .windows
+        #expect(throws: VirtualMachineSpecError.invalidShortcuts(.notOnMacOS)) { try machine.validate() }
+    }
+
     // A spec file may leave the system out; a macOS boot still runs macOS.
     @Test func aMacOSBootWithoutASystemRefusesShortcuts() throws {
         var machine = Self.machine(.macOS)

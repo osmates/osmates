@@ -69,6 +69,17 @@ import Testing
                 #expect(try store.load().isEmpty)
             }, load: { _ = try FileWatchdogRestartStore(file: $0).load() }),
         Store(
+            name: "time limits", path: "OSMates/\(MachineTimeLimit.record)",
+            keepsItsRecord: { file in
+                let store = FileTimeLimitStore(file: file)
+                #expect(try store.load() == TimeLimitCounts())
+                let counts = TimeLimitCounts(
+                    at: HostUptime(awake: .seconds(60), total: .seconds(90)),
+                    machines: [machine: TimeLimitCounts.Count(lived: .seconds(30), off: .seconds(5), isTold: true)])
+                try store.save(counts)
+                #expect(try store.load() == counts)
+            }, load: { _ = try FileTimeLimitStore(file: $0).load() }),
+        Store(
             name: "Remote's tokens", path: "Remote/tokens.json",
             keepsItsRecord: { file in
                 let store = FileRemoteStore(folder: file.deletingLastPathComponent())
@@ -145,6 +156,7 @@ import Testing
         let records = FilePermissionStore.defaultFile.deletingLastPathComponent()
         #expect(FileNetworkRecordStore.defaultFile.deletingLastPathComponent() == records)
         #expect(FileWatchdogRestartStore.defaultFile.deletingLastPathComponent() == records)
+        #expect(FileTimeLimitStore.defaultFile.deletingLastPathComponent() == records)
         #expect(FileCIRunnerStore.defaultFile.deletingLastPathComponent().deletingLastPathComponent() == records)
         #expect(FileShareWatchStore.defaultFolder.deletingLastPathComponent() == records)
     }

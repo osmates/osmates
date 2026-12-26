@@ -636,6 +636,60 @@ import Testing
         }
     }
 
+    // Never for a person's machine until it's chosen; the menu keeps a time `vm set` chose (ADR-0289).
+    @Test func setsWhenAnIdleMachineSuspends() async throws {
+        var machine = try await machine()
+        let model = try await model(machine)
+        #expect(model.suspendsAfterIdle == nil && model.idleChoices == IdleSuspend.offered)
+        #expect(model.idleSuspendRefusal() == nil && model.timeLimit == nil)
+
+        await model.setSuspendsAfterIdle(45)
+        #expect(model.suspendsAfterIdle == 45 && model.error(of: .suspendsAfterIdle) == nil)
+        #expect(model.idleChoices.contains(45) && model.idleChoices == model.idleChoices.sorted())
+        #expect(try await library.machine(named: machine.name).suspendsAfterIdle == 45)
+        await model.setSuspendsAfterIdle(nil)
+        #expect(try await library.machine(named: machine.name).suspendsAfterIdle == nil)
+
+        machine.isEphemeral = true
+        try await store.update(machine)
+        let temporary = try await self.model(machine)
+        #expect(temporary.idleSuspendRefusal() != nil)
+        await temporary.setSuspendsAfterIdle(30)
+        #expect(temporary.error(of: .suspendsAfterIdle) != nil && temporary.suspendsAfterIdle == nil)
+    }
+
+    @Test func endsAnAgentsTimeLimit() async throws {
+        var machine = try await machine()
+        machine.creator = "team:EXAMPLE123"
+        machine.timeLimit = MachineTimeLimit(hours: 48)
+        try await store.update(machine)
+        let model = try await model(machine)
+        #expect(model.timeLimit == MachineTimeLimit(hours: 48))
+
+        await model.keep()
+        #expect(model.timeLimit == nil && model.error(of: .timeLimit) == nil)
+        #expect(try await library.machine(named: machine.name).timeLimit == nil)
+    }
+
+    @Test func keepingATemporaryMachineWithALimitMakesItStay() async throws {
+        var machine = try await machine()
+        machine.creator = "team:EXAMPLE123"
+        machine.timeLimit = MachineTimeLimit(hours: 48)
+        machine.isEphemeral = true
+        try await store.update(machine)
+        let model = try await model(machine)
+        #expect(model.canKeep)
+
+        await model.keep()
+        #expect(model.error(of: .timeLimit) == nil)
+        let kept = try await library.machine(named: machine.name)
+        #expect(!kept.isEphemeral && kept.timeLimit == nil)
+
+        machine.owner = MachineOwner(processIdentifier: 4242, startedAt: Date(timeIntervalSince1970: 1_790_000_000))
+        try await store.update(machine)
+        #expect(try await !self.model(machine).canKeep, "it goes with the program that made it")
+    }
+
     // Recorded only, at any time, and never for a temporary machine (ADR-0158).
     @Test func setsTheWatchdog() async throws {
         let machine = try await machine()

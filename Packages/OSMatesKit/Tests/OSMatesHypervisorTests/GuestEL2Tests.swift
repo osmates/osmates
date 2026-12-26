@@ -141,6 +141,16 @@ import Testing
         #expect(GuestEL2.passedThrough[GuestEL2.encoding(ofSyndrome: cycles)] == nil, "PMCCNTR_EL0 still reads 0")
     }
 
+    @Test func reportsEL2AndNoSME() {
+        func reported(_ name: String, from value: UInt64) -> UInt64? {
+            GuestEL2.features.first { $0.name == name }.map { value & ~$0.mask | $0.value }
+        }
+        #expect(reported("ID_AA64PFR0_EL1", from: 0x1101_0000_1111_0011) == 0x1101_0000_1111_0111, "EL2, AArch64 only")
+        #expect(reported("ID_AA64PFR1_EL1", from: 0x0000_0002_0200_0001) == 0x0000_0002_0000_0001)
+        #expect(reported("ID_AA64SMFR0_EL1", from: 0x80F1_00FD_0000_0000) == 0)
+        #expect(GuestEL2.features.allSatisfy { $0.value & ~$0.mask == 0 })
+    }
+
     @Test func savesEveryEL2RegisterButTheTimersViewOfTheCount() {
         let names = GuestEL2.registers.map(\.name)
         #expect(Set(names).count == names.count)

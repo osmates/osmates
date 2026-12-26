@@ -389,6 +389,53 @@
                 "valueName": "ssh-key"
               },
               {
+                "abstract": "macOS: an official release to install instead of the newest, such as 26.6.2.",
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "27.3.1",
+                      "27.3",
+                      "27.2.1",
+                      "27.2",
+                      "27.0.1",
+                      "27.0",
+                      "26.6.2",
+                      "26.6.1",
+                      "26.6",
+                      "26.5.2",
+                      "26.5.1",
+                      "26.5",
+                      "26.4.1",
+                      "26.4",
+                      "26.3.2",
+                      "26.3.1",
+                      "26.3",
+                      "26.2",
+                      "26.1",
+                      "26.0.1",
+                      "26.0"
+                    ]
+                  }
+                },
+                "discussion": "Every release of macOS 26 and 27 that Apple has a restore image of. This Mac may need a software update for a newer one. One older than macOS 27 runs Setup Assistant in the machine's window.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "macos-version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "macos-version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
                 "abstract": "macOS: a restore image (IPSW) file to install instead of the newest one.",
                 "discussion": "One older than macOS 27, or any on a Mac older than macOS 27, runs Setup Assistant in the machine's window, which asks for the account.",
                 "isOptional": true,
@@ -791,8 +838,8 @@
                 "valueName": "network"
               },
               {
-                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
-                "discussion": "It needs a Mac with an M3 chip or later.",
+                "abstract": "Let a Linux machine run its own hypervisor, such as KVM. Default: off.",
+                "discussion": "It needs a Mac with an M3 chip or later. A Windows machine takes it, but WSL2 and Hyper-V don't start with it yet.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -811,8 +858,8 @@
                 "valueName": "nested-virtualization"
               },
               {
-                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
-                "discussion": "It needs a Mac with an M3 chip or later.",
+                "abstract": "Let a Linux machine run its own hypervisor, such as KVM. Default: off.",
+                "discussion": "It needs a Mac with an M3 chip or later. A Windows machine takes it, but WSL2 and Hyper-V don't start with it yet.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -930,7 +977,7 @@
               }
             ],
             "commandName": "create",
-            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --ipsw names one. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
+            "discussion": "With no options, makes a Debian 13 machine. `osmates vm images` lists the other systems and their defaults.\n\nWindows needs Microsoft's Windows 11 ISO for Arm in --iso, and a password from --password-stdin. macOS downloads Apple's newest restore image, tens of gigabytes, unless --macos-version names another release or --ipsw a file. From macOS 27 on, on a Mac with macOS 27 or later, it needs --password-stdin too, as a Linux desktop does. A Linux server takes one if you give it.\n\nControl-C deletes the unfinished machine and keeps the download. A creation that failed or stopped with osmatesd goes on with --resume, or goes with `osmates vm delete`. With --start, osmatesd starts the machine once it is made, also when osmatesd restarted during the creation.\n\nEach system's options: https://osmates.com/docs/create-machine\n\nExamples:\n$ osmates vm create dev --start\n$ osmates vm create \"Build Server\" --image ubuntu-26.04 --memory 8G\n$ osmates vm create web --share code=$HOME/src --forward 8080:80 --start\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin\n$ osmates vm create old --image macos --macos-version 26.6.2\n$ printf '%s\\n' \"$PASSWORD\" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -2130,7 +2177,7 @@
                   "to-mac",
                   "both"
                 ],
-                "discussion": "to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives the Mac what changes in the guest while its window is in front. Linux shares plain text only.",
+                "discussion": "to-guest gives the guest the Mac's content on Edit > Paste in the machine's window. to-mac gives the Mac what changes in the guest while its window is in front.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "option",
@@ -2251,6 +2298,30 @@
                 },
                 "shouldDisplay": true,
                 "valueName": "shortcuts"
+              },
+              {
+                "abstract": "What the right Command key is in a Windows or Linux guest: shortcuts or windows.",
+                "allValues": [
+                  "shortcuts",
+                  "windows"
+                ],
+                "discussion": "shortcuts, which new machines have, makes it the same as the left one. windows makes it the Windows or Super key, while the left one keeps the Mac Style shortcuts. With --shortcuts pc both are that key either way.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "right-command"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "right-command"
+                },
+                "shouldDisplay": true,
+                "valueName": "right-command"
               },
               {
                 "abstract": "A share's name and its folder on the Mac.",
@@ -2794,6 +2865,46 @@
                 "valueName": "no-watchdog"
               },
               {
+                "abstract": "Suspend the machine when nothing used it for this many minutes, 5 to 1440; 0 is never.",
+                "discussion": "Its open window, a command, a job, a copy, a connection through a forward or ssh, a recording and a view on another device are use. Work inside the guest that OSMates didn't start isn't. An agent's next call resumes the machine; you start it as any suspended one. A machine that can't be suspended goes on running, and `osmates vm events` says why. Machines agents make have 30 minutes unless the agent asks otherwise.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "suspend-when-idle"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "suspend-when-idle"
+                },
+                "shouldDisplay": true,
+                "valueName": "minutes"
+              },
+              {
+                "abstract": "Keep a machine an agent made with a time limit.",
+                "discussion": "OSMates turns such a machine off at its limit and deletes it a day later. Starting it, opening its window or changing any of its settings keeps it too.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-time-limit"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-time-limit"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-time-limit"
+              },
+              {
                 "abstract": "Run x86_64 Linux programs with Rosetta.",
                 "discussion": "It changes only while the machine is shut down.",
                 "isOptional": true,
@@ -2974,8 +3085,8 @@
                 "valueName": "count"
               },
               {
-                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM.",
-                "discussion": "It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's off on new machines. A snapshot with memory keeps it, and a revert to one puts it back.",
+                "abstract": "Let a Linux machine run its own hypervisor, such as KVM.",
+                "discussion": "It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's off on new machines. A snapshot with memory keeps it, and a revert to one puts it back. A Windows machine takes it, but WSL2 and Hyper-V don't start with it yet.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",
@@ -2994,8 +3105,8 @@
                 "valueName": "nested-virtualization"
               },
               {
-                "abstract": "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM.",
-                "discussion": "It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's off on new machines. A snapshot with memory keeps it, and a revert to one puts it back.",
+                "abstract": "Let a Linux machine run its own hypervisor, such as KVM.",
+                "discussion": "It changes only while the machine is shut down. It needs a Mac with an M3 chip or later, and it's off on new machines. A snapshot with memory keeps it, and a revert to one puts it back. A Windows machine takes it, but WSL2 and Hyper-V don't start with it yet.",
                 "isOptional": true,
                 "isRepeating": false,
                 "kind": "flag",

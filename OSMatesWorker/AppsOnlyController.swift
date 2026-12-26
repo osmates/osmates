@@ -42,6 +42,8 @@ final class AppsOnlyController {
     private var waitingFiles: [String: [OpenedFiles.Handed]] = [:]
     // Whether an app window was key when the machine window last heard, for the clipboard.
     private var toldKey = false
+    // What the hosts last heard of the right Command key.
+    private var toldRightCommand = false
     // The name in the question, for the alert when it failed.
     private var forceQuitName = ""
     // The screen the view took, by its UUID.
@@ -95,6 +97,7 @@ final class AppsOnlyController {
         cursor = AppsOnlyCursor(shapes: pointer.cursorShapes)
         desktop = AppsOnlyDesktop(
             machineName: model.name, style: model.shortcuts, makeView: { display.companion() }, keys: keys)
+        desktop.rightCommand = model.rightCommand
         frames.send = { [weak self] host, message, surface in self?.sessions[host]?.send(message, surface: surface) }
         frames.shown = { [weak self] width, height in
             self?.run { $0.displayShown(width: width, height: height, at: .now) }
@@ -222,7 +225,8 @@ final class AppsOnlyController {
         return AppsOnlyState.Conditions(
             offered: AppLaunchers.takes(model.spec), agentAnswers: agentAnswers,
             visibleFrame: Self.rect(chosen?.visibleFrame ?? .zero), scale: scale,
-            isFullScreen: machine?.isInFullScreen ?? false, style: model.shortcuts)
+            isFullScreen: machine?.isInFullScreen ?? false, style: model.shortcuts,
+            rightCommand: model.rightCommand)
     }
 
     private var scale: Int {
@@ -369,6 +373,7 @@ final class AppsOnlyController {
         withObservationTracking {
             _ = model.report
             _ = model.shortcuts
+            _ = model.rightCommand
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observeModel()
@@ -378,13 +383,28 @@ final class AppsOnlyController {
     }
 
     private func modelChanged() {
-        state.styleChanged(model.shortcuts)
+        state.styleChanged(model.shortcuts, rightCommand: model.rightCommand)
         desktop.style = model.shortcuts
+        desktop.rightCommand = model.rightCommand
+        tellRightCommand()
         let machineState = model.report.state
         if isOn, machineState != .running {
             machineEnded(machineState)
         }
         changed()
+    }
+
+    // A host keeps some of the Mac's shortcuts for its own menus, which the right Command's are not then.
+    private var rightCommandIsTheGuests: Bool {
+        model.shortcuts == .mac && model.rightCommand == .windows
+    }
+
+    private func tellRightCommand() {
+        guard toldRightCommand != rightCommandIsTheGuests else { return }
+        toldRightCommand = rightCommandIsTheGuests
+        for session in sessions.values {
+            session.send(.rightCommandIsTheGuests(rightCommandIsTheGuests))
+        }
     }
 
     private func followSystem() {
@@ -524,6 +544,7 @@ final class AppsOnlyController {
                 self?.received(message, from: .worker)
             }
             sessions[.worker] = session
+            session.send(.rightCommandIsTheGuests(rightCommandIsTheGuests))
             frames.add(.worker)
             return session
         } catch {
@@ -554,6 +575,7 @@ final class AppsOnlyController {
             earlier.end(reason: "Another copy of the app opened.")
         }
         sessions[host] = session
+        session.send(.rightCommandIsTheGuests(rightCommandIsTheGuests))
         frames.add(host)
         #if DEBUG
             appsOnlyCheck?.note("launcher session of \(session.app)")
@@ -574,10 +596,10 @@ final class AppsOnlyController {
     private func received(_ message: HostMessage, _ files: [FileHandle], from session: LauncherHostSession) {
         let host = Host.launcher(app: session.app)
         guard sessions[host] === session else { return }
-        if case .open(let opened) = message {
-            return take(files, opened, for: session.app)
-        }
         received(message, from: host)
+        if case .open(let opened) = message {
+            take(files, opened, for: session.app)
+        }
     }
 
     // An app with a launcher showed a window while its launcher is not running: osmatesd opens it without activating
@@ -620,6 +642,10 @@ final class AppsOnlyController {
     }
 
     func received(_ message: HostMessage, from host: Host) {
+        if message.isPersons {
+            let model = model
+            Task { await model.personActed() }
+        }
         switch message {
         case .hello, .open:
             break
@@ -711,6 +737,8 @@ final class AppsOnlyController {
     func forceQuit() {
         guard let target = forceQuitTarget, ForceQuitAlert.confirms(target.title) else { return }
         forceQuitName = target.title
+        let model = model
+        Task { await model.personActed() }
         run { $0.forceQuit(.worker, app: target.app, at: .now) }
     }
 

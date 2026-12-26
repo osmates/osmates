@@ -78,3 +78,5 @@ Apple's license does not allow redistributing restore images, and Apple publishe
   [ADR-0125](0125-macos-creation-applies-regional-settings.md): the
   account is named after the Mac's user, and the set-up also sets the language, region, time zone and
   keyboard.
+- Amended by [ADR-0292](0292-choose-the-macos-version.md) on 2026-12-27: the person can choose
+  another release of macOS than the newest, from a list OSMates ships.

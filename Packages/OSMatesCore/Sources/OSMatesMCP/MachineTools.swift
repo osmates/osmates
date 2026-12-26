@@ -319,6 +319,10 @@ extension VirtualMachineToolbox {
             }
             if let shortcuts = ShortcutProfile.effective(machine.shortcuts, for: machine.operatingSystem) {
                 lines.append("Shortcuts: \(host: describe(shortcuts)), for the person's keys in the window.")
+                if shortcuts == .mac, machine.rightCommand == .windows {
+                    let name = machine.operatingSystem == .windows ? "Windows" : "Super"
+                    lines.append("The right Command key is the \(host: name) key.")
+                }
             }
             lines.append(HostText(host: describe(machine.recording ?? .off)))
             lines.append(HostText(host: describe(keepsMacAwake: machine.keepsMacAwake == true)))
@@ -331,6 +335,7 @@ extension VirtualMachineToolbox {
             if machine.watchdog == true {
                 lines.append(HostText(host: describe(watchdog: true)))
             }
+            lines += describe(lifetimeOf: machine, timeLeft: info.timeLeft).map { HostText(host: $0) }
             if machine.hasAcceleratedGraphics {
                 lines.append(
                     HostText(
@@ -643,6 +648,42 @@ extension VirtualMachineToolbox {
             : "Doesn't restart when its guest agent stops answering."
     }
 
+    public static func describe(suspendsAfterIdle minutes: Int?) -> String {
+        guard let minutes else { return "Doesn't suspend by itself." }
+        return "Suspends after \(minutes) idle minutes; an agent's next call to it resumes it."
+    }
+
+    public static func describe(lifetimeOf machine: MachineDetails, timeLeft: Milliseconds?) -> [String] {
+        var lines = machine.suspendsAfterIdle.map { [describe(suspendsAfterIdle: $0)] } ?? []
+        guard let limit = machine.timeLimit else { return lines }
+        let hours = Wording.english.duration(limit.duration)
+        // Whole minutes, as osmatesd counts each minute.
+        let left = timeLeft.map { left in
+            left.duration < .seconds(60)
+                ? "under a minute" : Wording.english.duration(.seconds(left.duration.components.seconds / 60 * 60))
+        }
+        if limit.reachedAt == nil {
+            lines.append(
+                "Time limit: \(hours)" + (left.map { ", \($0) left" } ?? "")
+                    + ". It is turned off then, and deleted once this Mac was awake for 24 more hours, unless the "
+                    + "person used it.")
+        } else {
+            lines.append(
+                "Its time limit of \(hours) is over, and only the person starts it again."
+                    + (left.map { " It is deleted once this Mac was awake for \($0) more." } ?? ""))
+        }
+        return lines
+    }
+
+    private static func terms(_ arguments: [String: JSONValue]) throws -> AgentMachineTerms? {
+        let terms = AgentMachineTerms(
+            suspendsAfterIdle: arguments["idle_suspend_minutes"]?.intValue,
+            timeLimitHours: arguments["time_limit_hours"]?.intValue)
+        guard terms != AgentMachineTerms() else { return nil }
+        try terms.validate()
+        return terms
+    }
+
     // `vm info` and `vm_info` say it only when it is on; `vm set` says either. Only the person turns it on or answers
     // it (ADR-0199).
     public static func describe(securityKey: Bool) -> String {
@@ -787,7 +828,7 @@ extension VirtualMachineToolbox {
     // `vm info` and `vm_info` say it only when it is on; `vm set` says either (ADR-0205).
     public static func describe(nestedVirtualization: Bool) -> String {
         nestedVirtualization
-            ? "Nested virtualization: on; the guest can run its own hypervisor, such as KVM or Hyper-V."
+            ? "Nested virtualization: on; a Linux guest can run its own hypervisor, such as KVM."
             : "Nested virtualization: off."
     }
 
@@ -1567,7 +1608,14 @@ extension VirtualMachineToolbox {
         if let egress = arguments["egress"] {
             request.egress = try Self.policy(egress)
         }
+        request.agentTerms = try Self.terms(arguments)
         request.installationFileName = media?.name
+        if let text = arguments["macos_version"]?.stringValue {
+            guard let version = MacOSVersion(text) else {
+                throw ToolError("macos_version is a version such as 26.6.2, not \(text).")
+            }
+            request.macOSVersion = version
+        }
         request.password = arguments["password"]?.stringValue
         request.enablesRemoteLogin = arguments["remote_login"]?.boolValue ?? false
         // What the ISO or the Mac holds decides; osmatesd refuses a choice it lacks before anything is copied (ADR-0115,
@@ -1722,7 +1770,7 @@ extension VirtualMachineToolbox {
             name: try Self.string(arguments, "name"), isEphemeral: arguments["ephemeral"]?.boolValue ?? false,
             boundToSession: arguments["bind_to_session"]?.boolValue ?? false, clipboard: .off, preset: preset,
             keepsIdentifier: arguments["keep_identifier"]?.boolValue ?? false,
-            force: arguments["force"]?.boolValue ?? false)
+            force: arguments["force"]?.boolValue ?? false, agentTerms: try Self.terms(arguments))
         if let text = arguments["tpm"]?.stringValue {
             guard let choice = TPMChoice(rawValue: text) else { throw ToolError("tpm is copy or replace.") }
             request.tpm = choice
@@ -1757,6 +1805,7 @@ extension VirtualMachineToolbox {
             }
         }
         if clone.isEphemeral { notes.append("It is deleted when it stops.") }
+        notes += Self.describe(lifetimeOf: clone, timeLeft: nil)
         if clone.owner != nil { notes.append("It stops when this session ends.") }
         if let note = MacICloud.cloneNote(clone, forAgent: true) { notes.append(note) }
         if let forwards, !forwards.isEmpty {

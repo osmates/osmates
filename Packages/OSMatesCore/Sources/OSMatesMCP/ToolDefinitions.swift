@@ -55,6 +55,13 @@ extension VirtualMachineToolbox {
     private static let usbSerial = string("If two share the ID.")
     private static let queue = boolean(
         "Waits while two macOS machines run, Apple's limit; false refuses. Default true.")
+    // osmatesd says why one outside 5 to 1440 is refused (ADR-0289).
+    private static let idleSuspend = integer(
+        "Suspend after this many minutes without use, at least 5; 0 never. Default 30. The next call resumes it.",
+        0...IdleSuspend.minutes.upperBound)
+    private static let timeLimit = integer(
+        "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+        MachineTimeLimit.hours)
     private static let waitSeconds = integer("Seconds to wait before answering with a job; default 20.", 0...30)
     private static let coordinateSpace = string(
         "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot "
@@ -170,15 +177,15 @@ extension VirtualMachineToolbox {
             name: "vm_create", title: "Create a virtual machine",
             description: """
                 Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by \
-                https URL with checksum or by path, macos for the newest macOS this Mac runs or one from an IPSW file, \
-                or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), \
-                omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and \
-                need a password. Other images ending in -iso install from the distribution's official ISO; linux-iso is \
-                the person's to install by hand. Resources left out take the image's defaults. The first machine from \
-                an image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its \
-                account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it once \
-                made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or goes \
-                with vm_delete.
+                https URL with checksum or by path, macos for the newest macOS this Mac runs, another release or an \
+                IPSW file, or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), \
+                debian-13-desktop (Xfce), omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that \
+                sign in by themselves and need a password. Other images ending in -iso install from the distribution's \
+                official ISO; linux-iso is the person's to install by hand. Resources left out take the image's \
+                defaults. The first machine from an image downloads it; macos downloads tens of GB, installs for \
+                minutes and boots once to set up its account, agent, locale and U.S. keyboard; windows installs for \
+                about 20 minutes. start starts it once made, waiting for a place. An interrupted creation, which \
+                vm_list shows, goes on with resume or goes with vm_delete.
                 """,
             inputSchema: object(
                 [
@@ -193,19 +200,20 @@ extension VirtualMachineToolbox {
                         "type": "string", "maxLength": .number(Double(GuestUserData.maximumSize)),
                         "description": .string(
                             "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config "
-                                + "document, applied at the first boot with the account and agent OSMates sets up."),
+                                + "document, applied at the first boot beside OSMates' own."),
                     ],
                     "password": string(
                         "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for "
-                            + "windows, and for macos unless an IPSW older than macOS 27 is handed or the Mac is older "
-                            + "than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; "
-                            + "SSH takes keys only."),
+                            + "windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27."
+                            + " linux: hashed, never kept; required for a desktop; SSH takes keys only."),
                     "installation_media": string(
-                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its "
-                            + "copy. macos: an IPSW file instead of the newest macOS. With resume: the file again."),
+                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW "
+                            + "file instead of a download. With resume: the file again."),
+                    "macos_version": string(
+                        "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them."),
                     "edition": string(
                         "windows: pro (default), home, home-single-language, pro-workstations, pro-education, "
-                            + "education or enterprise; the last four install Pro and upgrade at its first sign-in."),
+                            + "education or enterprise; the last four upgrade Pro at its first sign-in."),
                     "product_key": string(
                         "windows: the user's product key, only when they give one; required for home."),
                     "language": string(
@@ -250,7 +258,9 @@ extension VirtualMachineToolbox {
                         [
                             "mode": string("Default open.", EgressMode.allCases.map(\.rawValue)),
                             "allow": strings("allowlist's rules, such as \"example.com\" or \"preset:packages\"."),
-                        ], required: ["mode"], description: "Its network access from its first boot."),
+                        ], required: ["mode"], description: "Its network access."),
+                    "idle_suspend_minutes": idleSuspend,
+                    "time_limit_hours": timeLimit,
                     "wait_seconds": waitSeconds,
                 ], required: ["name"]),
             annotations: annotations(readOnly: false, openWorld: true), supportsTasks: true),
@@ -315,6 +325,8 @@ extension VirtualMachineToolbox {
                         "The source's rules, or a sandbox's, under a narrower mode; default the source's network "
                             + "access, or a sandbox's.",
                         ["allowlist", "blocked"]),
+                    "idle_suspend_minutes": idleSuspend,
+                    "time_limit_hours": timeLimit,
                     "force": boolean("Go ahead even if it may stall Windows; default false."),
                     // tpmChoiceRequired says what each keeps, within tools/list's budget.
                     "tpm": string("For a Windows source.", TPMChoice.allCases.map(\.rawValue)),
@@ -627,8 +639,8 @@ extension VirtualMachineToolbox {
             description: """
                 Reads the clipboard of the user signed in at a running Windows, macOS or Linux machine's screen: \
                 text, the first 32 KiB of it with its full length; an image, scaled as screen_capture scales one; or \
-                the paths of files. A Linux machine's holds text only. It never reads the Mac's pasteboard, and \
-                withholds what was pasted from the Mac and what a program marked as concealed.
+                the paths of files. It never reads the Mac's pasteboard, and withholds what was pasted from the Mac \
+                and what a program marked as concealed.
                 """,
             inputSchema: object(
                 [
@@ -641,9 +653,8 @@ extension VirtualMachineToolbox {
             name: "vm_write_clipboard", title: "Write a virtual machine's clipboard",
             description: """
                 Puts text, a PNG image or both on the clipboard of the user signed in at a running Windows, macOS or \
-                Linux machine's screen, for a program there to paste; a Linux machine's takes text only. It never \
-                touches the Mac's pasteboard; whether the guest's clipboard is shared with the Mac is the person's \
-                setting.
+                Linux machine's screen, for a program there to paste. It never touches the Mac's pasteboard; \
+                whether the guest's clipboard is shared with the Mac is the person's setting.
                 """,
             inputSchema: object(
                 [

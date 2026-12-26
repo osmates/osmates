@@ -45,6 +45,8 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
     public var shares: [SharedFolder]?
     // A spec file may leave it out, which is Mac Style for a Windows or Linux guest (ADR-0054).
     public var shortcuts: ShortcutProfile?
+    // A spec file may leave it out, which is the same as the left Command (ADR-0291).
+    public var rightCommand: RightCommandKey?
     // The VM Generation ID the engine gives the guest; without one it has no generation device (ADR-0064).
     public var generation: MachineGeneration?
     // A spec file may leave it out, which is none (ADR-0084).
@@ -137,6 +139,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
         clipboard: ClipboardSharing? = nil,
         shares: [SharedFolder]? = nil,
         shortcuts: ShortcutProfile? = nil,
+        rightCommand: RightCommandKey? = nil,
         generation: MachineGeneration? = nil,
         forwards: [PortForward]? = nil,
         partitionGrowth: UInt64? = nil,
@@ -178,6 +181,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
         self.clipboard = clipboard
         self.shares = shares
         self.shortcuts = shortcuts
+        self.rightCommand = rightCommand
         self.generation = generation
         self.forwards = forwards
         self.partitionGrowth = partitionGrowth
@@ -272,7 +276,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
                 try CameraSettings.validate(device: device)
             }
         }
-        if shortcuts != nil {
+        if shortcuts != nil || rightCommand != nil {
             do {
                 try ShortcutProfile.validate(for: system)
             } catch let error as ShortcutProfileError {

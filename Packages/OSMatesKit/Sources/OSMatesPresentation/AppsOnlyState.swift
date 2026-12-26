@@ -62,10 +62,11 @@ public struct AppsOnlyState {
         public var scale: Int
         public var isFullScreen: Bool
         public var style: ShortcutProfile?
+        public var rightCommand: RightCommandKey
 
         public init(
             offered: Bool, agentAnswers: Bool, visibleFrame: MacRect, scale: Int, isFullScreen: Bool = false,
-            style: ShortcutProfile? = nil
+            style: ShortcutProfile? = nil, rightCommand: RightCommandKey = .shortcuts
         ) {
             self.offered = offered
             self.agentAnswers = agentAnswers
@@ -73,6 +74,7 @@ public struct AppsOnlyState {
             self.scale = scale
             self.isFullScreen = isFullScreen
             self.style = style
+            self.rightCommand = rightCommand
         }
     }
 

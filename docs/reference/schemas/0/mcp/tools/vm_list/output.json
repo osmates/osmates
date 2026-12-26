@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "AgentMachineTerms": {
+      "properties": {
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
+        "timeLimitHours": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ClipboardSharing": {
       "enum": [
         "off",
@@ -1212,6 +1223,9 @@
       ],
       "type": "object"
     },
+    "MacOSVersion": {
+      "type": "string"
+    },
     "MachineCreation": {
       "properties": {
         "failure": {
@@ -1268,6 +1282,9 @@
       "properties": {
         "acceleratedGraphics": {
           "type": "boolean"
+        },
+        "agentTerms": {
+          "$ref": "#/$defs/AgentMachineTerms"
         },
         "authorizedKeys": {
           "items": {
@@ -1334,6 +1351,9 @@
         },
         "locale": {
           "$ref": "#/$defs/LocaleChoices"
+        },
+        "macOSVersion": {
+          "$ref": "#/$defs/MacOSVersion"
         },
         "memorySize": {
           "minimum": 0,

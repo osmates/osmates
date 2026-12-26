@@ -2,7 +2,7 @@
 set -u
 export DEBIAN_FRONTEND=noninteractive
 console=/dev/hvc0
-packages='ubuntu-desktop-minimal wl-clipboard'
+packages='ubuntu-desktop-minimal'
 marker=/var/lib/osmates/desktop-installed
 status=/run/osmates-desktop-apt-status
 

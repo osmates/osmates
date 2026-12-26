@@ -73,6 +73,19 @@ import XPC
         }
     }
 
+    // One that began in the guest would end an agent's time limit (ADR-0289).
+    @Test func onlyWhatAPersonAsksForIsTheirs() {
+        let persons: [HostMessage] = [
+            .open([WireOpenedFile(isWritable: true)]), .forceQuit, .quitApp, .leave, .paste(WirePaste(text: "a")),
+        ]
+        let others: [HostMessage] = [
+            .hello(build: "b", app: "a", opened: false), .windows([]), .active(true), .act(window: 1, action: .focus),
+            .released(slot: 0, number: 1),
+        ]
+        #expect(persons.map(\.isPersons) == Array(repeating: true, count: persons.count))
+        #expect(others.map(\.isPersons) == Array(repeating: false, count: others.count))
+    }
+
     @Test func workerMessagesComeBackTheSame() throws {
         let messages: [WorkerMessage] = [
             .welcome(machineName: "Windows 11", appName: "Notepad"),
@@ -84,6 +97,7 @@ import XPC
             .cursor(Self.cursor()),
             .cursor(nil),
             .keySteps(serial: 4, menus: true),
+            .rightCommandIsTheGuests(true),
             .beep,
             .attention,
             .forceQuitFailed,

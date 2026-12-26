@@ -11,7 +11,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case disk
     case displaySize, retina, displayCount, highDynamicRange, acceleratedGraphics, appLaunchers
     case mute, microphone
-    case keepMacAwake, startAtLogin, watchdog
+    case keepMacAwake, startAtLogin, suspendWhenIdle, timeLimit, watchdog
     case connection, networkAccess, packageRegistries, gitHub, modelAPIs, allowedDestinations, identity, portForwards
     case listeningPorts
     case clipboard, dragAndDrop, sharedFolders
@@ -38,7 +38,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .disk: .storage
         case .displaySize, .retina, .displayCount, .highDynamicRange, .acceleratedGraphics, .appLaunchers: .display
         case .mute, .microphone: .sound
-        case .keepMacAwake, .startAtLogin, .watchdog: .power
+        case .keepMacAwake, .startAtLogin, .suspendWhenIdle, .timeLimit, .watchdog: .power
         case .connection, .networkAccess, .packageRegistries, .gitHub, .modelAPIs, .allowedDestinations, .identity,
             .portForwards, .listeningPorts:
             .network
@@ -85,6 +85,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .microphone: LocalizedStringResource("Microphone", bundle: Self.bundle)
         case .keepMacAwake: LocalizedStringResource("Keep This Mac Awake While It Runs", bundle: Self.bundle)
         case .startAtLogin: LocalizedStringResource("Start at Login", bundle: Self.bundle)
+        case .suspendWhenIdle: LocalizedStringResource("Suspend When Idle", bundle: Self.bundle)
+        case .timeLimit: LocalizedStringResource("Time Limit", bundle: Self.bundle)
         case .watchdog: LocalizedStringResource("Restart When Not Responding", bundle: Self.bundle)
         case .connection: LocalizedStringResource("Connection", bundle: Self.bundle)
         case .networkAccess: LocalizedStringResource("Network Access", bundle: Self.bundle)
@@ -265,6 +267,19 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("automatically", bundle: Self.bundle),
                 LocalizedStringResource("restart", bundle: Self.bundle),
             ]
+        case .suspendWhenIdle:
+            [
+                LocalizedStringResource("idle", bundle: Self.bundle),
+                LocalizedStringResource("automatically", bundle: Self.bundle),
+                LocalizedStringResource("energy", bundle: Self.bundle),
+                LocalizedStringResource("sleep", bundle: Self.bundle),
+            ]
+        case .timeLimit:
+            [
+                LocalizedStringResource("expires", bundle: Self.bundle),
+                LocalizedStringResource("delete", bundle: Self.bundle),
+                LocalizedStringResource("Keep This Machine", bundle: Self.bundle),
+            ]
         case .watchdog:
             [
                 LocalizedStringResource("watchdog", bundle: Self.bundle),
@@ -427,11 +442,11 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public func isShown(by model: MachineSettingsModel, screen: MachineSettingsHost.Screen?) -> Bool {
         let display = model.configuration?.display != nil
         return switch self {
-        case .name, .hostName, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .watchdog,
-            .connection,
-            .networkAccess, .identity, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
+        case .name, .hostName, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .suspendWhenIdle,
+            .watchdog, .connection, .networkAccess, .identity, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
             .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .permissions:
             true
+        case .timeLimit: model.timeLimit != nil
         case .portForwards, .listeningPorts: model.offersForwards
         case .processorName: model.processorName != nil
         case .firmware: model.firmware.isOffered

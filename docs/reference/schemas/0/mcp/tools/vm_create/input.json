@@ -49,12 +49,12 @@
       "type": "object"
     },
     "edition": {
-      "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education or enterprise; the last four install Pro and upgrade at its first sign-in.",
+      "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education or enterprise; the last four upgrade Pro at its first sign-in.",
       "type": "string"
     },
     "egress": {
       "additionalProperties": false,
-      "description": "Its network access from its first boot.",
+      "description": "Its network access.",
       "properties": {
         "allow": {
           "description": "allowlist's rules, such as \"example.com\" or \"preset:packages\".",
@@ -86,12 +86,18 @@
       ],
       "type": "string"
     },
+    "idle_suspend_minutes": {
+      "description": "Suspend after this many minutes without use, at least 5; 0 never. Default 30. The next call resumes it.",
+      "maximum": 1440,
+      "minimum": 0,
+      "type": "integer"
+    },
     "image": {
       "description": "A catalog image (default debian-13), the https URL of an arm64 Linux disk image (qcow2, RAW, xz or ASIF), or its absolute path on this Mac, which asks the person.",
       "type": "string"
     },
     "installation_media": {
-      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its copy. macos: an IPSW file instead of the newest macOS. With resume: the file again.",
+      "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64. macos: an IPSW file instead of a download. With resume: the file again.",
       "type": "string"
     },
     "keyboard": {
@@ -100,6 +106,10 @@
     },
     "language": {
       "description": "macos: languages, comma-separated, such as en-GB,fr, the first the menus'; default the Mac's. linux: one, such as de; default the Mac's. windows: a display language the ISO holds, such as de-DE; default the ISO's.",
+      "type": "string"
+    },
+    "macos_version": {
+      "description": "macos: a release instead of the newest, such as 26.6.2; a wrong one's error lists them.",
       "type": "string"
     },
     "memory_gib": {
@@ -113,7 +123,7 @@
       "type": "string"
     },
     "password": {
-      "description": "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for windows, and for macos unless an IPSW older than macOS 27 is handed or the Mac is older than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; SSH takes keys only.",
+      "description": "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for windows, and for macos unless macos_version, the IPSW or the Mac is older than macOS 27. linux: hashed, never kept; required for a desktop; SSH takes keys only.",
       "type": "string"
     },
     "product_key": {
@@ -136,12 +146,18 @@
       "description": "Default false.",
       "type": "boolean"
     },
+    "time_limit_hours": {
+      "description": "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+      "maximum": 720,
+      "minimum": 1,
+      "type": "integer"
+    },
     "time_zone": {
       "description": "An IANA time zone, such as Europe/Berlin, or for windows a Windows one; default the Mac's.",
       "type": "string"
     },
     "user_data": {
-      "description": "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config document, applied at the first boot with the account and agent OSMates sets up.",
+      "description": "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config document, applied at the first boot beside OSMates' own.",
       "maxLength": 1048576,
       "type": "string"
     },

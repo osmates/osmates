@@ -46,6 +46,15 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         }
     }
 
+    // A look at the guest's ports and a program let go need nothing of the machine: neither keeps it from its idle suspend
+    // nor resumes it, and a person's look ends no time limit (ADR-0289).
+    public var isUse: Bool {
+        switch self {
+        case .listeningPorts, .releaseProcess: false
+        default: true
+        }
+    }
+
     // Sent again, it does what it did the first time or what is left of it, so a follower asks again once a silent
     // agent answers. A signal is sent once (ADR-0071).
     public var isRepeatable: Bool {

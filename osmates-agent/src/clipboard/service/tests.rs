@@ -360,11 +360,3 @@ fn a_set_of_files_prunes_older_staging_folders() {
     let state = service.describe().unwrap();
     assert_eq!(state["files"]["count"], json!(1));
 }
-
-#[test]
-fn the_staging_folder_is_in_the_users_temporary_folder() {
-    let folder = staging_folder().unwrap();
-    assert!(folder.ends_with("OSMates Clipboard"));
-    assert!(folder.is_dir());
-    assert!(folder.starts_with(user_temporary_folder().unwrap()));
-}

@@ -163,6 +163,15 @@ public enum HostMessage: Codable, Hashable, Sendable {
     // Files the person opened with the launcher, whose descriptors ride beside the message in the same order
     // (ADR-0283).
     case open([WireOpenedFile])
+
+    // What no change in the guest brings about, so it is a person's use of the machine (ADR-0289). Clicks and keys count
+    // where they are routed.
+    public var isPersons: Bool {
+        switch self {
+        case .paste, .quitApp, .forceQuit, .leave, .open: true
+        case .hello, .windows, .active, .pointer, .key, .act, .released: false
+        }
+    }
 }
 
 public struct WireOpenedFile: Codable, Hashable, Sendable {
@@ -245,6 +254,8 @@ public enum WorkerMessage: Codable, Hashable, Sendable {
     case yield(to: Int32)
     case cursor(WireCursor?)
     case keySteps(serial: UInt64, menus: Bool)
+    // The right Command's combinations are the guest's, the host's own menus left out (ADR-0291).
+    case rightCommandIsTheGuests(Bool)
     case beep
     // Bounce the Dock tile once: the guest brought a window of this app forward while another Mac app is active.
     case attention

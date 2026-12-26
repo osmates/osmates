@@ -413,7 +413,7 @@ impl Record {
         Self::put_back(kept);
     }
 
-    // The text a group that still runs may take with it when it ends (ADR-0045).
+    // The copy a group that still runs may take with it when it ends (ADR-0290).
     #[cfg(target_os = "linux")]
     fn clipboard_to_keep(&self) -> Option<Kept> {
         if self.keeps_clipboard && self.group.runs() {

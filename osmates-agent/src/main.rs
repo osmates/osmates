@@ -1,7 +1,6 @@
 mod accessibility;
 mod app_windows;
 mod apps;
-#[cfg(any(windows, target_os = "macos", test))]
 mod archive;
 mod bitlocker;
 #[cfg(unix)]
@@ -73,7 +72,8 @@ use osmates_agent::{gitignore, protocol};
 // Without an argument it serves on vsock; `workspace changes <root>` lists a workspace's changes for the host
 // (ADR-0082), and `host` asks OSMates for the machine's snapshots, reverts and restarts (ADR-0131). In Linux, `rosetta`
 // registers Rosetta once for the boot unit (ADR-0134), and the agent runs `session x11|wayland` as the user at the
-// screen to read the accessibility tree over AT-SPI (ADR-0146), `session capture <interval>` to send the X server's
+// screen to read the accessibility tree over AT-SPI (ADR-0146), `session clipboard x11|wayland` for the clipboard
+// (ADR-0290), `session capture <interval>` to send the X server's
 // screen to a view, and `session display ...` to read and arrange the desktop's displays (ADR-0226); `capture console
 // <interval>` sends the text console's on standard input and output, as the root
 // agent does inline for the host (ADR-0174). In macOS, `setup` serves the host once on port 1024 as the
@@ -81,7 +81,7 @@ use osmates_agent::{gitignore, protocol};
 // accessibility tree, the clipboard and a view's capture (ADR-0174), and that helper runs `session trusted` to learn
 // whether a new process of its code is trusted (ADR-0081), and `session locale [--set]` to read and set the account's
 // languages, region and keyboard in a new process (ADR-0125); the host runs `archive` on the desktop for the
-// clipboard's files (ADR-0045).
+// clipboard's files, in Linux too (ADR-0045).
 #[cfg(unix)]
 fn main() -> ExitCode {
     #[cfg(feature = "build-variant")]
@@ -94,6 +94,10 @@ fn main() -> ExitCode {
         Some(Mode::Rosetta) => rosetta::run(),
         #[cfg(target_os = "linux")]
         Some(Mode::Session { wayland }) => ExitCode::from(helper::linux::serve_session(wayland)),
+        #[cfg(target_os = "linux")]
+        Some(Mode::Clipboard { wayland }) => {
+            ExitCode::from(clipboard::session::serve_session(wayland))
+        }
         #[cfg(target_os = "linux")]
         Some(Mode::Capture(interval)) => ExitCode::from(capture::x11::serve_session(interval)),
         #[cfg(target_os = "linux")]
@@ -115,7 +119,6 @@ fn main() -> ExitCode {
         Some(Mode::Host(rest)) => host::command::run(rest),
         #[cfg(target_os = "macos")]
         Some(Mode::Locale { set }) => ExitCode::from(helper::report_locale(set)),
-        #[cfg(target_os = "macos")]
         Some(Mode::Archive(rest)) => match archive::run(rest) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
@@ -148,6 +151,10 @@ enum Mode<'a> {
         wayland: bool,
     },
     #[cfg(target_os = "linux")]
+    Clipboard {
+        wayland: bool,
+    },
+    #[cfg(target_os = "linux")]
     Capture(&'a str),
     #[cfg(target_os = "linux")]
     Screencast(&'a str),
@@ -166,7 +173,6 @@ enum Mode<'a> {
     Locale {
         set: bool,
     },
-    #[cfg(target_os = "macos")]
     Archive(&'a [&'a str]),
     Workspace(&'a [&'a str]),
 }
@@ -181,6 +187,10 @@ fn mode<'a>(arguments: &'a [&'a str]) -> Option<Mode<'a>> {
         ["session", "x11"] => Some(Mode::Session { wayland: false }),
         #[cfg(target_os = "linux")]
         ["session", "wayland"] => Some(Mode::Session { wayland: true }),
+        #[cfg(target_os = "linux")]
+        ["session", "clipboard", "x11"] => Some(Mode::Clipboard { wayland: false }),
+        #[cfg(target_os = "linux")]
+        ["session", "clipboard", "wayland"] => Some(Mode::Clipboard { wayland: true }),
         #[cfg(target_os = "linux")]
         ["session", "capture", interval] => Some(Mode::Capture(interval)),
         #[cfg(target_os = "linux")]
@@ -200,7 +210,6 @@ fn mode<'a>(arguments: &'a [&'a str]) -> Option<Mode<'a>> {
         ["session", "locale"] => Some(Mode::Locale { set: false }),
         #[cfg(target_os = "macos")]
         ["session", "locale", "--set"] => Some(Mode::Locale { set: true }),
-        #[cfg(target_os = "macos")]
         ["archive", rest @ ..] => Some(Mode::Archive(rest)),
         ["workspace", rest @ ..] => Some(Mode::Workspace(rest)),
         _ => None,
@@ -210,7 +219,7 @@ fn mode<'a>(arguments: &'a [&'a str]) -> Option<Mode<'a>> {
 #[cfg(target_os = "macos")]
 const USAGE: &str = "osmates-agent [setup | session [trusted | locale [--set]] | archive ... | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
 #[cfg(all(unix, not(target_os = "macos")))]
-const USAGE: &str = "osmates-agent [rosetta | session <x11 | wayland | capture <interval> | screencast <interval> | display ...> | capture console <interval> | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
+const USAGE: &str = "osmates-agent [rosetta | session <x11 | wayland | clipboard <x11 | wayland> | capture <interval> | screencast <interval> | display ...> | capture console <interval> | archive ... | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
 
 #[cfg(unix)]
 fn serve() -> ExitCode {
@@ -394,12 +403,22 @@ mod tests {
                 mode(&["session", "wayland"]),
                 Some(Mode::Session { wayland: true })
             );
+            assert_eq!(
+                mode(&["session", "clipboard", "x11"]),
+                Some(Mode::Clipboard { wayland: false })
+            );
+            assert_eq!(
+                mode(&["session", "clipboard", "wayland"]),
+                Some(Mode::Clipboard { wayland: true })
+            );
         }
         #[cfg(not(target_os = "linux"))]
         {
             assert_eq!(mode(&["session", "x11"]), None);
             assert_eq!(mode(&["session", "wayland"]), None);
+            assert_eq!(mode(&["session", "clipboard", "x11"]), None);
         }
+        assert_eq!(mode(&["session", "clipboard"]), None);
         assert_eq!(mode(&["session", "mir"]), None);
         assert_eq!(mode(&["session", "x11", "now"]), None);
     }
@@ -434,13 +453,17 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn main_takes_host_verbs() {
+    fn main_takes_host_verbs_and_archive() {
         assert_eq!(mode(&["host", "status"]), Some(Mode::Host(&["status"])));
         assert_eq!(
             mode(&["host", "snapshot", "--name", "t1", "--json"]),
             Some(Mode::Host(&["snapshot", "--name", "t1", "--json"]))
         );
         assert_eq!(mode(&["host"]), Some(Mode::Host(&[])));
+        assert_eq!(
+            mode(&["archive", "extract", "/tmp/a"]),
+            Some(Mode::Archive(&["extract", "/tmp/a"]))
+        );
     }
 
     #[test]

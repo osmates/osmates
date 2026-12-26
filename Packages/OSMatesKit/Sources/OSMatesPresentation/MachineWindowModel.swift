@@ -180,6 +180,13 @@ public final class MachineWindowModel {
         return report.shortcuts ?? ShortcutProfile.effective(spec.shortcuts, for: spec.system)
     }
 
+    public var rightCommand: RightCommandKey {
+        if report.state.isFinal, let configuration = recorded?.configuration {
+            return configuration.rightCommand ?? .shortcuts
+        }
+        return report.rightCommand ?? spec.rightCommand ?? .shortcuts
+    }
+
     // Returns once the machine has stopped and its last report is in. A report supersedes what a change from here
     // said, as after the guest's own eject.
     public func follow() async {
@@ -368,6 +375,10 @@ public final class MachineWindowModel {
         _ = try await change(.shortcuts(profile))
     }
 
+    public func setRightCommand(_ key: RightCommandKey) async throws {
+        _ = try await change(.rightCommand(key))
+    }
+
     // While the machine runs its reports carry a change; once the run ended the window shows what osmatesd answers.
     private func change(_ setting: MachineSettingChange) async throws -> MachineInfo {
         let request = nextRecordRequest()
@@ -436,6 +447,11 @@ public final class MachineWindowModel {
     // from an agent that drives it (ADR-0077 point 9).
     public func personUsedWindow() async {
         await runner.personUsedWindow()
+    }
+
+    // A menu command or a click on the Dock icon, which takes nothing from an agent (ADR-0289).
+    public func personActed() async {
+        await runner.personActed()
     }
 
     // Take Control: the runner stops the agent's input before osmatesd hears of it (ADR-0085).

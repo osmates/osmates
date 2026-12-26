@@ -8,7 +8,7 @@ use osmates_agent::tree::walk::Accessibility;
 use super::desktop::start_through;
 use super::*;
 use crate::accessibility::walk_tests::{FakeSource, button, rect};
-use crate::clipboard::macos::tests::{Board, FakePasteboard, guest};
+use crate::clipboard::service::tests::{Board, FakePasteboard, guest};
 use crate::helper::macos::drags::Event;
 use crate::helper::macos::drags::tests::{FakeSurface, QUICK};
 use crate::local_folder::prepare;

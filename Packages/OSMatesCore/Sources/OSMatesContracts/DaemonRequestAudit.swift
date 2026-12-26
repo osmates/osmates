@@ -14,6 +14,8 @@ extension DaemonRequest {
         case none
     }
 
+    var isChange: Bool { kind == .change }
+
     private var kind: Kind {
         switch self {
         case .start, .stop, .requestShutDown, .suspendMachine, .pause, .resume, .changeSetting, .remountShares,
@@ -127,7 +129,7 @@ extension DaemonRequest {
         Mirror(reflecting: self).children.first?.label ?? String(describing: self)
     }
 
-    private var auditMachine: AuditMachine? {
+    var auditMachine: AuditMachine? {
         switch self {
         case .start(let spec): AuditMachine(id: spec.id, name: spec.name)
         case .stop(let id, _, _, _), .requestShutDown(let id), .pause(let id), .resume(let id), .screenshot(let id, _),

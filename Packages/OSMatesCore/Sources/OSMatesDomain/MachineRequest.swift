@@ -1,5 +1,41 @@
 import Foundation
 
+// What an agent asks of the machine it makes, which osmatesd reads from an agent's session only (ADR-0289).
+public struct AgentMachineTerms: Codable, Hashable, Sendable {
+    // Minutes, 0 for never; nil takes IdleSuspend.agentMinutes.
+    public var suspendsAfterIdle: Int?
+    public var timeLimitHours: Int?
+
+    public init(suspendsAfterIdle: Int? = nil, timeLimitHours: Int? = nil) {
+        self.suspendsAfterIdle = suspendsAfterIdle
+        self.timeLimitHours = timeLimitHours
+    }
+
+    public func validate(isEphemeral: Bool = false) throws {
+        if let suspendsAfterIdle, try IdleSuspend.setting(suspendsAfterIdle) != nil, isEphemeral {
+            throw ServiceError.invalidInput(FailureReason(IdleSuspend.temporaryRefusal))
+        }
+        if let timeLimitHours {
+            try MachineTimeLimit.validate(timeLimitHours)
+        }
+    }
+}
+
+extension MachineConfiguration {
+    // As the machine joins the library. Without a creator nothing applies, so no machine of a person's gets a limit.
+    public mutating func take(_ terms: AgentMachineTerms?) {
+        suspendsAfterIdle = nil
+        idleSuspension = nil
+        timeLimit = nil
+        guard creator != nil, let terms else { return }
+        if !isEphemeral {
+            let minutes = terms.suspendsAfterIdle ?? IdleSuspend.agentMinutes
+            suspendsAfterIdle = minutes == 0 ? nil : minutes
+        }
+        timeLimit = terms.timeLimitHours.map { MachineTimeLimit(hours: $0) }
+    }
+}
+
 public struct MachineRequest: Codable, Hashable, Sendable {
     // What people call the machine; its host name, nil for one osmatesd makes from the name (ADR-0235).
     public var name: String
@@ -62,9 +98,12 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     public var forwards: [PortForward]?
     public var network: NetworkChoice?
     public var nestedVirtualization: Bool?
+    // The release of macOS to install in place of the newest; nil is Apple's newest (ADR-0292).
+    public var macOSVersion: MacOSVersion?
     // osmatesd starts the machine once it joins the library, also with no client open; nil leaves it stopped
     // (ADR-0233).
     public var start: CreationStart?
+    public var agentTerms: AgentMachineTerms?
 
     public init(
         name: String,
@@ -100,7 +139,9 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         forwards: [PortForward]? = nil,
         network: NetworkChoice? = nil,
         nestedVirtualization: Bool? = nil,
-        start: CreationStart? = nil
+        macOSVersion: MacOSVersion? = nil,
+        start: CreationStart? = nil,
+        agentTerms: AgentMachineTerms? = nil
     ) {
         self.name = name
         self.hostName = hostName
@@ -135,13 +176,20 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         self.forwards = forwards
         self.network = network
         self.nestedVirtualization = nestedVirtualization
+        self.macOSVersion = macOSVersion
         self.start = start
+        self.agentTerms = agentTerms
     }
 
     // The settings a later change could make too, as those changes, which the new machine takes (ADR-0287).
     public var settings: [MachineSettingChange] {
         (shares ?? []).map { .share($0) } + (forwards ?? []).map { .forward($0) }
             + [network.map { .network($0) }, nestedVirtualization.map { .nestedVirtualization($0) }].compactMap(\.self)
+    }
+
+    // Nil for Apple's newest, and for a version the list lacks, which `problems` refuses.
+    public var macOSRelease: MacOSRelease? {
+        macOSVersion.flatMap(MacOSRelease.of)
     }
 
     // An engine the template does not run on keeps the template's, which `problems` refuses.
@@ -239,6 +287,7 @@ public struct CloneRequest: Codable, Hashable, Sendable {
     public var force: Bool
     // Required for a source with a TPM, which a template never has (ADR-0260 point 17).
     public var tpm: TPMChoice?
+    public var agentTerms: AgentMachineTerms?
 
     public init(
         source: String?, snapshot: String? = nil, name: String, hostName: String? = nil, isEphemeral: Bool = false,
@@ -247,8 +296,10 @@ public struct CloneRequest: Codable, Hashable, Sendable {
         creator: String? = nil,
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool? = nil, keepsIdentifier: Bool = false,
-        sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil
+        sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil,
+        agentTerms: AgentMachineTerms? = nil
     ) {
+        self.agentTerms = agentTerms
         self.tpm = tpm
         self.source = source
         self.snapshot = snapshot

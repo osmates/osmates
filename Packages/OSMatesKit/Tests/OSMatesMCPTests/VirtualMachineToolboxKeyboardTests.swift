@@ -90,11 +90,14 @@ extension VirtualMachineToolboxTests {
     }
 
     @Test func describeNamesTheShortcutsForWindowsAndLinuxOnly() {
-        func described(_ system: GuestOperatingSystem, _ shortcuts: ShortcutProfile?) -> String {
+        func described(
+            _ system: GuestOperatingSystem, _ shortcuts: ShortcutProfile?, _ right: RightCommandKey? = nil
+        ) -> String {
             var machine = MachineConfiguration(
                 name: "vm", operatingSystem: system, cpuCount: 2, memorySize: 4 << 30, diskSize: 64 << 30,
                 network: nil, account: GuestAccount(user: "me"))
             machine.shortcuts = shortcuts
+            machine.rightCommand = right
             let status = VirtualMachineStatus(id: machine.id, name: machine.name, state: .stopped)
             return VirtualMachineToolbox.describe(MachineInfo(status: status, configuration: machine)).description
         }
@@ -102,6 +105,10 @@ extension VirtualMachineToolboxTests {
         #expect(described(.windows, nil).contains("Shortcuts: Mac Style, for the person's keys in the window."))
         #expect(described(.linux, .pc).contains("Shortcuts: PC Style, for the person's keys in the window."))
         #expect(!described(.macOS, nil).contains("Shortcuts:"))
+        #expect(described(.windows, nil, .windows).contains("The right Command key is the Windows key."))
+        #expect(described(.linux, .mac, .windows).contains("The right Command key is the Super key."))
+        #expect(!described(.windows, nil).contains("right Command"))
+        #expect(!described(.windows, .pc, .windows).contains("right Command"), "both Command keys are, in PC Style")
     }
 
     @Test func inputActionsNameTheISOAndJISKeys() throws {

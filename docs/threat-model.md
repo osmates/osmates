@@ -134,7 +134,7 @@ side:
 | a launcher, `~/Applications/OSMates/<machine>/<app>.app` | the person; LaunchServices starts it from the Dock, Spotlight or the Apps view, or `osmatesd` from the worker's request, when its app's window shows ([ADR-0249](adr/0249-windows-apps-in-mac-windows.md)) | hardened runtime, Enhanced Security's runtime protections, signed ad hoc on the Mac by `osmatesd` from a copy of `OSMates App.app`, which links only system frameworks, `OSMatesSeamlessWire` and `OSMatesSeamlessHost`, never `OSMatesCore.framework` | the worker's messages: its app's windows' places and titles, IOSurfaces of the display, the guest's cursor, key answers; `osmatesd`'s answer | its app's Mac windows; the guest app runs on, and the worker shows its windows again when the launcher is opened | the person's account, and its one machine's display and input in the apps-only view, as the person's command line has them |
 | `osmates-remoted`, Remote's helper | the person; launchd runs it at its registration, with `osmatesd`'s, at each login, and on `osmatesd`'s wake while Local, This Network, the tailnet browser or Cloud Clients is on, or a funnel OSMates added waits to be removed, or with all off for an outgoing dial alone: a pairing, `osmates mcp --mac`, or what the app asks of another Mac | hardened runtime, Enhanced Security's runtime protections; no App Sandbox: a sandboxed build can't read the app it runs from outside `/Applications` | HTTP requests on port 7330 of 127.0.0.1 and ::1 from any program of the person's user, parsed by NIOHTTP1, then MCP's headers, bearer tokens and JSON-RPC bodies; `osmatesd`'s replies ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)); while This Network is on, TLS ClientHellos and client certificates from other computers on port 7331, then the [remote API](remote-protocol.md)'s HTTP requests and WebSocket frames ([ADR-0263](adr/0263-the-remote-apis-server.md)); another Mac's HTTP answers on the dials it makes ([ADR-0279](adr/0279-a-mac-is-a-client-of-another.md)); while the tailnet browser is on, TLS and HTTP requests from the person's tailnet on port 7332, WebAuthn data, push subscriptions, a signed-in page's view messages, and the output of Tailscale's own commands ([ADR-0174](adr/0174-remote-view-and-control.md)); while Cloud Clients are on, TLS and HTTP requests from anyone on the internet through the Funnel on 127.0.0.1:7333, OAuth forms, registrations, access tokens and MCP, and the client ID metadata documents it fetches ([ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md)) | the sessions of its clients, which `osmatesd` keeps 2 minutes for the next helper; the browsers' sign-ins; the authorization requests a page waits on | the person's account, the helper's keychain items (this Mac's device key and certificate, the Web Push key), and the requests of every token's, paired device's, passkey's and cloud client's sessions |
 | `bsdtar`, `ssh`, `diskutil`, `hdiutil` | the person | Apple's | a guest's tar for pulls, clipboard files and drags, a guest's sshd, ASIF images and ISOs | that pull, session or image | the person's account |
-| `osmates-agent` | root, or LocalSystem in Windows | none in the guest | the host's frames, the session helpers' frames, the login screen helper's frames, gitignore files, clipboard bitmaps, the host's tar for `archive extract`, local programs' requests for `osmates-agent host` ([ADR-0131](adr/0131-guest-initiated-snapshots-reverts-and-restarts.md)) | its service manager starts it again and the host retries ([ADR-0016](adr/0016-guest-agent.md) point 4) | root or LocalSystem in that guest |
+| `osmates-agent` | root, or LocalSystem in Windows | none in the guest | the host's frames, the session helpers' frames, the login screen helper's frames, gitignore files, clipboard bitmaps, a Linux desktop's clipboard types, lists of files and PNGs, the host's tar for `archive extract`, local programs' requests for `osmates-agent host` ([ADR-0131](adr/0131-guest-initiated-snapshots-reverts-and-restarts.md)) | its service manager starts it again and the host retries ([ADR-0016](adr/0016-guest-agent.md) point 4) | root or LocalSystem in that guest |
 | the session helper, OSMates Agent.app in macOS | the signed-in guest user | none in the guest | the agent's frames over a pipe or a socket only root writes | it starts again for the next request | that guest user |
 | the login screen's helper, Windows | LocalSystem, in the console session on the Winlogon desktop | none in the guest | the agent's frames over a pipe only LocalSystem opens, LogonUI's UI Automation properties and keyboard layout, the input desktop's name and the GPU's display mode, which it sets while Winlogon has the input ([ADR-0145](adr/0145-windows-login-waits-for-password-focus.md), [ADR-0190](adr/0190-display-modes-on-the-winlogon-desktop.md)) | it starts again for the next read or display change | LocalSystem in that guest |
 
@@ -425,7 +425,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   12). bsdtar takes no extended attribute, AppleDouble metadata, ACL or flag from the stream; a guest's files unpack in
   the system's item replacement folder on the destination's volume, are checked and planned against the destination
   through descriptors, and every item but a link is quarantined as a download before it takes its name; the
-  clipboard's and a drag's copies take only the listed names, plain, and replace nothing; the person's folders a copy
+  clipboard's and a drag's copies take only the listed names, plain, and replace nothing; a Linux guest's files are
+  copied from a share too, so no path it offers names a place on the Mac
+  ([ADR-0290](adr/0290-images-and-files-on-a-linux-clipboard.md)); the person's folders a copy
   merges into keep their modes and get no mark, and only a pull replaces their files and links of the same name; a
   copy to a volume without native extended attributes, or with a path past `PATH_MAX`, is refused before anything
   moves, and its staging folder goes at any depth without recursion
@@ -507,7 +509,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 ### Downloaded images and signatures
 
 - What crosses: cloud images and their checksum lists and signatures, Debian's InRelease, Packages and firmware
-  package, Apple's restore images.
+  package, Apple's restore images, the newest or a release from the list OSMates ships, whose addresses are Apple's
+  ([ADR-0292](adr/0292-choose-the-macos-version.md)).
 - Entry points: `OSMatesImages/OpenPGP.swift` (v4 RSA keys, SHA-256 to SHA-512), `DebianArchive.swift`,
   `OSMatesDomain/ImageChecksum.swift`; then the unpacker: `QCOW2Reader.swift`, `TarReader.swift`, `ByteSource.swift`
   (xz through Compression), `ImageUnpacker.swift`, `OSMatesDomain/EFIBootCheck.swift` (the loader and its file) and
@@ -1194,17 +1197,19 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 ### Inside the guest
 
 - What crosses: the host's frames to the agent, the session helper's frames, a workspace's gitignore files, clipboard
-  bitmaps that guest programs put on the clipboard, the tar the host sends for `archive extract`, and the replies of
+  bitmaps that guest programs put on the clipboard, the types, lists of files and PNGs a Linux desktop's programs
+  offer, the tar the host sends for `archive extract`, and the replies of
   the desktop's apps on the accessibility bus to the Linux session helper.
 - Entry points: `osmates-agent/src/protocol.rs` and `server.rs`; `vsock.rs`, which takes connections from the host's CID
   only; `serial.rs`, which opens the Windows COM port with share mode 0; `helper_wire.rs`, `logon_wire.rs` and
   `helper/windows.rs`, whose pipe takes the first instance, no remote client and the helper's process;
   `helper/linux.rs`, a socket pair the agent makes for the helper it starts, where nothing listens; `gitignore.rs` and
   `workspace.rs`; `clipboard_formats.rs`; `archive.rs`; in the Linux helper `tree/atspi/replies.rs`, through
-  `accessibility/linux.rs`. `protocol.rs`, `helper_wire.rs`, `logon_wire.rs`, `gitignore.rs`, `clipboard_formats.rs`,
-  `clipboard_limits.rs`, `host_request.rs`, `dns_wire.rs` and `tree/` are the crate's library, which the fuzz crate in
+  `accessibility/linux.rs`, and in its clipboard helper `selection.rs`, `selection/files.rs`, `selection/picture.rs`,
+  `selection/wayland.rs` and `selection/x11.rs`. `protocol.rs`, `helper_wire.rs`, `logon_wire.rs`, `gitignore.rs`, `clipboard_formats.rs`,
+  `clipboard_limits.rs`, `host_request.rs`, `dns_wire.rs`, `selection/` and `tree/` are the crate's library, which the fuzz crate in
   `osmates-agent/fuzz` reads.
-- Process: the agent, root or LocalSystem; the helper as the signed-in user; in Windows the login screen's helper as
+- Process: the agent, root or LocalSystem; the helpers as the signed-in user; in Windows the login screen's helper as
   LocalSystem on the Winlogon desktop, without a window, one read and one display change at a time
   ([ADR-0145](adr/0145-windows-login-waits-for-password-focus.md), [ADR-0190](adr/0190-display-modes-on-the-winlogon-desktop.md)).
 - A crash costs the agent's requests in flight; its service manager starts it again.
@@ -1320,6 +1325,13 @@ in an hour; the fourth time the machine stays stopped with one notice. Only the 
 for a temporary machine, and a clone does not take it
 ([ADR-0158](adr/0158-watchdog-restarts-unresponsive-machines.md)).
 
+A guest can keep its own machine from being suspended when idle, with a program that never ends, and can't have another
+one suspended. It has no say in an agent's time limit: the hours count on the Mac's clock in osmatesd's own record, and
+a guest that ignores the shutdown is turned off, a Windows at work on updates after 2 hours at most. Deletion depends on
+nothing a guest sends. It needs a limit set as an agent made the machine, no use by a person since, and every run
+accounted for by its worker, so a guest that crashes its worker only has its machine kept
+([ADR-0289](adr/0289-idle-suspend-and-time-limits.md)).
+
 A macOS guest lists its own updates to osmatesd. A label reaches softwareupdate's arguments only when it is printable,
 at most 128 bytes and never starts with `-`; titles are guest text; versions are checked numbers. A guest that lists
 fake updates gets at most one snapshot every 6 hours, which the policy's Keep bounds. Update macOS…, the person's
@@ -1426,6 +1438,9 @@ output, events, the trail or a log; a line of output that holds it is left out
 | A Wayland screen: the ScreenCast portal's answers, the PipeWire stream's format, buffers and damage, and the PipeWire helper's sizes, damage runs and pixels with their generations ([ADR-0246](adr/0246-wayland-screens-through-the-screencast-portal.md)) | `osmates-agent/src/capture/screencast.rs` (`Frames`), `capture/screencast/portal.rs`, `osmates-agent/linux/pipewire/osmates-agent-pipewire.c` | the desktop's portal and compositor, or another program of the user's in their place | the Linux session helper and `osmates-agent-pipewire`, as the signed-in user | the view | none: parsers that run as the account whose programs write their bytes; what they send crosses the capture connection and the worker's checks (`capture-frames`) |
 | A workspace's gitignore rules and the paths they match | `osmates-agent/src/gitignore.rs`, through `workspace.rs` | guest users' files in the workspace | the agent's `workspace changes` | that diff | `agent_gitignore` |
 | Clipboard bitmaps: a DIB's header, masks, color table and the rows GDI reads | `osmates-agent/src/clipboard_formats.rs`, through `clipboard/windows.rs` | guest programs, through the clipboard | the Windows session helper | that read | `agent_dib` |
+| A Linux desktop's lists of copied files, `text/uri-list` and `x-special/gnome-copied-files`, at most 16 MiB and 1001 entries ([ADR-0290](adr/0290-images-and-files-on-a-linux-clipboard.md)) | `osmates-agent/src/selection/files.rs` | guest programs, through the clipboard | the Linux clipboard helper, as the signed-in user | that read | `agent_clipboard_files` |
+| A Linux desktop's clipboard image, a PNG of at most 64 MiB, its size checked before it is decoded ([ADR-0290](adr/0290-images-and-files-on-a-linux-clipboard.md)) | `osmates-agent/src/selection/picture.rs`, the `png` crate | guest programs, through the clipboard | the Linux clipboard helper, as the signed-in user | that read | `agent_clipboard_png` |
+| The Wayland and X11 messages around a clipboard's bytes | `wayland-client` and `x11rb`, in `osmates-agent/src/selection/wayland.rs` and `selection/x11.rs` | the desktop's compositor or X server, and its programs | the Linux clipboard helper, as the signed-in user | the helper, which starts again at the next call | none: the crates' decoding into fixed types; at most 256 types, and each part cut at its limit and its deadline |
 | A VMX file and a config.plist beside a disk, an Apple backend's boot system, MacPlatform and drives, the VM.bundle layout, other disks, saved states and layers beside a disk, the folder's layout and state, and the survey's line | `OSMatesImages/VMXFile.swift`, `MachinePlist.swift`, `MachineImportSurvey.swift`, and `MachineImportReader`'s decoder in `osmatesd` | the person, another app's machine | `osmatesd --import-machine`, then `osmatesd` | one import | `machine-bundle` |
 | A Windows machine's variable store headers: the firmware volume, its block map, the store's and the fault-tolerant working block's | `OSMatesDomain/FirmwareVariableStore.swift` (`layout`) | the guest, through the firmware's variables | `osmatesd` | one firmware update | `variable-store-layout` |
 | A disk's GPT or MBR, FAT12, 16 and 32 directories and cluster chains, the arm64 loader's PE header and file, FAT long names, Windows Boot Manager and BitLocker sectors; at a Linux machine's cold start, its own disk's tables and an ESP's root, `\EFI` and folders of `\EFI` | `OSMatesDomain/EFIBootCheck.swift` (`check`, `loader`, `windowsBoot`, `holdsLoader`) | downloads, handed images, another app's machine, the guest's disk | `osmatesd --unpack-image`, `--import-machine`, `osmatesd` | one creation or import, or `osmatesd`'s requests in flight | `efi-boot-check` |
@@ -1500,7 +1515,6 @@ output, events, the trail or a log; a line of output that holds it is left out
 These input surfaces have no fuzz target. The list includes features not yet implemented.
 
 - **Installer ISOs**: autoinstall, kickstart and preseed data.
-- **Linux clipboard data**: X11 and Wayland clipboard data in the agent.
 - **Remote API formats**: pairing links in `OSMatesRemoteProtocol`, which no program of the Mac reads.
 
 ## Residual risks

@@ -17,7 +17,8 @@ import Foundation
 // machine's worker takes for its windows' titles, and a host name while it is shut down (ADR-0235). Whether a Windows
 // machine's apps get launchers at any time, which a running machine's worker follows (ADR-0249 point 15). Tags at any
 // time, on a template too (ADR-0284). A temporary machine becomes one the library keeps at any time, which a running
-// machine's worker takes for its window (ADR-0286).
+// machine's worker takes for its window (ADR-0286). When osmatesd suspends an idle machine at any time, and the end of
+// an agent's time limit (ADR-0289).
 public enum MachineSettingChange: Codable, Hashable, Sendable {
     // Either or both; nil keeps the one there is.
     case rename(name: String?, hostName: String?)
@@ -34,6 +35,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case shareReadOnly(name: String, readOnly: Bool)
     // How Command reaches a Windows or Linux guest from its window (ADR-0054).
     case shortcuts(ShortcutProfile)
+    // The right Command key as the Windows or Super key in Mac Style (ADR-0291).
+    case rightCommand(RightCommandKey)
     case cpuCount(Int)
     case memorySize(UInt64)
     // A fixed address on a shared or host-only network, which its record keeps (ADR-0148 point 8, amended); nil leaves
@@ -55,6 +58,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case keepsMacAwake(Bool)
     case startsAtLogin(Bool)
     case watchdog(Bool)
+    // Minutes; nil is never.
+    case suspendsAfterIdle(Int?)
+    // The person keeps a machine an agent made with a time limit; nothing sets one again.
+    case endTimeLimit
     case rosetta(Bool)
     case acceleratedGraphics(Bool)
     // A Windows machine's displays on the engine, while it is stopped (ADR-0188).
@@ -86,14 +93,14 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         switch self {
         case .rename(_, let hostName):
             hostName == nil ? .anyTime : .whileStopped
-        case .clipboard, .dragAndDrop, .appLaunchers, .share, .unshare, .shareReadOnly, .shortcuts, .forward,
-            .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress, .disc:
+        case .clipboard, .dragAndDrop, .appLaunchers, .share, .unshare, .shareReadOnly, .shortcuts, .rightCommand,
+            .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress, .disc:
             .live
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
             .whileStopped
-        case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .grantCredential, .revokeCredential,
-            .endCredential, .keep:
+        case .tags, .snapshotPolicy, .recording, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit,
+            .grantCredential, .revokeCredential, .endCredential, .keep:
             .anyTime
         }
     }
@@ -137,7 +144,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             guard (spec.shares ?? []).contains(where: { $0.name.lowercased() == name.lowercased() }) else {
                 throw SharedFolderError.noSuchShare(name)
             }
-        case .shortcuts:
+        case .shortcuts, .rightCommand:
             try ShortcutProfile.validate(for: spec.system)
         case .cpuCount(let count):
             try limits?.check(cpuCount: count)
@@ -166,7 +173,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             }
         case .watchdog(true):
             guard spec.guestSystem?.hasGuestAgent != false else { throw NoGuestAgentError.watchdog }
-        case .tags, .recording, .keepsMacAwake, .startsAtLogin, .watchdog:
+        case .suspendsAfterIdle(let minutes?):
+            _ = try IdleSuspend.setting(minutes)
+        case .tags, .recording, .keepsMacAwake, .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit:
             break
         case .mute, .microphone:
             guard spec.takesSound else { throw SoundError.notOnThisMachine }
@@ -235,6 +244,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .appLaunchers(let on): configuration.appLaunchers = on ? nil : false
         case .share, .unshare, .shareReadOnly: configuration.shares = applied(to: configuration.shares)
         case .shortcuts(let profile): configuration.shortcuts = profile
+        case .rightCommand(let key): configuration.rightCommand = Self.recorded(key)
         case .cpuCount(let count): configuration.cpuCount = count
         case .memorySize(let size): configuration.memorySize = size
         case .network(let choice, _, _): configuration.network = choice.attachment(keeping: configuration.network)
@@ -247,6 +257,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .keepsMacAwake(let on): configuration.keepsMacAwake = on ? true : nil
         case .startsAtLogin(let on): configuration.startsAtLogin = on ? true : nil
         case .watchdog(let on): configuration.watchdog = on ? true : nil
+        case .suspendsAfterIdle(let minutes): configuration.suspendsAfterIdle = minutes == 0 ? nil : minutes
+        case .endTimeLimit: configuration.timeLimit = nil
         case .rosetta(let on): configuration.rosetta = on ? true : nil
         // Only a choice that differs from the system's default is written, so Windows machines without one have 3D.
         case .acceleratedGraphics(let on):
@@ -259,6 +271,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .nestedVirtualization(let on): configuration.nestedVirtualization = on ? true : nil
         case .keep:
             configuration.isEphemeral = false
+            configuration.timeLimit = nil
             configuration.snapshotPolicy = .standard
         case .egress(let edit): configuration.egress = Self.recorded(edit.applied(to: configuration.egress ?? .open))
         // A library machine's one drive is drive 1.
@@ -304,6 +317,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .appLaunchers(let on): spec.appLaunchers = on ? nil : false
         case .share, .unshare, .shareReadOnly: spec.shares = applied(to: spec.shares ?? [])
         case .shortcuts(let profile): spec.shortcuts = profile
+        case .rightCommand(let key): spec.rightCommand = Self.recorded(key)
         case .forward, .unforward: spec.forwards = Self.recorded(applied(to: spec.forwards ?? []))
         case .mute, .microphone: spec.sound = applied(to: spec.sound)
         case .camera, .cameraDevice: spec.camera = applied(to: spec.camera)
@@ -316,8 +330,9 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         // A running machine with display ports takes it at once (ADR-0226).
         case .displayCount(let count): spec.displayCount = count == 1 ? nil : count
         case .rename, .tags, .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording,
-            .startsAtLogin, .watchdog, .rosetta, .acceleratedGraphics, .highDynamicRange, .secureBoot, .securityKey,
-            .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential, .keep:
+            .startsAtLogin, .watchdog, .suspendsAfterIdle, .endTimeLimit, .rosetta, .acceleratedGraphics,
+            .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization, .grantCredential, .revokeCredential,
+            .endCredential, .keep:
             break
         }
     }
@@ -369,6 +384,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
 
     private static func recorded(_ camera: CameraSettings?) -> CameraSettings? {
         camera == .off ? nil : camera
+    }
+
+    private static func recorded(_ key: RightCommandKey) -> RightCommandKey? {
+        key == .shortcuts ? nil : key
     }
 
     // config.json and the spec carry no empty list.
@@ -427,6 +446,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .unshare(let name): "unshare \(name)"
         case .shareReadOnly(let name, let readOnly): "share \(name) \(readOnly ? "read-only" : "writable")"
         case .shortcuts(let profile): "shortcuts \(profile.rawValue)"
+        case .rightCommand(let key): "right Command \(key.rawValue)"
         case .cpuCount(let count): "\(count) processors"
         case .memorySize(let size): "\(ResourceLimitsError.size(size)) of memory"
         case .network(let choice, let address, let interface):
@@ -444,6 +464,10 @@ extension MachineSettingChange: CustomStringConvertible {
         case .keepsMacAwake(let on): "keep the Mac awake \(on ? "on" : "off")"
         case .startsAtLogin(let on): "start at login \(on ? "on" : "off")"
         case .watchdog(let on): "watchdog \(on ? "on" : "off")"
+        case .suspendsAfterIdle(let minutes):
+            minutes.map { $0 == 0 ? "never suspend when idle" : "suspend after \($0) idle minutes" }
+                ?? "never suspend when idle"
+        case .endTimeLimit: "no time limit"
         case .rosetta(let on): "Rosetta \(on ? "on" : "off")"
         case .acceleratedGraphics(let on): "3D acceleration \(on ? "on" : "off")"
         case .displayCount(let count): count == 1 ? "1 display" : "\(count) displays"
@@ -585,6 +609,7 @@ public protocol ConfigurableMachine: ConfiguredMachine {
     var appLaunchers: Bool? { get set }
     var shares: [SharedFolder] { get set }
     var shortcuts: ShortcutProfile? { get set }
+    var rightCommand: RightCommandKey? { get set }
     var cpuCount: Int { get set }
     var memorySize: UInt64 { get set }
     var network: NetworkAttachment? { get set }
@@ -598,6 +623,8 @@ public protocol ConfigurableMachine: ConfiguredMachine {
     var keepsMacAwake: Bool? { get set }
     var startsAtLogin: Bool? { get set }
     var watchdog: Bool? { get set }
+    var suspendsAfterIdle: Int? { get set }
+    var timeLimit: MachineTimeLimit? { get set }
     var rosetta: Bool? { get set }
     var secureBoot: Bool? { get set }
     var securityKey: Bool? { get set }

@@ -82,6 +82,10 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case imageNotHTTPS
         case imageURLHasCredentials
         case imageURLNotForTemplate
+        // The release of macOS chosen (ADR-0292).
+        case macOSVersionNotForTemplate
+        case macOSVersionWithFile
+        case macOSVersionNotOffered(MacOSVersion)
         // Nil until osmatesd looked for a checksum file beside the image.
         case checksumRequired(offered: URL?)
         case checksumInvalid
@@ -271,6 +275,16 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
             words("The image's URL cannot hold a user name or password.")
         case .imageURLNotForTemplate:
             words("A URL and a checksum go with a Linux machine from a disk image's URL.")
+        case .macOSVersionNotForTemplate:
+            words("Only a macOS machine takes a version of macOS.")
+        case .macOSVersionWithFile:
+            words("Give a version of macOS or an IPSW file, not both.")
+        case .macOSVersionNotOffered(let version):
+            words(
+                """
+                OSMates has no macOS \(version.description). It has \
+                \(words.list(MacOSRelease.catalog.map(\.version.description))). For another one, use its IPSW file.
+                """)
         case .checksumRequired(let offered?):
             words(
                 """
@@ -464,7 +478,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
             words(
                 """
                 A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its \
-                IPSW or this Mac is older than macOS 27.
+                macOS or this Mac's is older than macOS 27.
                 """)
         case .machineRequired:
             words("Choose another app's machine folder, or its disk file.")
@@ -509,8 +523,8 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case .xcodeNeedsSetUp:
             words(
                 """
-                \(MachineTemplate.macOSXcodeID) needs an IPSW of macOS 27 or later, whose first boot makes the \
-                account and installs the guest agent that sets Xcode up.
+                \(MachineTemplate.macOSXcodeID) needs macOS 27 or later, whose first boot makes the account \
+                and installs the guest agent that sets Xcode up.
                 """)
         case .memoryLeavesTheMacLittle(let left):
             words(
@@ -582,10 +596,14 @@ extension MachineRequest {
         keyboardLayouts: [HostKeyboardLayout]? = nil, accountRefusal: MacAccountRefusal? = nil
     ) -> [MachineRequestProblem] {
         var problems: [MachineRequestProblem] = []
+        let known = restoreImage
+        let restoreImage = restoreImage ?? macOSRelease?.restoreImage
         if let engine, !template.engines.contains(engine) {
             problems.append(MachineRequestProblem(.engine, .engineNotForTemplate(engine)))
         }
         let template = self.template(from: template)
+        // First, as the version decides whether a password is asked for.
+        problems += macOSVersionProblems(template: template, restoreImage: known, host: host.macOS)
         if acceleratedGraphics == true, template.system == .linux {
             if !template.engine.has(.acceleratedGraphics, for: template.system) {
                 problems.append(MachineRequestProblem(.engine, .engineLacks(.acceleratedGraphics)))
@@ -687,7 +705,8 @@ extension MachineRequest {
             if !host.macOS.has(.macGuestProvisioning) {
                 problems.append(MachineRequestProblem(.xcode, .needsMacOS(.macGuestProvisioning)))
             } else if restoreImage?.providesAccount(on: host.macOS) == false {
-                problems.append(MachineRequestProblem(.installationFile, .xcodeNeedsSetUp))
+                problems.append(
+                    MachineRequestProblem(macOSVersion == nil ? .installationFile : .image, .xcodeNeedsSetUp))
             }
         }
         if let imageSize, imageSize > diskSize {
@@ -823,6 +842,23 @@ extension MachineRequest {
         }
         guard let checksum else { return [MachineRequestProblem(.image, .checksumRequired(offered: nil))] }
         return checksum.isWellFormed ? [] : [MachineRequestProblem(.image, .checksumInvalid)]
+    }
+
+    // A release of macOS from OSMates' list, on a Mac that installs it. A creation that holds its image goes on after
+    // an update of OSMates drops the release (ADR-0292).
+    private func macOSVersionProblems(
+        template: MachineTemplate, restoreImage: RestoreImage?, host: HostMacOS
+    ) -> [MachineRequestProblem] {
+        guard let macOSVersion else { return [] }
+        guard template.source == .restoreImage else {
+            return [MachineRequestProblem(.image, .macOSVersionNotForTemplate)]
+        }
+        guard installationFileName == nil else { return [MachineRequestProblem(.image, .macOSVersionWithFile)] }
+        guard let image = restoreImage ?? macOSRelease?.restoreImage else {
+            return [MachineRequestProblem(.image, .macOSVersionNotOffered(macOSVersion))]
+        }
+        guard image.problem(on: host) != nil else { return [] }
+        return [MachineRequestProblem(.image, .needsMacOS(.macOS27Guests))]
     }
 
     // A machine's disk is at least its image's size, in whole MiB.

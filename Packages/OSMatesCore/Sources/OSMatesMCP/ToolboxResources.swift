@@ -202,9 +202,9 @@ extension VirtualMachineToolbox {
         - A guest short of room: `vm_stop` the machine, `vm_grow_disk` it to a larger size, and `vm_start` it; the \
         guest grows its system volume at that start. Until it has, `vm_info` shows the growth and why it waits; \
         `vm_events` says when the volume grew. A disk never shrinks, and a snapshot keeps the size it was taken with.
-        - Nested virtualization, which lets a Windows or Linux machine run WSL2, Hyper-V or KVM, is the person's \
-        setting on a Mac with an M3 chip or later; no tool turns it on, and `vm_info` says when it is on. Apple offers \
-        none for macOS machines.
+        - Nested virtualization, which lets a Linux machine run KVM, is the person's setting on a Mac with an M3 chip or \
+        later; no tool turns it on, and `vm_info` says when it is on. WSL2 and Hyper-V don't start in a Windows machine \
+        even with it. Apple offers none for macOS machines.
         - Work on a copy when you may break things: `vm_clone` (with `ephemeral` and `bind_to_session` it disappears \
         when it stops or this session ends), or `vm_run` to run one command in a throwaway clone and collect files. \
         A template `vm_list` names never starts or changes: clone it. Without `source` both clone the template for \
@@ -292,8 +292,8 @@ extension VirtualMachineToolbox {
 
         ## The guest's clipboard
         - `vm_read_clipboard` reads the clipboard of the user at a Windows, macOS or Linux guest's screen: text, an \
-        image or the paths of files, and on Linux text only. `vm_write_clipboard` puts text or a PNG there for a \
-        program in the guest to paste, and on Linux text only.
+        image or the paths of files. `vm_write_clipboard` puts text or a PNG there for a program in the guest to \
+        paste.
         - Neither touches the Mac's pasteboard. Whether a machine's clipboard is shared with the Mac is the person's \
         setting, and what the person pasted from the Mac is withheld from you.
 

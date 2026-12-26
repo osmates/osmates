@@ -69,6 +69,19 @@ extension VirtualMachineRunnerTests {
         await run.value
     }
 
+    @Test func pauseReturnsOnceTheRunLoopsReportOfItIsAnswered() async throws {
+        let (runner, machine, run, coordinator) = try await displayMachine()
+        coordinator.reportDelay = .milliseconds(300)
+        machine.emit(.paused(.person))
+        try await eventually { coordinator.reports.last?.pauseReason == .person }
+
+        try await runner.pause()
+
+        #expect(coordinator.answeredReports.last?.pauseReason == .person)
+        machine.finish(with: .stopped)
+        await run.value
+    }
+
     // Every caller's session ended with the daemon; the window's keys are the person's, which the router lets go.
     @Test func letsGoOfCallersKeysAndButtonsWhenOsmatesdGoesAway() async throws {
         let (runner, machine, run, _) = try await displayMachine()

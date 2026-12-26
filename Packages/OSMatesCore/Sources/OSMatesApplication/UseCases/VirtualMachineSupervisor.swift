@@ -320,6 +320,7 @@ public actor VirtualMachineSupervisor {
     let timing: Timing
     private let clockNow: @Sendable () -> SuspendingClock.Instant
     var records: [VirtualMachineID: Record] = [:]
+    var uses = MachineUses()
     var events: [VirtualMachineEvent] = []
     private var lastSequence: UInt64 = 0
     // What goes one at a time for a machine, with what waits its turn: its setting changes and starts, so that a start
@@ -953,8 +954,10 @@ public actor VirtualMachineSupervisor {
     // The machine takes no other work from here: a stop under way ends first, forced past ADR-0049's old bound as any
     // stop that throws the disk away (ADR-0060), then its worker, and it goes only if nothing started it meanwhile. A
     // cancelled job's delete stops waiting for the stop and leaves the machine. `onlyIfEphemeral`: one kept since
-    // `machine` was read stays (ADR-0286).
-    func remove(_ machine: MachineConfiguration, onlyIfEphemeral: Bool = false) async throws {
+    // `machine` was read stays (ADR-0286). `check` throws to keep it, last of all.
+    func remove(
+        _ machine: MachineConfiguration, onlyIfEphemeral: Bool = false, check: () async throws -> Void = {}
+    ) async throws {
         await endStartWait(of: machine.id, because: .cancelled)
         let isStopping = records[machine.id]?.status.state == .stopping
         if isActive(machine.id), !isStopping {
@@ -978,6 +981,7 @@ public actor VirtualMachineSupervisor {
         if isActive(machine.id) {
             throw ServiceError.machineRunning(machine.name)
         }
+        try await check()
         try await library.delete(machine)
         await launchers?.machineDeleted(machine.id, name: machine.name)
         await discardRenderCaches(of: machine.id, deleted: true)
@@ -1131,6 +1135,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             spec.discController = spec.hasFrameworkUSBController
         }
+        try await markRun(of: spec.id)
         // Before the record: a start that can't have its TPM's key fails as asked, with nothing to undo.
         let tpmSeal = try await tpmSeal(of: spec)
         if isActive(spec.id) {
@@ -1145,6 +1150,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             spec: spec, status: status, lock: lock, installation: installation, opensWindow: opensWindow,
             startNote: startNote, savedFirst: savedFirst, afterUpdate: afterUpdate, rosettaAtStart: rosettaAtStart,
             startsFromDisc: startsFromDisc, tpmSeal: tpmSeal, diskChanges: diskChanges)
+        noteUse(of: spec.id)
         append(.state(.starting, detail: nil), for: spec.id, name: spec.name)
         if let rosettaAtStart, rosettaAtStart != .installed {
             append(.rosettaUnavailable(rosettaAtStart), for: spec.id, name: spec.name)
@@ -1457,7 +1463,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         }
     }
 
-    private func isWorkingOnWorkspace(_ id: VirtualMachineID) -> Bool {
+    func isWorkingOnWorkspace(_ id: VirtualMachineID) -> Bool {
         workspaceWork[id] != nil
     }
 
@@ -1705,6 +1711,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             let volume = await library.volume(of: configuration)
             info.volume = volume?.name
+            info.timeLeft =
+                configuration.timeLimit == nil ? nil : uses.timeLeft[configuration.id].map(Milliseconds.init)
             info.bundle = library.bundle(of: configuration).url.path
             if includingSpace {
                 info.space = await library.space(of: configuration)
@@ -2547,6 +2555,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
                 "\(record.status.name) is \(record.status.state.rawValue)"
                     + (record.status.detail.map { ": \($0)" } ?? "."))
         }
+        if request.isUse { beginCall(to: id) }
+        defer { if request.isUse { endCall(to: id) } }
         let control = try await startedMachine(id, allowingPaused: request.continuesAProcess)
         let sent = await withCredentials(request, in: id)
         let reply: GuestReply

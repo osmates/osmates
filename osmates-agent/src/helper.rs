@@ -29,7 +29,7 @@ fn failed(message: String) -> crate::protocol::RpcError {
 }
 
 #[cfg(unix)]
-fn write_frame(
+pub(crate) fn write_frame(
     stream: &mut std::os::unix::net::UnixStream,
     json: &[u8],
     data: &[u8],

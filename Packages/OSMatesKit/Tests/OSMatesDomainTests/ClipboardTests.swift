@@ -34,30 +34,22 @@ import Testing
         #expect(throws: ClipboardError.notOnThisGuest(nil)) { try ClipboardSharing.both.validate(for: nil) }
     }
 
-    // Linux's agent shares plain text only: the rest is left out with its reason, both ways.
-    @Test func linuxCarriesTextOnly() throws {
-        let image = try ClipboardImage(png: Self.png(width: 2, height: 2))
-        let (content, leftOut) = ClipboardContent(text: "a\nb", image: image).fitting(for: .linux)
-        #expect(content == ClipboardContent(text: "a\nb"))
-        #expect(leftOut == [ClipboardLeftOut(.image, ClipboardError.textOnly(.image))])
+    // Linux takes what Windows and macOS take, and keeps its line ends.
+    @Test func linuxCarriesTextImagesAndFiles() throws {
+        let content = ClipboardContent(text: "a\nb", image: try ClipboardImage(png: Self.png(width: 2, height: 2)))
+        #expect(content.fitting(for: .linux).content == content && content.fitting(for: .linux).leftOut.isEmpty)
         let files = ClipboardContent(text: "a.txt", files: ["/a.txt"]).fitting(for: .linux)
-        #expect(files.content.isEmpty && files.leftOut.map(\.part) == [.files])
-        #expect(ClipboardContent(text: "a", image: image).fitting(for: .windows).leftOut.isEmpty)
+        #expect(files.content == ClipboardContent(files: ["/a.txt"]) && files.leftOut.isEmpty)
         #expect(ClipboardText.forGuest("a\nb", system: .linux) == "a\nb")
         #expect(ClipboardText.forMac("a\r\nb", system: .linux) == "a\r\nb")
+    }
 
-        let digest = String(repeating: "a", count: 64)
-        let state = GuestClipboardState(
-            sequence: 1, origin: .guest, user: "me", folder: "/home/me", text: .init(bytes: 1, digest: digest),
-            image: .init(width: 2, height: 2, digest: digest), files: .init(count: 1, bytes: 1, digest: digest))
-        #expect(state.fitting(for: .windows).parts == [.text, .image, .files])
-        let linux = state.fitting(for: .linux)
-        #expect(linux.parts == [.text])
-        #expect(
-            linux.leftOut == [
-                ClipboardLeftOut(.image, ClipboardError.textOnly(.image)),
-                ClipboardLeftOut(.files, ClipboardError.textOnly(.files)),
-            ])
+    // A Mac with OSMates 0.9 still says it of a Linux guest's image.
+    @Test func readsWhatAnOlderMacLeftOut() throws {
+        let leftOut = ClipboardLeftOut(.image, ClipboardError.textOnly(.image))
+        let read = try JSONDecoder().decode(ClipboardLeftOut.self, from: JSONEncoder().encode(leftOut))
+        #expect(read == leftOut)
+        #expect(read.reason.description.hasPrefix("Linux guests share only plain text"))
     }
 
     // ⌘V is the Mac's while the setting carries to the guest and its agent has not said it cannot share.
@@ -65,7 +57,7 @@ import Testing
         #expect(ClipboardStatus(sharing: .both, channel: .ready(user: "me")).takesMacPaste)
         #expect(ClipboardStatus(sharing: .toGuest, channel: .waitingForSignIn).takesMacPaste)
         #expect(!ClipboardStatus(sharing: .toMac, channel: .ready(user: "me")).takesMacPaste)
-        #expect(!ClipboardStatus(sharing: .both, channel: .unavailable("xclip is not installed")).takesMacPaste)
+        #expect(!ClipboardStatus(sharing: .both, channel: .unavailable("no clipboard")).takesMacPaste)
     }
 
     @Test(arguments: [("a\nb", "a\r\nb"), ("a\rb", "a\rb"), ("\n\n", "\r\n\r\n"), ("ü\n", "ü\r\n"), ("", "")])

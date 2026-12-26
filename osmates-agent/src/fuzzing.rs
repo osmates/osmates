@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 pub mod atspi;
+pub mod clipboard;
 
 use crate::clipboard_formats::{self, DibLayout};
 use crate::clipboard_limits::{MAX_PIXELS, MAX_STAGE};
@@ -20,7 +21,7 @@ use crate::protocol::{self, MAX_MESSAGE};
 
 pub type Target = fn(&[u8]);
 
-pub const TARGETS: [(&str, Target); 9] = [
+pub const TARGETS: [(&str, Target); 11] = [
     ("agent_frame", frame),
     ("agent_helper_wire", helper_wire),
     ("agent_gitignore", gitignore),
@@ -30,6 +31,8 @@ pub const TARGETS: [(&str, Target); 9] = [
     ("agent_input", input),
     ("agent_dns", dns),
     ("agent_display_layout", display_layout),
+    ("agent_clipboard_files", clipboard::lists),
+    ("agent_clipboard_png", clipboard::png),
 ];
 
 // What each desktop's tool says of its outputs, and an EDID, as the agent reads them: the first byte picks the reader.
@@ -973,6 +976,7 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
     ];
     seeds.extend(requests);
     seeds.extend(atspi::seeds());
+    seeds.extend(clipboard::seeds());
 
     let typed = events(&[
         (EV_KEY, 42, 1),

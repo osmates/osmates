@@ -49,7 +49,7 @@ What the platform gives:
 2. **Packages on the cloud image.** The desktop is packages installed on the cloud image, not an official desktop
    image or an installer: the cloud image already brings cloud-init, OSMates' account, keys and agent, the cache, and
    the same creation. Ubuntu and Fedora get no desktop in the catalog; any desktop stays possible through user-data.
-3. **Xfce's set.** `xfce4 xfce4-terminal lightdm at-spi2-core dbus-user-session firefox-esr xclip`, with Debian's
+3. **Xfce's set.** `xfce4 xfce4-terminal lightdm at-spi2-core dbus-user-session firefox-esr`, with Debian's
    recommends (Xorg, LightDM's GTK greeter, icons, notifications). An APT pin at priority -1 in
    `/etc/apt/preferences.d/osmates-desktop` keeps out `light-locker`, `xfce4-screensaver`, `xscreensaver` and
    `mate-screensaver`, the lockers `xfce4-session` recommends.
@@ -247,3 +247,5 @@ What the platform gives:
   cloud image gets a desktop in the catalog, `ubuntu-26.04-desktop`, GNOME on Wayland under GDM through this decision's
   creation and set-up, and `LinuxDesktop` names its desktop as `xfce` or `gnome` and carries its measured set-up time.
   GNOME on Ubuntu is a product row made from the catalog, and its user-data fixture goes.
+- Point 3 is amended by [ADR-0290](0290-images-and-files-on-a-linux-clipboard.md) on 2026-12-26: `xclip` is no longer
+  installed.

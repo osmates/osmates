@@ -168,18 +168,18 @@ final class VirtualCPU: @unchecked Sendable {
         }
     }
 
-    // The ID registers without SME, the GIC's hypervisor interface as created, and the watch on the virtual timer
+    // The ID registers with EL2 and without SME, the GIC's hypervisor interface as created, and the watch on the virtual timer
     // (ADR-0205).
     private func createEL2() throws {
-        for hidden in GuestEL2.hiddenFeatures {
+        for feature in GuestEL2.features {
             var value: UInt64 = 0
-            guard hv_vcpu_get_sys_reg(handle, hidden.register, &value) == HV_SUCCESS, value & hidden.mask != 0 else {
-                continue
-            }
-            let result = hv_vcpu_set_sys_reg(handle, hidden.register, value & ~hidden.mask)
+            guard hv_vcpu_get_sys_reg(handle, feature.register, &value) == HV_SUCCESS,
+                value & feature.mask != feature.value
+            else { continue }
+            let result = hv_vcpu_set_sys_reg(handle, feature.register, value & ~feature.mask | feature.value)
             if result != HV_SUCCESS, index == 0 {
                 Self.logger.error(
-                    "Hypervisor.framework keeps \(hidden.name, privacy: .public) at \(ProcessorIdentity.hex(value), privacy: .public) beside EL2 (\(String(UInt32(bitPattern: result), radix: 16), privacy: .public))"
+                    "Hypervisor.framework keeps \(feature.name, privacy: .public) at \(ProcessorIdentity.hex(value), privacy: .public) beside EL2 (\(String(UInt32(bitPattern: result), radix: 16), privacy: .public))"
                 )
             }
         }

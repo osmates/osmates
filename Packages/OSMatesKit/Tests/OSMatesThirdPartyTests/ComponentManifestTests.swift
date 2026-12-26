@@ -351,12 +351,19 @@ import Testing
     // mingw-w64's LGPL headers and IDLs from Wine stay out of the agent only while it compiles no C (ADR-0087).
     @Test func theAgentCompilesNoC() throws {
         let lock = try Self.text("osmates-agent/Cargo.lock")
-        let crates = Set(lock.matches(of: /^name = "([^"]+)"$/.anchorsMatchLineEndings()).map { String($0.output.1) })
+        let named = lock.split(separator: "[[package]]").compactMap { package -> (String, Set<String>)? in
+            guard let name = package.firstMatch(of: /name = "([^"]+)"/)?.output.1 else { return nil }
+            return (String(name), Set(package.matches(of: /\n "([^" ]+)[^"]*",/).map { String($0.output.1) }))
+        }
+        let crates = Dictionary(named) { $0.union($1) }
 
-        #expect(crates.contains("osmates-agent"))
+        #expect(crates["osmates-agent"]?.contains("serde") == true)
+        #expect(crates["cmake"] == nil)
+        // The Linux agent's wayland-backend has C only for its log feature, which would bring the log crate.
         #expect(
-            crates.isDisjoint(with: ["cc", "cmake"]),
+            crates.filter { $0.value.contains("cc") }.map(\.key) == ["wayland-backend"],
             "A crate compiles C: check the Windows agent's link again and set mingw-w64-runtime's checkedWith.")
+        #expect(crates["wayland-backend"]?.contains("log") == false, "wayland-backend compiles C.")
     }
 
     // Help > Acknowledgments names WinFsp with its notice and a link to its repository (ADR-0043), and the official app

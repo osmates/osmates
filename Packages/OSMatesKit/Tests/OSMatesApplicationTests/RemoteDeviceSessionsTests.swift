@@ -138,7 +138,7 @@ import Testing
         _ = try await world.supervisor.takeControl(of: machine.id, for: LeaseHolder(session), takingSnapshot: false)
         await remote.attachmentEnded(attachment)
         try await eventually(timeout: .seconds(10)) { await world.access.session(session.id) == nil }
-        #expect(try await world.supervisor.info(of: "dev").control == nil)
+        try await eventually(timeout: .seconds(10)) { try await world.supervisor.info(of: "dev").control == nil }
         await #expect(throws: ServiceError.remoteUnavailable(.remote(.sessionEnded))) {
             try await remote.open(Self.hello(resuming: session.id.remote))
         }

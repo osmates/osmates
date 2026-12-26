@@ -1033,6 +1033,26 @@
         }
       }
     },
+    "Right ⌘ Is the Super Key" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ bên phải là phím Super"
+          }
+        }
+      }
+    },
+    "Right ⌘ Is the Windows Key" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ bên phải là phím Windows"
+          }
+        }
+      }
+    },
     "Save a Copy…" : {
       "localizations" : {
         "vi" : {
@@ -1290,6 +1310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Không gửi được phím đến “%@”"
+          }
+        }
+      }
+    },
+    "The left ⌘ keeps the Mac Style shortcuts" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ bên trái vẫn giữ các phím tắt Kiểu Mac"
           }
         }
       }

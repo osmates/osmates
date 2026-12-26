@@ -6,7 +6,7 @@ import Testing
 @Suite struct MachineDetailsTests {
     static let keptByOsmatesd: Set<String> = [
         "version", "generation", "agentAnsweredInLastRun", "guestNotice", "guestHostName", "seedHoldsPassword",
-        "sealedTPM",
+        "sealedTPM", "idleSuspension",
     ]
     // The details always name the engine; config.json only one off the system's standard (ADR-0187).
     static let resolved = ["chosenEngine": "engine"]
@@ -37,7 +37,8 @@ import Testing
             account: GuestAccount(user: "me"), createdAt: date, engine: .hypervisor, isEphemeral: true,
             owner: MachineOwner(processIdentifier: 42, startedAt: date), ownedByRun: true,
             origin: MachineOrigin(machine: VirtualMachineID(), name: "base"), clipboard: .both,
-            dragAndDrop: false, shares: [], shortcuts: .pc, generation: MachineGeneration(value: UUID(), volume: nil),
+            dragAndDrop: false, shares: [], shortcuts: .pc, rightCommand: .windows,
+            generation: MachineGeneration(value: UUID(), volume: nil),
             processor: .standard, requirements: .linux, creator: "agent", forwards: [], preset: .agentSandbox,
             workspace: WorkspaceRecord(
                 folder: "/Users/me/app", guestPath: "/home/me/app", isGitWorkTree: false, files: 1, bytes: 1),
@@ -64,6 +65,9 @@ import Testing
             store: "home", roamingID: String(repeating: "ab", count: 16), mac: String(repeating: "cd", count: 16))
         machine.appLaunchers = false
         machine.tags = ["work"]
+        machine.suspendsAfterIdle = 30
+        machine.idleSuspension = date
+        machine.timeLimit = MachineTimeLimit(hours: 48, reachedAt: date)
         return machine
     }
 

@@ -49,7 +49,7 @@ struct MachineSettingsSearchTests {
 
     @Test func aPaneNameListsAllItHolds() async throws {
         let search = try await search(try await fixtures.debian())
-        #expect(found("power", in: search) == [.keepMacAwake, .startAtLogin, .watchdog])
+        #expect(found("power", in: search) == [.keepMacAwake, .startAtLogin, .suspendWhenIdle, .watchdog])
         #expect(found("power login", in: search) == [.startAtLogin])
     }
 

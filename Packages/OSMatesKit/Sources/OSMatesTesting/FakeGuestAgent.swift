@@ -1102,6 +1102,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
 
     public func info() async throws -> GuestInfo {
         try await answer("guest/info")
+        try loseAnswer("guest/info")
         var info = Self.info
         let offset: Duration
         let macTime: @Sendable () -> Date

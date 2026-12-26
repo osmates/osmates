@@ -1,9 +1,9 @@
 #!/bin/sh
-# Usage: scripts/test/previous-macos.sh pack | test | launch <OSMates.app>
+# Usage: scripts/test/previous-macos.sh pack | test | launch <OSMates.app> | agent <OSMates.app>
 # The host-side tests on the previous macOS, whose Xcode lacks the SDK the package builds with (ADR-0247). pack, after
 # make test-build, puts the bundles of SUITES in .build/previous-macos/tests.tar.gz and this Xcode's Swift Testing in
 # .build/previous-macos/testing. test runs them there, in a checkout at the same path. launch opens a Debug app and
-# waits for its library window.
+# waits for its library window. agent runs the macOS guest agent and its capture tool out of the app's package.
 set -u
 
 package=Packages/OSMatesKit
@@ -99,8 +99,23 @@ every window of (first process whose unix id is $pid)" 2> /dev/null)
     echo "OSMates opened its library window after $tries s; its windows: $windows"
     kill "$pid"
     ;;
+agent)
+    app=${2:?}
+    unpacked=$(mktemp -d) || exit
+    trap 'rm -rf "$unpacked"' EXIT
+    pkgutil --expand-full "$app/Contents/Resources/MacGuestTools/OSMates Agent.pkg" "$unpacked/package" || exit
+    programs="$unpacked/package/Payload/Library/Application Support/OSMates/OSMates Agent.app/Contents/MacOS"
+    # The locale comes from Core Foundation and the loader has bound the rest by then.
+    locale=$("$programs/osmates-agent" session locale) || { echo "osmates-agent exited $?" >&2; exit 1; }
+    echo "osmates-agent read the locale: $locale"
+    # Without its arguments it says how it is used, once ScreenCaptureKit and the Swift libraries are loaded.
+    "$programs/osmates-capture" 2> /dev/null
+    status=$?
+    [ "$status" -eq 64 ] || { echo "osmates-capture exited $status, not 64" >&2; exit 1; }
+    echo "osmates-capture started"
+    ;;
 *)
-    echo "usage: $0 pack | test | launch <OSMates.app>" >&2
+    echo "usage: $0 pack | test | launch <OSMates.app> | agent <OSMates.app>" >&2
     exit 64
     ;;
 esac

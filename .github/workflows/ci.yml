@@ -543,8 +543,7 @@ jobs:
             exit 1
           fi
 
-  # The agent's tests that run on Linux alone, the clipboard's and Hyprland's among them, on an arm64 Linux like the
-  # guests'.
+  # The agent's tests that run on Linux alone, Hyprland's among them, on an arm64 Linux like the guests'.
   agent-linux:
     name: Agent on Linux
     needs: changes
@@ -685,7 +684,8 @@ jobs:
 
   # The host-side tests on macOS 26, from the Unit tests job's build: no Xcode on the macos-26 image has the macOS 27
   # SDK, and Xcode 26.6's Swift Testing lacks symbols the bundles use. No virtual machine starts on a hosted runner, so
-  # the guest suites stay on the Mac. Then the App job's Debug build opens to its library window (ADR-0247).
+  # the guest suites stay on the Mac. Then the App job's Debug build opens to its library window, and its
+  # macOS guest agent starts (ADR-0247).
   previous-macos:
     name: macOS 26
     needs: [swift-unit, app]
@@ -742,6 +742,13 @@ jobs:
         run: |
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/OSMates.app.tar.gz"
           scripts/test/previous-macos.sh launch "$RUNNER_TEMP/OSMates.app"
+
+      - name: Start the macOS guest agent
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          [ -d "$RUNNER_TEMP/OSMates.app" ] || tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/OSMates.app.tar.gz"
+          scripts/test/previous-macos.sh agent "$RUNNER_TEMP/OSMates.app"
 
       - name: Upload the test results
         if: failure()

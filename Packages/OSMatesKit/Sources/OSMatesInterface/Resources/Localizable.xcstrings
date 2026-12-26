@@ -4400,6 +4400,16 @@
         }
       }
     },
+    "%@ left" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Còn %@"
+          }
+        }
+      }
+    },
     "%@ lets anyone read its objects, without a signature." : {
       "localizations" : {
         "vi" : {
@@ -4456,12 +4466,12 @@
         }
       }
     },
-    "%@ needs an IPSW of macOS 27 or later, whose first boot makes the account and installs the guest agent that sets Xcode up." : {
+    "%@ needs macOS 27 or later, whose first boot makes the account and installs the guest agent that sets Xcode up." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ cần IPSW của macOS 27 trở lên, vì lần khởi động đầu tiên sẽ tạo tài khoản và cài đặt phần mềm hỗ trợ để thiết lập Xcode."
+            "value" : "%@ cần macOS 27 trở lên, vì lần khởi động đầu tiên sẽ tạo tài khoản và cài đặt phần mềm hỗ trợ để thiết lập Xcode."
           }
         }
       }
@@ -4661,6 +4671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ đã hết chỗ trống."
+          }
+        }
+      }
+    },
+    "%@ reached its time limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã hết thời hạn"
           }
         }
       }
@@ -8807,6 +8827,16 @@
         }
       }
     },
+    "A busy Mac can answer late, so start the machine again. If its network fails the same way, restart the Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac đang bận có thể trả lời muộn, vì vậy hãy khởi động lại máy ảo. Nếu mạng vẫn lỗi như vậy, hãy khởi động lại máy Mac."
+          }
+        }
+      }
+    },
     "A camera is named by its name or unique ID: 1 to 256 bytes without control characters, or default." : {
       "localizations" : {
         "vi" : {
@@ -9255,12 +9285,12 @@
         }
       }
     },
-    "A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its IPSW or this Mac is older than macOS 27." : {
+    "A macOS machine asks for the language, region, keyboard and time zone in Setup Assistant when its macOS or this Mac's is older than macOS 27." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Máy ảo macOS hỏi ngôn ngữ, vùng, bàn phím và múi giờ trong Trợ lý thiết lập khi IPSW hoặc máy Mac này cũ hơn macOS 27."
+            "value" : "Máy ảo macOS hỏi ngôn ngữ, vùng, bàn phím và múi giờ trong Trợ lý thiết lập khi macOS của máy ảo hoặc của máy Mac này cũ hơn macOS 27."
           }
         }
       }
@@ -10143,6 +10173,16 @@
         }
       }
     },
+    "A temporary machine has no place for its memory, so it can't be suspended when it's idle." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo tạm thời không có chỗ lưu bộ nhớ nên không thể ngủ đông khi không dùng."
+          }
+        }
+      }
+    },
     "A temporary machine is deleted when it stops, so it can't start at login." : {
       "localizations" : {
         "vi" : {
@@ -10855,6 +10895,16 @@
         }
       }
     },
+    "After %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau %@"
+          }
+        }
+      }
+    },
     "After a restart: %@" : {
       "localizations" : {
         "vi" : {
@@ -11488,12 +11538,52 @@
         }
       }
     },
+    "An agent made it for %@. OSMates turned it off and deletes it after this Mac was awake for 24 more hours. To keep it, start it or change its settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong %@. OSMates đã tắt và sẽ xóa máy ảo sau khi máy Mac này thức thêm 24 giờ. Để giữ lại, hãy khởi động hoặc thay đổi cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "An agent made it for %@. OSMates turned it off and keeps it until you delete it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong %@. OSMates đã tắt và giữ máy ảo cho đến khi bạn xóa."
+          }
+        }
+      }
+    },
     "An agent made it." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Do agent tạo."
+          }
+        }
+      }
+    },
+    "An agent made this machine for a limited time. OSMates then turns it off, and deletes it with its disks and snapshots once this Mac was awake for 24 more hours. If you start it, use it or change its settings, it stays until you delete it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong thời gian có hạn. Khi hết hạn, OSMates tắt máy ảo, rồi xóa cùng ổ đĩa và các snapshot sau khi máy Mac này thức thêm 24 giờ. Nếu bạn khởi động, sử dụng hoặc thay đổi cài đặt, máy ảo sẽ được giữ cho đến khi bạn xóa."
+          }
+        }
+      }
+    },
+    "An agent made this temporary machine for a limited time. OSMates then turns it off, which deletes it. If you use it, it has no time limit, but is still deleted when it stops." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo tạm thời này để dùng trong thời gian có hạn. Khi hết hạn, OSMates tắt và máy ảo bị xóa. Nếu bạn sử dụng, máy ảo không còn thời hạn nhưng vẫn bị xóa khi dừng."
           }
         }
       }
@@ -11554,6 +11644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo được nhập giữ UUID hệ thống cũ, dùng UUID bạn dán vào hoặc nhận danh tính mới."
+          }
+        }
+      }
+    },
+    "An open window, a command, a copy, a port forward in use, a recording and a view on another device count as use. Work that began inside the machine doesn’t. An agent’s next call resumes it, and you start it as any suspended machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ đang mở, lệnh đang chạy, việc sao chép, chuyển tiếp cổng đang dùng, việc ghi và màn hình mở trên thiết bị khác đều được tính là đang dùng. Công việc bắt đầu bên trong máy ảo thì không. Lần gọi tiếp theo của agent sẽ đánh thức máy ảo, còn bạn khởi động như mọi máy ảo đang ngủ đông."
           }
         }
       }
@@ -13140,6 +13240,16 @@
         }
       }
     },
+    "Build %@, downloaded from Apple." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản dựng %@, tải về từ Apple."
+          }
+        }
+      }
+    },
     "Built into OSMates" : {
       "localizations" : {
         "vi" : {
@@ -14591,6 +14701,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chọn tên khác hoặc thay đổi thông tin đăng nhập đó."
+          }
+        }
+      }
+    },
+    "Choose another version." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn phiên bản khác."
           }
         }
       }
@@ -19772,6 +19892,16 @@
         }
       }
     },
+    "Give a version of macOS or an IPSW file, not both." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ chọn một phiên bản macOS hoặc một tệp IPSW, không chọn cả hai."
+          }
+        }
+      }
+    },
     "Give an https URL." : {
       "localizations" : {
         "vi" : {
@@ -24396,6 +24526,16 @@
         }
       }
     },
+    "Lets a Linux machine run its own hypervisor, such as KVM. WSL2 and Hyper-V don’t start in Windows yet. Needs a Mac with an M3 chip or later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép máy ảo Linux chạy trình ảo hóa riêng, chẳng hạn KVM. WSL2 và Hyper-V chưa chạy được trong Windows. Cần máy Mac có chip M3 trở lên."
+          }
+        }
+      }
+    },
     "Lets ssh, scp and editors reach machines by name: adds two lines at the top of ~/.ssh/config, after copying it to %@. Turning this off removes exactly those lines." : {
       "localizations" : {
         "vi" : {
@@ -24412,16 +24552,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cho phép ssh, scp và trình soạn thảo truy cập máy ảo theo tên: tạo ~/.ssh/config với hai dòng. Tắt mục này sẽ xóa tệp đó."
-          }
-        }
-      }
-    },
-    "Lets the machine run its own hypervisor, such as WSL2 in Windows or KVM in Linux. Needs a Mac with an M3 chip or later." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cho phép máy ảo chạy trình ảo hóa riêng, chẳng hạn WSL2 trong Windows hoặc KVM trong Linux. Cần máy Mac có chip M3 trở lên."
           }
         }
       }
@@ -24713,6 +24843,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang lắng nghe"
+          }
+        }
+      }
+    },
+    "Newest" : {
+      "comment" : "The newest macOS, in a pop-up of versions",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất"
+          }
+        }
+      }
+    },
+    "Newest (%@)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mới nhất (%@)"
+          }
+        }
+      }
+    },
+    "OSMates has no macOS %@. It has %@. For another one, use its IPSW file." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates has no macOS %1$@. It has %2$@. For another one, use its IPSW file."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không có macOS %1$@. Các phiên bản hiện có: %2$@. Với phiên bản khác, hãy dùng tệp IPSW của phiên bản đó."
+          }
+        }
+      }
+    },
+    "Only a macOS machine takes a version of macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ máy ảo macOS mới chọn được phiên bản macOS."
+          }
+        }
+      }
+    },
+    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose macOS 26 in Other Systems." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn macOS 26 trong Hệ thống khác."
+          }
+        }
+      }
+    },
+    "This version asks for these in Setup Assistant." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản này hỏi các mục này trong Trợ lý thiết lập."
+          }
+        }
+      }
+    },
+    "Update this Mac in System Settings > General > Software Update, or install an older macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc cài đặt bản macOS cũ hơn."
           }
         }
       }
@@ -30834,6 +31041,26 @@
         }
       }
     },
+    "Over. Deleted in %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời hạn. Sẽ bị xóa sau %@."
+          }
+        }
+      }
+    },
+    "Over. OSMates doesn’t delete it by itself." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời hạn. OSMates không tự xóa máy ảo này."
+          }
+        }
+      }
+    },
     "Overview" : {
       "comment" : "A machine's first page",
       "localizations" : {
@@ -33908,16 +34135,6 @@
         }
       }
     },
-    "Restart the Mac and start the machine again." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Khởi động lại máy Mac rồi khởi động lại máy ảo."
-          }
-        }
-      }
-    },
     "Restart when not responding" : {
       "localizations" : {
         "vi" : {
@@ -34766,6 +34983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "S3"
+          }
+        }
+      }
+    },
+    "macOS asks for these in Setup Assistant when its version or this Mac’s is older than macOS 27." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi phiên bản này hoặc macOS của máy Mac này cũ hơn macOS 27."
           }
         }
       }
@@ -38624,6 +38851,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tạm ngưng BitLocker trong Windows và tắt máy ảo, rồi cập nhật mà không hỏi Windows."
+          }
+        }
+      }
+    },
+    "Suspend When Idle" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngủ đông khi không dùng"
           }
         }
       }
@@ -44440,16 +44677,6 @@
         }
       }
     },
-    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose an IPSW file of macOS 26 in Other Systems." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máy Mac này không cài đặt hoặc chạy được macOS %lld, vì cần macOS 26.6 trở lên. Hãy cập nhật máy Mac này hoặc chọn tệp IPSW của macOS 26 trong Hệ thống khác."
-          }
-        }
-      }
-    },
     "This Mac doesn’t install or run macOS 27, which needs macOS 26.6 or later." : {
       "localizations" : {
         "vi" : {
@@ -46010,6 +46237,16 @@
         }
       }
     },
+    "Time Limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời hạn"
+          }
+        }
+      }
+    },
     "Time Zone" : {
       "localizations" : {
         "vi" : {
@@ -47286,16 +47523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cập nhật vi chương trình của “%@”?"
-          }
-        }
-      }
-    },
-    "Update this Mac in System Settings > General > Software Update, or use an IPSW of an older macOS." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cập nhật máy Mac này trong Cài đặt hệ thống > Cài đặt chung > Cập nhật phần mềm, hoặc dùng IPSW của bản macOS cũ hơn."
           }
         }
       }
@@ -52330,6 +52557,16 @@
         }
       }
     },
+    "expires" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hết hạn"
+          }
+        }
+      }
+    },
     "extra" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -52710,6 +52947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhone và iPad"
+          }
+        }
+      }
+    },
+    "idle" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "không dùng"
           }
         }
       }
@@ -53926,16 +54173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS hỏi tài khoản trong Trợ lý thiết lập, còn bạn cài đặt phần mềm hỗ trợ từ My Shared Files trong máy ảo."
-          }
-        }
-      }
-    },
-    "macOS asks for these in Setup Assistant when its IPSW or this Mac is older than macOS 27." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS hỏi các mục này trong Trợ lý thiết lập khi IPSW hoặc máy Mac này cũ hơn macOS 27."
           }
         }
       }

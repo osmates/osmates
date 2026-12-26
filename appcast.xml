@@ -7,6 +7,57 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>OSMates</title>
         <sparkle:bundleIdentifier>com.osmates.OSMates</sparkle:bundleIdentifier>
         <item>
+            <title>0.9.1</title>
+            <pubDate>Fri, 25 Dec 2026 23:50:32 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>0.9.1</sparkle:version>
+            <sparkle:shortVersionString>0.9.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[A fix release for 0.9.0, mostly security. Update if a machine of yours has a credential, or if you use registries, machine files or templates from other people.
+
+## Security
+
+- A program in a machine could read the value of a credential granted to it, from a service that repeats what it's sent. OSMates now checks whole answers only. If you granted a credential to a machine you don't trust, give the credential a new value at its service and in OSMates.
+- When a credential's grant ends or you revoke it, the connections that use it end at once. Before, one that was already open, such as a WebSocket, went on.
+- A registry on another computer could make OSMates send your sign-in for it, or part of an upload, to a service on this Mac. Only a registry on this Mac can name one there now.
+- A registry's sign-in server could pass the identity token you signed in with to another host. OSMates now stops the sign-in instead.
+- A template you push, and a machine that roams, no longer carry the list of USB devices you connect to the machine, with their serial numbers. A template you pushed earlier still has it: push it again, and delete the old version from the registry.
+- A machine that roams to this Mac never brings shared folders, port forwards, camera access or Start at Login with it, even when the other Mac sends them.
+- A small, crafted disk image could take gigabytes of memory during an import, or fill the Mac's disk while an ASIF disk was converted. Both are refused now.
+
+## Changed
+
+- While a machine has a credential for a service, a download from that service starts over instead of resuming.
+
+## Fixed
+
+- When macOS keeps OSMates off the local network, pairing with a Mac nearby says so. Before, it said that the Mac can't be reached.
+- When you open a machine on another Mac and it's off, its window says so and offers to start it.
+- Importing a VMDK disk with impossible sizes says what's wrong with it. Before, the import ended without a reason.
+
+[Known issues](https://osmates.com/docs/known-issues)
+
+## Open-source software
+
+- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates-0.9.1.spdx.json), SPDX 2.3
+- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
+- [winfsp-2.2-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/winfsp-2.2-source.tar.gz), the source of what OSMates carries under the GPL
+
+## Earlier version
+
+- [OSMates 0.9.0](https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/OSMates-0.9.0.dmg), the release before this one
+- [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
+]]></description>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates-0.9.1.dmg" length="106977801" type="application/octet-stream" sparkle:edSignature="tcR+Kq0C9mZduZBstflA+M4yKQ7IJI90CvfQ48wB4MGN8C/Y2NNHeg27JE1CW/ofpxaIHIMC+CcmtchWeAP6Dg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates0.9.1-0.9.0.delta" sparkle:deltaFrom="0.9.0" length="9340070" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="+TXX1F6yOaCfuIvStE+6VVtyKZwBRzeqpsWXlxO+L/kXCpZ/zmSXKITUaPRk4UdfG9fiPsbMRIgP6eEgWNK6Ag=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates0.9.1-0.8.0.delta" sparkle:deltaFrom="0.8.0" length="42961362" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="NvsGUkZ+adrn2AwTEVs2Mbad25fOE63nCtFxGzhvFTEhelxX7ydrn9v7CCvu0Fc8XiC511SNqezkxpOJVWcSBA=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates0.9.1-0.7.0.delta" sparkle:deltaFrom="0.7.0" length="46608262" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="xwj9eRt87Q4BKgO1CdPb7Qs3zmU8bLSt9DOhQiF/qWVz7ykfylyrG6mt3ZsNeT1ESmV5cCmb1vs5L5p6fMmZAQ=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.1-beta.1/OSMates0.9.1-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="66297414" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="qPn/Sf5nxG3RNMJS3h+rBm2O/+LvzGD02TG3stRoqxevRU4yfcVNcTz4PE3MX40NpySRMmbEdZQv+ZKk4yp0DQ=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.9.0</title>
             <pubDate>Fri, 25 Dec 2026 14:50:16 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -14,54 +65,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.9.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[## Added
-
-- OSMates is in Vietnamese as well as English. It follows the Mac's language, or the one you choose for it in System Settings > General > Language & Region. The command line and what agents read stay in English.
-- A recovery key for your Windows machines, from Settings > General or `osmates recovery-key create`. A Windows machine restored from a backup on another Mac starts there after `osmates vm authorize <machine> --recovery-key`.
-- With OSMates Pro, a Windows or Linux machine moves between your Macs through an S3-compatible bucket of your own, and runs on one Mac at a time. Add the bucket with Add Store… in Settings > Roaming on each Mac, approve each new Mac from one that already uses it, then choose Roam Through… in the machine's settings. Park… in the Machine menu sends the machine to the store, and Move Machine Here… in the File menu brings it to another Mac, where Download Ahead makes the move short. The library shows where each machine is, and one on another Mac starts only after you move it here. From the command line: `osmates roam store add` or `osmates roam join`, then `osmates roam enable <machine> <store>`, `osmates roam park <machine>`, `osmates roam move-here <machine>` and `osmates roam prefetch <machine>`. Each checkpoint sends only what changed, encrypted with keys that only your Macs and the store's recovery key open. One of a machine that hasn't run since the last reads none of its disks, so parking a machine right after you shut it down is quick. One after a run on OSMates' engine still reads every disk in the betas, to check the engine's record of what the run wrote; from 1.0 it reads only that, with a full check every seventh time. A Mac with no recovery key of its own uses the store's for its other Windows machines, and asks first when another Mac chose it: Use Store's Key in the library, or `osmates recovery-key use --store <store>`. Back a machine up with Time Machine before its first move, since a store isn't a backup. How Windows takes a move isn't measured yet: it may ask to be activated again, or for its BitLocker recovery key. A machine that roams doesn't open in earlier versions.
-
-## Changed
-
-- Your Macs reach each other in a new way. Update OSMates on each of them and pair them again once in Settings > Remote. Both Macs show a number to compare, and you allow the other one in OSMates. While an agent uses a machine on another Mac, you watch until you click Take Control. Unpairing a Mac ends its connections at once. When the connection drops, a call that an agent has running through `osmates mcp --mac` ends with an error, and the agent can make it again. `--mac` no longer goes with `--profile operator`.
-- Windows machines keep their TPM sealed with a key that only this Mac and your recovery key open. A Windows machine you start in this version doesn't open in earlier versions.
-- Cloning a Windows machine with `osmates vm clone` or `vm_clone` asks whether the clone copies its TPM or gets a new one. Templates keep no TPM, so a machine made from one gets a new TPM.
-- An agent asks once for each machine, in a panel on your Mac, a notification or Permissions. Its call waits and goes on when you allow it, without a page in the browser. It asks again only for a folder of the Mac, a port, a blocked destination, a USB device, or deleting a machine it did not make. Permissions you gave before are not carried over, so each agent asks once more.
-- Shut Down in the library, the menu bar, Machine Settings, Shortcuts, a paired device and when you quit a machine now asks the machine's system, as the window's Shut Down does. It no longer closes apps without asking to save, and never turns the machine off after 30 seconds. A machine that doesn't shut down stays on and says so, with Force Stop beside it. `osmates vm stop`, agents, runner pools and logging out of the Mac keep their time limit.
-- The page that browsers in your tailnet open is new, at the same address and with the same passkeys. Every Allow, and what could lose work, such as Force Stop, needs the passkey again. Each machine and question has its own address, two fingers zoom and scroll on a phone, and while an agent uses a machine you watch until you click Take Control.
-
-## Fixed
-
-- The Start menu of a Windows machine with 3D on always shows its labels and search text. Before, they were sometimes missing.
-- `osmates vm import` no longer risks running out of stack and ending with a bus error while it reads the import's result.
-- The command that installs the guest agent from its disc now works on Alpine and other systems with BusyBox.
-- When an import refuses an ASIF disk on its own, it now gives the `diskutil` command that converts the disk to RAW.
-- The screen of a machine on another Mac or in the browser has the machine's own colors. Before, dark ones came out too dark.
-- A Mac that no longer has the key it was paired with is reported as such at once. Before, connecting to it waited 15 seconds and said it did not answer.
-- The tailnet browser and Cloud Clients work with the Tailscale app for Mac. Before, Settings said that the Mac isn't connected to a tailnet, although it was.
-- A Windows machine with 3D on can be suspended, and a snapshot can include its memory. Since 0.6.0, both failed with "the guest's 3D driver still uses the GPU, whose state is not saved".
-- A Windows machine has its IPv4 address again after it resumes. Before, only IPv6 worked until Windows restarted.
-- The Machine column in Activity shows the machine's name when an agent called it by its identifier.
-- Choosing a folder to share works. Before, every folder picked in the panel was refused with "is not a folder to share".
-- In Apps Only, dragging a window no longer shows a band of the Windows desktop over the top of the Mac's screen.
-- In Apps Only, the menus and tooltips of File Explorer and other current Windows apps have no empty frame around them.
-- A Windows program that writes only part of a Direct3D staging buffer or texture keeps the rest of it. Before, with 3D on, the rest was lost.
-- When a Linux desktop shows its login screen, which is Debian's lock screen too, OSMates says to sign in at the machine's window. Before, it only said to restart the machine, which closes what is open.
-- A Linux desktop that turns its screen off, as Fedora does when it locks, shows a black screen. Before, old startup text came up.
-- `osmates vm info` and agents know when an Omarchy desktop is locked. Before, they said that the account is signed in.
-
-[Known issues](https://osmates.com/docs/known-issues)
-
-## Open-source software
-
-- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/OSMates-0.9.0.spdx.json), SPDX 2.3
-- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
-- [winfsp-2.2-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/winfsp-2.2-source.tar.gz), the source of what OSMates carries under the GPL
-
-## Earlier version
-
-- [OSMates 0.8.0](https://github.com/osmates/osmates/releases/download/v0.8.0-beta.1/OSMates-0.8.0.dmg), the release before this one
-- [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
-]]></description>
             <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/OSMates-0.9.0.dmg" length="106953738" type="application/octet-stream" sparkle:edSignature="G9YfsqNRw+bnaQ0I7tuiq3zJJVR0rUr9CCBJB5nlJh7vbPGCCxIDviibAtJQmQ5CgKgQRZAdVopPA8vHa4BqBQ=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/osmates/osmates/releases/download/v0.9.0-beta.1/OSMates0.9.0-0.8.0.delta" sparkle:deltaFrom="0.8.0" length="42959946" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="kGWO5tegHcjS9cewSZPGKABaCg+LiV5y0m/ebgEmrnqLfmadIsv0ghjMpMfh+nmQuTVIj0O1K4O/NxuDt5ReBA=="/>
@@ -87,22 +90,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             </sparkle:deltas>
         </item>
         <item>
-            <title>0.7.0</title>
-            <pubDate>Wed, 16 Dec 2026 03:11:29 +0000</pubDate>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.7.0</sparkle:version>
-            <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates-0.7.0.dmg" length="85066321" type="application/octet-stream" sparkle:edSignature="IsB0pYQeAGZDJdDgMBB3WlOBHv+VmTT0G8JIoTnwLRKCGXs5H5/YELJ5KqasQyB7zIAsRSwcHGo2Q0YNDk9KAg=="/>
-            <sparkle:deltas>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.6.0.delta" sparkle:deltaFrom="0.6.0" length="9885690" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="TytSJF71D0zCeXoVpMbpGJqHRKrUTsS6u/OTx2654c34KQ0UBwiysSfJ/d1UOZnDtmrR/8IowrGotRPUQfjgDg=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.5.0.delta" sparkle:deltaFrom="0.5.0" length="14934226" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="3heMqUo/ybkepIyX27YP3AF5bHSFsdAXlALtVDrQm5WP3pVYM2052w1LUwRL0Ui4LjePSi1Yd0hn3HXYHNR8BA=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.4.0.delta" sparkle:deltaFrom="0.4.0" length="15457742" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="DiMRL0611usXEvWQZZVZj6pExTetfBAlNCcQ9Rv7oao83yQIG8eshNdZrX8FqEiIXOEXTifiUeYssTeqZ54uCg=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.7.0-beta.1/OSMates0.7.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="42815250" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="AJ7ivYiO8eUwxyzx/PaHJei4QnACW7fZFRRU48BvGl9k6OkVrOk0eCiJJiKT+77clkBFF30bYoSSJhyqRd26Cg=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
             <title>0.1.0</title>
             <pubDate>Wed, 02 Dec 2026 19:01:34 +0700</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -114,6 +101,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: S6TYOVe6Zn3FLZDisuoPmx/IpHo/vO288b++Q1/y4i5KgfZH2R4h4RbFXAgi9XvBpH+kwIVykeE0SATDM7ZQBQ==
-length: 16039
+edSignature: c5/HtWP5MXLtjjMeg7iALxSIQox7iuNWO0ZLvWES7QzxnRRQZDFuw9mqGACvJCEno8QQjydHOUDUDZFY4thFDw==
+length: 11483
 -->

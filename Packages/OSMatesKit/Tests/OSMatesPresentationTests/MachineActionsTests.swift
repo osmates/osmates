@@ -391,7 +391,7 @@ import Testing
             "a machine whose start failed has its console", M(state: .failed), .showConsole, library: true,
             window: true),
         Gate(
-            "a temporary copy has its console while it runs", M(state: .running, origin: .temporary), .showConsole,
+            "a temporary copy has its console while it runs", M(state: .running, origin: temporary), .showConsole,
             library: true, window: true),
         Gate(
             "a macOS machine writes no console", M(state: .running, system: .macOS), .showConsole, library: false,

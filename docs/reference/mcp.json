@@ -2558,9 +2558,15 @@
               "startsAtLogin": {
                 "type": "boolean"
               },
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
               "templateSince": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "timeLimit": {
+                "$ref": "#/$defs/MachineTimeLimit"
               },
               "usbDevices": {
                 "items": {
@@ -2710,6 +2716,24 @@
             "required": [
               "roamingID",
               "store"
+            ],
+            "type": "object"
+          },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
             ],
             "type": "object"
           },
@@ -4378,9 +4402,15 @@
               "startsAtLogin": {
                 "type": "boolean"
               },
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
               "templateSince": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "timeLimit": {
+                "$ref": "#/$defs/MachineTimeLimit"
               },
               "usbDevices": {
                 "items": {
@@ -7748,6 +7778,12 @@
             "description": "Go ahead even if it may stall Windows; default false.",
             "type": "boolean"
           },
+          "idle_suspend_minutes": {
+            "description": "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it resumes it.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
           "keep_identifier": {
             "description": "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one machine with it runs at a time. Default false.",
             "type": "boolean"
@@ -7770,6 +7806,12 @@
           "source": {
             "description": "The machine to clone; default the template for agents.",
             "type": "string"
+          },
+          "time_limit_hours": {
+            "description": "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+            "maximum": 720,
+            "minimum": 1,
+            "type": "integer"
           },
           "tpm": {
             "description": "For a Windows source.",
@@ -8641,6 +8683,24 @@
             ],
             "type": "object"
           },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
+            ],
+            "type": "object"
+          },
           "NetworkAttachment": {
             "oneOf": [
               {
@@ -9470,9 +9530,15 @@
           "startsAtLogin": {
             "type": "boolean"
           },
+          "suspendsAfterIdle": {
+            "type": "integer"
+          },
           "templateSince": {
             "format": "date-time",
             "type": "string"
+          },
+          "timeLimit": {
+            "$ref": "#/$defs/MachineTimeLimit"
           },
           "usbDevices": {
             "items": {
@@ -9687,6 +9753,12 @@
             ],
             "type": "string"
           },
+          "idle_suspend_minutes": {
+            "description": "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it resumes it.",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
           "image": {
             "description": "A catalog image (default debian-13), the https URL of an arm64 Linux disk image (qcow2, RAW, xz or ASIF), or its absolute path on this Mac, which asks the person.",
             "type": "string"
@@ -9736,6 +9808,12 @@
           "start": {
             "description": "Default false.",
             "type": "boolean"
+          },
+          "time_limit_hours": {
+            "description": "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+            "maximum": 720,
+            "minimum": 1,
+            "type": "integer"
           },
           "time_zone": {
             "description": "An IANA time zone, such as Europe/Berlin, or for windows a Windows one; default the Mac's.",
@@ -10614,6 +10692,24 @@
             ],
             "type": "object"
           },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
+            ],
+            "type": "object"
+          },
           "NetworkAttachment": {
             "oneOf": [
               {
@@ -11467,9 +11563,15 @@
               "startsAtLogin": {
                 "type": "boolean"
               },
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
               "templateSince": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "timeLimit": {
+                "$ref": "#/$defs/MachineTimeLimit"
               },
               "usbDevices": {
                 "items": {
@@ -12662,6 +12764,14 @@
             "type": "object"
           },
           "StatedReason": {
+            "type": "string"
+          },
+          "TimeLimitDeletion": {
+            "enum": [
+              "atStop",
+              "afterADayOff",
+              "never"
+            ],
             "type": "string"
           },
           "USBDetachReason": {
@@ -14685,6 +14795,67 @@
                       },
                       "required": [
                         "watchdogRefused"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "idleSuspended": {
+                          "properties": {
+                            "minutes": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "minutes"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "idleSuspended"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "idleSuspendRefused": {
+                          "properties": {
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "reason"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "idleSuspendRefused"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "timeLimitReached": {
+                          "properties": {
+                            "deletion": {
+                              "$ref": "#/$defs/TimeLimitDeletion"
+                            },
+                            "hours": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "deletion",
+                            "hours"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "timeLimitReached"
                       ],
                       "type": "object"
                     },
@@ -16762,6 +16933,24 @@
             ],
             "type": "object"
           },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
+            ],
+            "type": "object"
+          },
           "NetworkAttachment": {
             "oneOf": [
               {
@@ -17666,9 +17855,15 @@
               "startsAtLogin": {
                 "type": "boolean"
               },
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
               "templateSince": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "timeLimit": {
+                "$ref": "#/$defs/MachineTimeLimit"
               },
               "usbDevices": {
                 "items": {
@@ -20001,6 +20196,24 @@
             "required": [
               "bundle",
               "snapshots"
+            ],
+            "type": "object"
+          },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
             ],
             "type": "object"
           },
@@ -22337,9 +22550,15 @@
               "startsAtLogin": {
                 "type": "boolean"
               },
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
               "templateSince": {
                 "format": "date-time",
                 "type": "string"
+              },
+              "timeLimit": {
+                "$ref": "#/$defs/MachineTimeLimit"
               },
               "usbDevices": {
                 "items": {
@@ -22863,6 +23082,9 @@
           "status": {
             "$ref": "#/$defs/VirtualMachineStatus"
           },
+          "timeLeft": {
+            "$ref": "#/$defs/Milliseconds"
+          },
           "volume": {
             "type": "string"
           }
@@ -22902,6 +23124,17 @@
       "name": "vm_list",
       "outputSchema": {
         "$defs": {
+          "AgentMachineTerms": {
+            "properties": {
+              "suspendsAfterIdle": {
+                "type": "integer"
+              },
+              "timeLimitHours": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "ClipboardSharing": {
             "enum": [
               "off",
@@ -24160,6 +24393,9 @@
             "properties": {
               "acceleratedGraphics": {
                 "type": "boolean"
+              },
+              "agentTerms": {
+                "$ref": "#/$defs/AgentMachineTerms"
               },
               "authorizedKeys": {
                 "items": {
@@ -26380,6 +26616,24 @@
             ],
             "type": "object"
           },
+          "MachineTimeLimit": {
+            "properties": {
+              "hours": {
+                "type": "integer"
+              },
+              "reachedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "runUnaccounted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hours"
+            ],
+            "type": "object"
+          },
           "NetworkAttachment": {
             "oneOf": [
               {
@@ -27209,9 +27463,15 @@
           "startsAtLogin": {
             "type": "boolean"
           },
+          "suspendsAfterIdle": {
+            "type": "integer"
+          },
           "templateSince": {
             "format": "date-time",
             "type": "string"
+          },
+          "timeLimit": {
+            "$ref": "#/$defs/MachineTimeLimit"
           },
           "usbDevices": {
             "items": {

@@ -111,3 +111,37 @@ extension NoticesTests {
         #expect(seen.count == before, "nothing published")
     }
 }
+
+// A machine off at its time limit is told until the person uses it or it's gone (ADR-0289).
+extension NoticesTests {
+    @Test(arguments: [
+        VirtualMachineEvent.Kind.settingsChanged, .state(.starting, detail: nil), .deleted,
+    ])
+    func aTimeLimitsNoticeEndsWithTheLimit(_ end: VirtualMachineEvent.Kind) async throws {
+        let id = VirtualMachineID()
+        source.set([listed(id, "scratch")])
+        let (notices, running) = makeNotices()
+        defer { running.cancel() }
+
+        note(notices, .timeLimitReached(hours: 48, deletion: .afterADayOff), id, "scratch")
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) {
+            seen.contains {
+                $0.subject == .timeLimitReached(machine: id, name: "scratch", hours: 48, isDeleted: true)
+            }
+        }
+        note(notices, end, id, "scratch")
+        try await eventually(timeout: .seconds(10), every: .milliseconds(5)) {
+            seen.last { $0.id == .timeLimit(id) }?.isWithdrawn == true
+        }
+    }
+
+    @Test func aTemporaryMachineAtItsLimitHasNoNotice() async throws {
+        let id = VirtualMachineID()
+        source.set([listed(id, "scratch")])
+        let (notices, running) = makeNotices()
+        defer { running.cancel() }
+        note(notices, .timeLimitReached(hours: 1, deletion: .atStop), id, "scratch")
+        try await settle(notices)
+        #expect(seen.isEmpty)
+    }
+}

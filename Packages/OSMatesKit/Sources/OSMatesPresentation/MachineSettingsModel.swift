@@ -13,7 +13,8 @@ public final class MachineSettingsModel {
         case name, hostName
         case processors, memory, processorName, display, network, clipboard, dragAndDrop, policy, recording, mute,
             microphone, isolate, appLaunchers
-        case keepsMacAwake, startsAtLogin, watchdog, rosetta, acceleratedGraphics, displayCount, secureBoot, egress
+        case keepsMacAwake, startsAtLogin, suspendsAfterIdle, timeLimit, watchdog, rosetta, acceleratedGraphics,
+            displayCount, secureBoot, egress
         case securityKey
         case camera, cameraDevice
         case nestedVirtualization
@@ -1274,6 +1275,40 @@ public final class MachineSettingsModel {
 
     public func setStartsAtLogin(_ on: Bool) async {
         await enqueue(.setting(.startsAtLogin(on)), field: .startsAtLogin)
+    }
+
+    // MARK: - Suspend When Idle and an agent's time limit (ADR-0289)
+
+    public var suspendsAfterIdle: Int? {
+        configuration?.suspendsAfterIdle
+    }
+
+    // The app's choices, and what `vm set` or an agent chose besides.
+    public var idleChoices: [Int] {
+        guard let chosen = suspendsAfterIdle, !IdleSuspend.offered.contains(chosen) else { return IdleSuspend.offered }
+        return (IdleSuspend.offered + [chosen]).sorted()
+    }
+
+    // A temporary machine has no place for its memory.
+    public func idleSuspendRefusal(in words: Wording = .english) -> String? {
+        configuration?.isEphemeral == true ? IdleSuspend.temporaryRefusal(in: words) : nil
+    }
+
+    public func setSuspendsAfterIdle(_ minutes: Int?) async {
+        await enqueue(.setting(.suspendsAfterIdle(minutes)), field: .suspendsAfterIdle)
+    }
+
+    public var timeLimit: MachineTimeLimit? {
+        configuration?.timeLimit
+    }
+
+    // Whole minutes, as osmatesd counts each minute.
+    public var timeLeft: Duration? {
+        info?.timeLeft.map { .seconds($0.duration.components.seconds / 60 * 60) }
+    }
+
+    public func endTimeLimit() async {
+        await enqueue(.setting(.endTimeLimit), field: .timeLimit)
     }
 
     // MARK: - Watchdog (ADR-0158)

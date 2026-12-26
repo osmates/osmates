@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "AgentMachineTerms": {
+      "properties": {
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
+        "timeLimitHours": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "AppBuild": {
       "properties": {
         "engine": {
@@ -1820,9 +1831,15 @@
         "startsAtLogin": {
           "type": "boolean"
         },
+        "suspendsAfterIdle": {
+          "type": "integer"
+        },
         "templateSince": {
           "format": "date-time",
           "type": "string"
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/MachineTimeLimit"
         },
         "usbDevices": {
           "items": {
@@ -1915,6 +1932,9 @@
       "properties": {
         "acceleratedGraphics": {
           "type": "boolean"
+        },
+        "agentTerms": {
+          "$ref": "#/$defs/AgentMachineTerms"
         },
         "authorizedKeys": {
           "items": {
@@ -2077,6 +2097,24 @@
       "required": [
         "bundle",
         "snapshots"
+      ],
+      "type": "object"
+    },
+    "MachineTimeLimit": {
+      "properties": {
+        "hours": {
+          "type": "integer"
+        },
+        "reachedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runUnaccounted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hours"
       ],
       "type": "object"
     },

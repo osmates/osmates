@@ -280,6 +280,8 @@ public final class XPCWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink, L
             return .suspended(try await control.suspend())
         case .suspendRefusal:
             return .suspendRefusal(try await control.suspendRefusal())
+        case .use:
+            return .use(try await control.use())
         case .forwards:
             return .forwards(try await control.forwards())
         case .openGuestStream:

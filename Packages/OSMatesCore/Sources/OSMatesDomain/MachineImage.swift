@@ -299,6 +299,9 @@ extension MachineConfiguration {
         image.startsAtLogin = nil
         image.keepsMacAwake = nil
         image.watchdog = nil
+        image.suspendsAfterIdle = nil
+        image.idleSuspension = nil
+        image.timeLimit = nil
         image.disc = nil
         image.recording = nil
         image.creator = nil
@@ -332,6 +335,9 @@ extension MachineConfiguration {
         received.startsAtLogin = startsAtLogin
         received.keepsMacAwake = keepsMacAwake
         received.watchdog = watchdog
+        received.suspendsAfterIdle = suspendsAfterIdle
+        received.idleSuspension = idleSuspension
+        received.timeLimit = timeLimit
         received.disc = disc
         received.recording = recording
         received.creator = creator

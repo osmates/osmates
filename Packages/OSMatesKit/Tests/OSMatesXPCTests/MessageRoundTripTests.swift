@@ -298,7 +298,7 @@ import Testing
             .stopVideo(session: session), .apply(.unshare(name: "work")), .applyEgress(try policy(), over: 3),
             .setSeamless(on: true, opening: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"), .seamlessState,
             .seamlessEndpoint(app: nil, opened: false), .apply(.appLaunchers(true)),
-            .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .requestShutDown, .stop,
+            .settleEgress, .pause, .resume, .activity, .memory, .powerOff, .suspend, .use, .requestShutDown, .stop,
             .showWindow,
             .perform(
                 [.keyDown(.shift), .buttonDown(.left, at: DisplayPoint(x: 3, y: 4))], by: client, origin: .agent,
@@ -328,6 +328,7 @@ import Testing
             boot: .firmware(FirmwareBoot(code: URL(filePath: "/code.fd"), variables: URL(filePath: "/vars.fd"))))
         return [
             .suspendRefusal(.memoryRefused(.controllersWithoutDriver(["0000:00:05.0"]))),
+            .use(WorkerUse(window: WindowUse(isOpen: true, wasUsed: true), connections: 2, runsProgram: true)),
             .seamless(SeamlessState(machine: "win", on: true, windows: 3, apps: 2)), .endpoint,
             .displayResize(
                 DisplayResizeResult(

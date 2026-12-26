@@ -755,6 +755,9 @@ public actor MachineLibrary {
         if case .watchdog(true) = change, current.isEphemeral {
             throw ServiceError.invalidInput(FailureReason(Watchdog.temporaryRefusal))
         }
+        if case .suspendsAfterIdle(let minutes?) = change, minutes != 0, current.isEphemeral {
+            throw ServiceError.invalidInput(FailureReason(IdleSuspend.temporaryRefusal))
+        }
         let bundle = store.bundle(for: current.id)
         let copied = current.disc.flatMap { bundle.holdsCopiedDisc($0) ? $0 : nil }
         change.apply(to: &current)
@@ -879,7 +882,8 @@ public actor MachineLibrary {
         shares: [SharedFolder]? = nil, creator: String? = nil,
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool = true, keepsIdentifier: Bool = false,
-        sharesSourceAccess: Bool = false, tpm: TPMChoice? = nil, staging: (@Sendable () async throws -> Void)? = nil
+        sharesSourceAccess: Bool = false, tpm: TPMChoice? = nil, agentTerms: AgentMachineTerms? = nil,
+        staging: (@Sendable () async throws -> Void)? = nil
     ) async throws -> MachineConfiguration {
         if keepsIdentifier {
             try checkIdentifier(of: source)
@@ -953,6 +957,7 @@ public actor MachineLibrary {
         clone.guestHostName = installer == nil ? nil : names.hostName
         clone.createdAt = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down))
         clone.isEphemeral = isEphemeral
+        clone.take(agentTerms)
         // A throwaway clone takes no automatic snapshots; another keeps its source's policy (ADR-0079).
         clone.snapshotPolicy = isEphemeral ? .none : source.snapshotPolicy
         clone.owner = owner

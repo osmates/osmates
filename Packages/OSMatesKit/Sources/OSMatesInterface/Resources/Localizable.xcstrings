@@ -4269,6 +4269,16 @@
         }
       }
     },
+    "%@ left" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Còn %@"
+          }
+        }
+      }
+    },
     "%@ lets anyone read its objects, without a signature." : {
       "localizations" : {
         "vi" : {
@@ -4530,6 +4540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ đã hết chỗ trống."
+          }
+        }
+      }
+    },
+    "%@ reached its time limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã hết thời hạn"
           }
         }
       }
@@ -9755,6 +9775,16 @@
         }
       }
     },
+    "A temporary machine has no place for its memory, so it can't be suspended when it's idle." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy ảo tạm thời không có chỗ lưu bộ nhớ nên không thể ngủ đông khi không dùng."
+          }
+        }
+      }
+    },
     "A temporary machine is deleted when it stops, so it can't start at login." : {
       "localizations" : {
         "vi" : {
@@ -10411,6 +10441,16 @@
         }
       }
     },
+    "After %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau %@"
+          }
+        }
+      }
+    },
     "After a restart: %@" : {
       "localizations" : {
         "vi" : {
@@ -11044,12 +11084,42 @@
         }
       }
     },
+    "An agent made it for %@. OSMates turned it off and deletes it after this Mac was awake for 24 more hours. To keep it, start it or change its settings." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong %@. OSMates đã tắt và sẽ xóa máy ảo sau khi máy Mac này thức thêm 24 giờ. Để giữ lại, hãy khởi động hoặc thay đổi cài đặt của máy ảo."
+          }
+        }
+      }
+    },
+    "An agent made it for %@. OSMates turned it off and keeps it until you delete it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong %@. OSMates đã tắt và giữ máy ảo cho đến khi bạn xóa."
+          }
+        }
+      }
+    },
     "An agent made it." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Do agent tạo."
+          }
+        }
+      }
+    },
+    "An agent made this machine for a limited time. OSMates then turns it off, and deletes it with its disks and snapshots once this Mac was awake for 24 more hours. If you start it, use it or change its settings, it stays until you delete it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent tạo máy ảo này để dùng trong thời gian có hạn. Khi hết hạn, OSMates tắt máy ảo, rồi xóa cùng ổ đĩa và các snapshot sau khi máy Mac này thức thêm 24 giờ. Nếu bạn khởi động, sử dụng hoặc thay đổi cài đặt, máy ảo sẽ được giữ cho đến khi bạn xóa."
           }
         }
       }
@@ -11110,6 +11180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Máy ảo được nhập giữ UUID hệ thống cũ, dùng UUID bạn dán vào hoặc nhận danh tính mới."
+          }
+        }
+      }
+    },
+    "An open window, a command, a copy, a port forward in use, a recording and a view on another device count as use. Work that began inside the machine doesn’t. An agent’s next call resumes it, and you start it as any suspended machine." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ đang mở, lệnh đang chạy, việc sao chép, chuyển tiếp cổng đang dùng, việc ghi và màn hình mở trên thiết bị khác đều được tính là đang dùng. Công việc bắt đầu bên trong máy ảo thì không. Lần gọi tiếp theo của agent sẽ đánh thức máy ảo, còn bạn khởi động như mọi máy ảo đang ngủ đông."
           }
         }
       }
@@ -22779,6 +22859,16 @@
         }
       }
     },
+    "Keep This Machine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ lại máy ảo này"
+          }
+        }
+      }
+    },
     "Keep a snapshot" : {
       "localizations" : {
         "vi" : {
@@ -29676,6 +29766,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đầu ra"
+          }
+        }
+      }
+    },
+    "Over. Deleted in %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời hạn. Sẽ bị xóa sau %@."
+          }
+        }
+      }
+    },
+    "Over. OSMates doesn’t delete it by itself." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hết thời hạn. OSMates không tự xóa máy ảo này."
           }
         }
       }
@@ -37196,6 +37306,16 @@
         }
       }
     },
+    "Suspend When Idle" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngủ đông khi không dùng"
+          }
+        }
+      }
+    },
     "Suspend it or quit its window, then start it." : {
       "localizations" : {
         "vi" : {
@@ -44385,6 +44505,16 @@
         }
       }
     },
+    "Time Limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời hạn"
+          }
+        }
+      }
+    },
     "Time Zone" : {
       "localizations" : {
         "vi" : {
@@ -50645,6 +50775,16 @@
         }
       }
     },
+    "expires" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hết hạn"
+          }
+        }
+      }
+    },
     "extra" : {
       "comment" : "A word that finds a setting in the search, never shown",
       "localizations" : {
@@ -51025,6 +51165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhone và iPad"
+          }
+        }
+      }
+    },
+    "idle" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "không dùng"
           }
         }
       }

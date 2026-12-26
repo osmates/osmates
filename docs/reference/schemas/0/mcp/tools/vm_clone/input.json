@@ -23,6 +23,12 @@
       "description": "Go ahead even if it may stall Windows; default false.",
       "type": "boolean"
     },
+    "idle_suspend_minutes": {
+      "description": "Suspend it after this many minutes without use, at least 5; 0 never. Default 30. The next call to it resumes it.",
+      "maximum": 1440,
+      "minimum": 0,
+      "type": "integer"
+    },
     "keep_identifier": {
       "description": "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one machine with it runs at a time. Default false.",
       "type": "boolean"
@@ -45,6 +51,12 @@
     "source": {
       "description": "The machine to clone; default the template for agents.",
       "type": "string"
+    },
+    "time_limit_hours": {
+      "description": "Turn it off after this many hours and delete it a day later, unless the person uses it. Default no limit.",
+      "maximum": 720,
+      "minimum": 1,
+      "type": "integer"
     },
     "tpm": {
       "description": "For a Windows source.",

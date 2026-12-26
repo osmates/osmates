@@ -122,6 +122,7 @@ public enum AuditDetail {
         if let secureBoot = request.secureBoot {
             detail["secureBoot"] = AuditValue(secureBoot)
         }
+        note(request.agentTerms, in: &detail)
         return detail
     }
 
@@ -174,7 +175,17 @@ public enum AuditDetail {
         if let shares = request.shares {
             detail["shares"] = .list(shares.map { .object(share($0)) })
         }
+        note(request.agentTerms, in: &detail)
         return detail
+    }
+
+    private static func note(_ terms: AgentMachineTerms?, in detail: inout Detail) {
+        if let minutes = terms?.suspendsAfterIdle {
+            detail["suspendsAfterIdle"] = AuditValue(minutes)
+        }
+        if let hours = terms?.timeLimitHours {
+            detail["timeLimitHours"] = AuditValue(hours)
+        }
     }
 
     public static func run(_ request: RunRequest) -> Detail {
@@ -282,6 +293,8 @@ public enum AuditDetail {
         case .keepsMacAwake(let on): ["keepsMacAwake": AuditValue(on)]
         case .startsAtLogin(let on): ["startsAtLogin": AuditValue(on)]
         case .watchdog(let on): ["watchdog": AuditValue(on)]
+        case .suspendsAfterIdle(let minutes): ["suspendsAfterIdle": AuditValue(minutes ?? 0)]
+        case .endTimeLimit: ["timeLimit": "ended"]
         case .rosetta(let on): ["rosetta": AuditValue(on)]
         case .acceleratedGraphics(let on): ["acceleratedGraphics": AuditValue(on)]
         case .displayCount(let count): ["displayCount": AuditValue(count)]

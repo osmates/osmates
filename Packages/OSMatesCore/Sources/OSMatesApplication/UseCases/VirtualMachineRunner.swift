@@ -407,6 +407,9 @@ public actor VirtualMachineRunner {
     var keptForThePerson = false
     var windowShows = false
     var windowClosedByThePerson = false
+    var windowIsVisible = false
+    // Any click or key of the person's since this worker started (ADR-0289).
+    var personUsedTheRun = false
     // The boxes of the elements the guest last listed, by ref, for the agent's pointer.
     private var elementBoxes: (width: Int, height: Int, boxes: [String: ElementBox])?
     // The machine's last element reads, for reads of what changed since one (ADR-0142).
@@ -1478,7 +1481,7 @@ public actor VirtualMachineRunner {
                     shutDownObstacle: obstacle, startFailure: startFailure, worker: worker, endsWorker: endsWorker,
                     restoreFailure: restoreFailure,
                     suspension: suspension,
-                    frameworkSound: builtSound),
+                    frameworkSound: builtSound, windowUsed: state.isFinal ? personUsedTheRun : nil),
                 for: id)
         } catch {
             // Without it osmatesd reads the worker's exit as one without a final state.
@@ -2780,7 +2783,8 @@ extension VirtualMachineRunner: MachineControl {
             try await connectDisplays(count: count)
         case .cpuCount, .memorySize, .network, .processorName, .snapshotPolicy, .recording, .startsAtLogin, .watchdog,
             .rosetta, .acceleratedGraphics, .displayCount, .highDynamicRange, .secureBoot, .securityKey,
-            .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential:
+            .nestedVirtualization, .grantCredential, .revokeCredential, .endCredential, .suspendsAfterIdle,
+            .endTimeLimit:
             throw ServiceError.invalidInput("A running machine does not take \(change); osmatesd records it.")
         }
         if var spec = assignment?.spec {

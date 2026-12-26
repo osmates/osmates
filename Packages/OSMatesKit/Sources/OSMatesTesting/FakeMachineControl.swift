@@ -1533,6 +1533,19 @@ public final class FakeMachineControl: MachineControl {
     public func suspendRefusal() async throws -> SuspendRefusal? {
         refusal.withLock { $0 }
     }
+
+    private let seenUse = Mutex<WorkerUse?>(WorkerUse())
+
+    // Nil fails the call, as a worker that doesn't say.
+    public var useAnswer: WorkerUse? {
+        get { seenUse.withLock { $0 } }
+        set { seenUse.withLock { $0 = newValue } }
+    }
+
+    public func use() async throws -> WorkerUse {
+        guard let use = useAnswer else { throw ServiceError.controlFailed("no answer") }
+        return use
+    }
 }
 
 extension GuestRequest {

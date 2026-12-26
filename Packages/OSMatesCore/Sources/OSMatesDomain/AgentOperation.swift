@@ -13,11 +13,13 @@ public struct MachineFacts: Hashable, Sendable {
     public var isAgentTemplate: Bool
     public var shares: [SharedFolder]
     public var snapshotCount: Int
+    // Only the person uses it from here on (ADR-0289).
+    public var isPastTimeLimit: Bool
 
     public init(
         id: VirtualMachineID, name: String, creator: String? = nil, origin: VirtualMachineID? = nil,
         shares: [SharedFolder] = [], snapshotCount: Int = 0, sharesOriginAccess: Bool = false,
-        isAgentTemplate: Bool = false
+        isAgentTemplate: Bool = false, isPastTimeLimit: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -27,6 +29,7 @@ public struct MachineFacts: Hashable, Sendable {
         self.isAgentTemplate = isAgentTemplate
         self.shares = shares
         self.snapshotCount = snapshotCount
+        self.isPastTimeLimit = isPastTimeLimit
     }
 
     public init(_ machine: MachineConfiguration, snapshotCount: Int = 0) {
@@ -34,7 +37,8 @@ public struct MachineFacts: Hashable, Sendable {
             id: machine.id, name: machine.name, creator: machine.creator, origin: machine.origin?.machine,
             shares: machine.shares, snapshotCount: snapshotCount,
             sharesOriginAccess: machine.origin?.sharesAccess == true,
-            isAgentTemplate: AgentTemplate.newest(in: [machine]) != nil)
+            isAgentTemplate: AgentTemplate.newest(in: [machine]) != nil,
+            isPastTimeLimit: machine.timeLimit?.reachedAt != nil)
     }
 
     public init(_ spec: VirtualMachineSpec) {

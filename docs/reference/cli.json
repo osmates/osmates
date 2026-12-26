@@ -2562,6 +2562,46 @@
                 "valueName": "no-watchdog"
               },
               {
+                "abstract": "Suspend the machine when nothing used it for this many minutes, 5 to 1440; 0 is never.",
+                "discussion": "Its open window, a command, a job, a copy, a connection through a forward or ssh, a recording and a view on another device are use. Work inside the guest that OSMates didn't start isn't. An agent's next call resumes the machine; you start it as any suspended one. A machine that can't be suspended goes on running, and `osmates vm events` says why. Machines agents make have 30 minutes unless the agent asks otherwise.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "suspend-when-idle"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "suspend-when-idle"
+                },
+                "shouldDisplay": true,
+                "valueName": "minutes"
+              },
+              {
+                "abstract": "Keep a machine an agent made with a time limit.",
+                "discussion": "OSMates turns such a machine off at its limit and deletes it a day later. Starting it, opening its window or changing any of its settings keeps it too.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-time-limit"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-time-limit"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-time-limit"
+              },
+              {
                 "abstract": "Run x86_64 Linux programs with Rosetta.",
                 "discussion": "It changes only while the machine is shut down.",
                 "isOptional": true,

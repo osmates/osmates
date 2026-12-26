@@ -145,7 +145,7 @@ extension VirtualMachineSupervisor {
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
                     keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                    tpm: request.tpm)
+                    tpm: request.tpm, agentTerms: request.agentTerms)
             }
         } else if isActive(source.id) {
             // A running machine's disks are cloned as for a snapshot: once its agent, if it answers, has written the
@@ -162,7 +162,7 @@ extension VirtualMachineSupervisor {
                         preset: request.preset, recording: request.recording, muted: request.muted,
                         egress: request.egress, keepsDisc: request.keepsDisc != false,
                         keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                        tpm: request.tpm,
+                        tpm: request.tpm, agentTerms: request.agentTerms,
                         staging: { _ = try await control.snapshot(into: files.url, includingMemory: false) })
                 }
             } catch {
@@ -179,7 +179,7 @@ extension VirtualMachineSupervisor {
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
                     keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                    tpm: request.tpm)
+                    tpm: request.tpm, agentTerms: request.agentTerms)
             }
         }
         if let owner, !ownedByRun {
@@ -220,6 +220,9 @@ extension VirtualMachineSupervisor {
         named name: String, options: StartOptions, handedOn: Bool, firmwareUpdate: JobID? = nil
     ) async throws -> VirtualMachineStatus {
         let id = try await library.machine(named: name).id
+        if let suspending = uses.suspending[id] {
+            _ = try? await suspending.value
+        }
         cancelGuestRestart(id)
         let turn = Turn(machine: id, kind: .settings)
         await waitForTurn(turn)

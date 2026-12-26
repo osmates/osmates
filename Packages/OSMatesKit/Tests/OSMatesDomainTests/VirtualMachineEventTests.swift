@@ -13,7 +13,8 @@ import Testing
             .workspaceKept(reason: "stopped"), .workspaceForgotten(reason: "deleted"), .networkChanged(.connected),
             .notStartedAtLogin(Explanation(problem: "p")), .notStartedWhenReady(Explanation(problem: "p")),
             .egressBlocked(Self.refused),
-            .egressChanged(EgressChange(mode: .blocked)),
+            .egressChanged(EgressChange(mode: .blocked)), .idleSuspended(minutes: 30),
+            .timeLimitReached(hours: 48, deletion: .afterADayOff),
         ]
         for kind in audited {
             #expect(kind.audited != nil, "\(kind)")
@@ -24,6 +25,7 @@ import Testing
             .sharesMounted(root: "/mnt", remounted: false), .agentLost, .memoryOverBudget(Self.overMemory),
             .memoryWithinBudget(Self.backMemory), .watchdogRestarting(count: 1),
             .watchdogLeftStopped(Explanation(problem: "p")), .watchdogRefused(Explanation(problem: "p")),
+            .idleSuspendRefused(reason: .suspend(.noPlace)),
         ]
         for kind in left {
             #expect(kind.audited == nil, "\(kind)")

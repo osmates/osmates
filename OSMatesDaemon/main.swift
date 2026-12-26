@@ -459,6 +459,13 @@ let watchdogLogger = Logger(subsystem: "com.osmates.OSMates", category: "watchdo
 let watchdog = MachineWatchdog(
     target: SupervisorWatchdogTarget(supervisor: supervisor, library: library), audit: trail,
     store: FileWatchdogRestartStore(), log: { watchdogLogger.notice("\($0, privacy: .public)") })
+// Suspends idle machines, and turns off and deletes agents' machines past their time limit (ADR-0289).
+let idleLogger = Logger(subsystem: "com.osmates.OSMates", category: "idle")
+let idleWatch = MachineIdleWatch(
+    target: SupervisorIdleWatchTarget(
+        supervisor: supervisor, jobs: { Set(await jobs.runningJobs().map(\.machine)) }),
+    store: FileTimeLimitStore(), audit: trail, gate: gate, uptime: { HostClocks.uptime() },
+    log: { idleLogger.notice("\($0, privacy: .public)") })
 // The files of writable shares that run on the Mac, noted at a start and compared at a stop or an agent session's end
 // (ADR-0168).
 let shareWatchLogger = Logger(subsystem: "com.osmates.OSMates", category: "share-watch")
@@ -587,6 +594,10 @@ if installed.own != .replaced {
     Task {
         await supervisor.notify(with: watchdog)
         await watchdog.run()
+    }
+    Task {
+        await startup.value
+        await idleWatch.run()
     }
     Task {
         await supervisor.notify(with: macOSUpdates)
@@ -763,6 +774,7 @@ do {
         auditExports: auditExports,
         images: machineImages,
         launchers: launchers,
+        personUses: { await supervisor.personUses($0) },
         exit: closeAndExit
     )
     // A build replaced in place runs under the job definition it was registered with until it is registered again.

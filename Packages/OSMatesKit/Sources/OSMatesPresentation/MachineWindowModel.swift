@@ -428,6 +428,11 @@ public final class MachineWindowModel {
         await runner.personUsedWindow()
     }
 
+    // A menu command or a click on the Dock icon, which takes nothing from an agent (ADR-0289).
+    public func personActed() async {
+        await runner.personActed()
+    }
+
     // Take Control: the runner stops the agent's input before osmatesd hears of it (ADR-0085).
     public func takeControl() async {
         await runner.personTookControl()

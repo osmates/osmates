@@ -41,6 +41,7 @@ final class MachineSettingsFixtures {
             case linuxBeforeMacOS27 = "linux before macOS 27"
             case linuxBeforeMacOS27WithBothOn = "linux before macOS 27 with both on"
             case loginItemMissing = "login item missing"
+            case agentsWithATimeLimit = "agent's with a time limit"
 
             var testDescription: String { rawValue }
         }
@@ -317,6 +318,12 @@ final class MachineSettingsFixtures {
             }
         case .loginItemMissing:
             machine = try await fixtures.debian { $0.startsAtLogin = true }
+        case .agentsWithATimeLimit:
+            machine = try await fixtures.debian("scratch") {
+                $0.creator = MachineSettingsFixtures.agent.key
+                $0.suspendsAfterIdle = IdleSuspend.agentMinutes
+                $0.timeLimit = MachineTimeLimit(hours: 48)
+            }
         }
         return State(kind: kind, model: try await fixtures.model(machine), environment: environment)
     }

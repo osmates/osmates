@@ -355,7 +355,12 @@ public struct DeviceMachines: Sendable {
     // MARK: - Orders
 
     public func perform(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {
-        try await saying { try await carryOut(order, by: device) }
+        try await saying {
+            if let id = order.usedMachine, let machine = try? await find(id) {
+                await service.personUses(machine.id)
+            }
+            return try await carryOut(order, by: device)
+        }
     }
 
     private func carryOut(_ order: MachineOrder, by device: PairedDevice?) async throws -> MachineAnswer {

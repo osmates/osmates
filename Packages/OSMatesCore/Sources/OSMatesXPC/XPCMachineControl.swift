@@ -202,6 +202,10 @@ struct XPCMachineControl: MachineControl {
         }
     }
 
+    func use() async throws -> WorkerUse {
+        try await send(.use) { if case .use(let use) = $0 { use } else { nil } }
+    }
+
     func forwards() async throws -> [ForwardStatus] {
         try await send(.forwards) { if case .forwards(let statuses) = $0 { statuses } else { nil } }
     }

@@ -1202,6 +1202,7 @@ extension MachineLibrary {
             lastBuild: appBuild,
             egress: request.egress.flatMap { $0 == .open ? nil : $0 }
         )
+        machine.take(request.agentTerms)
         if template.sound {
             machine.sound = Self.newSound(muted: request.creator != nil)
         }

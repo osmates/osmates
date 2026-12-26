@@ -18,6 +18,8 @@ are in this conversation, use them instead: two sessions would compete for a mac
 - Your first change takes the machine's lease and a snapshot of its disks. Each call renews the lease; it ends 30
   minutes after the last one, when this program exits, or on `control_release`. When the person takes control,
   stop: wait for `controlResumed` in `vm_events`, then take a screenshot.
+- A machine you make suspends after 30 minutes without use, and your next call to it resumes it. For one you need
+  only for a while, give `vm_create` or `vm_clone` a `time_limit_hours`.
 - Use no other `osmates` command: the rest are the person's.
 - Run each command bare, not inside another program or after `VAR=value`, so the session stays this program's.
 

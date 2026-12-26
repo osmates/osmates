@@ -118,8 +118,8 @@ extension VirtualMachineToolbox {
                 Forwards ports of this Mac's localhost (127.0.0.1 and ::1) to the guest through its guest agent, to \
                 the guest's localhost unless an address the guest has is given, now and at its next starts. add takes \
                 "8080:80", "15353:53/udp" or "9000:[::1]:9000"; remove takes "8080" or "15353/udp"; with neither it \
-                lists them, and the TCP ports programs in the running guest listen on, which open nothing here. Mac ports below 1024 are refused: only root binds them there. The person approves each \
-                addition. A program on this Mac that binds the same port later loses its localhost clients to the \
+                lists them, and the TCP ports programs in the running guest listen on, which open nothing here. Mac \
+                ports below 1024 are refused: only root binds them there. The person approves each addition. A program on this Mac that binds the same port later loses its localhost clients to the \
                 forward until the forward goes. Clones get none.
                 """,
             inputSchema: object(

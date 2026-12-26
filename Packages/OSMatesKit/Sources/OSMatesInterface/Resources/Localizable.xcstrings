@@ -29112,6 +29112,16 @@
         }
       }
     },
+    "OSMates offers no nested virtualization for FreeBSD machines." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSMates không hỗ trợ ảo hóa lồng nhau cho máy ảo FreeBSD."
+          }
+        }
+      }
+    },
     "OSMates pastes text while the machine types through an input method." : {
       "localizations" : {
         "vi" : {
@@ -45432,6 +45442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quá trình tạo này cho ra một mẫu. Mẫu không khởi động được, chỉ các bản sao của mẫu khởi động được."
+          }
+        }
+      }
+    },
+    "This creation ends as a template, whose settings don’t change." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá trình tạo này cho ra một mẫu, mà cài đặt của mẫu thì không thay đổi được."
           }
         }
       }

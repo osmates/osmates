@@ -151,7 +151,7 @@ extension VirtualMachineCommand {
                 $ osmates vm set dev --clipboard off
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Option(
@@ -208,22 +208,7 @@ extension VirtualMachineCommand {
                     """))
         var shortcuts: ShortcutsArgument?
 
-        @Option(
-            help: ArgumentHelp(
-                "A share's name and its folder on the Mac.",
-                discussion: """
-                    Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in \
-                    /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. A share of the same \
-                    name is replaced, which is how --read-only goes on or off for one.
-                    """,
-                valueName: "name=folder"))
-        var share: [ShareArgument] = []
-
-        @Flag(help: "The guest only reads the shares this command gives.")
-        var readOnly = false
-
-        @Flag(help: "The Mac's changes to the shares this command gives don't reach the guest's file watchers.")
-        var noEvents = false
+        @OptionGroup var sharing: ShareOptions
 
         @Option(help: ArgumentHelp("The name of a share to take away.", valueName: "name"))
         var unshare: [String] = []
@@ -508,7 +493,8 @@ extension VirtualMachineCommand {
 
         func validate() throws {
             guard
-                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil || !share.isEmpty
+                clipboard != nil || dragAndDrop != nil || appLaunchers != nil || shortcuts != nil
+                    || !sharing.share.isEmpty
                     || !unshare.isEmpty
                     || cpus != nil
                     || memory != nil || network != nil || processorName != nil || !forward.isEmpty
@@ -518,14 +504,12 @@ extension VirtualMachineCommand {
                     || graphics3D != nil || secureBoot != nil || securityKey != nil || displays != nil
                     || nestedVirtualization != nil || hdr != nil || !tag.isEmpty || !untag.isEmpty || keep
             else { throw ValidationError("Name a setting to change, such as --cpus, --clipboard or --forward.") }
-            guard !readOnly || !share.isEmpty else { throw ValidationError("--read-only goes with --share.") }
             if address != nil, network?.choice.network == nil {
                 throw ValidationError("--address goes with --network shared:<name> or host-only:<name>.")
             }
             if interface != nil, network?.choice.network?.mode != .shared {
                 throw ValidationError("--interface goes with --network shared:<name>.")
             }
-            guard !noEvents || !share.isEmpty else { throw ValidationError("--no-events goes with --share.") }
         }
 
         func run() async throws {
@@ -533,9 +517,7 @@ extension VirtualMachineCommand {
             let changes =
                 (tags == MachineTagEdit() ? [] : [MachineSettingChange.tags(tags)])
                 + unshare.map { MachineSettingChange.unshare(name: $0) }
-                + share.map {
-                    .share(SharedFolder(name: $0.name, folder: $0.folder, readOnly: readOnly, events: !noEvents))
-                }
+                + sharing.folders.map { .share($0) }
                 + [
                     clipboard.map { MachineSettingChange.clipboard($0.sharing) },
                     dragAndDrop.map { MachineSettingChange.dragAndDrop($0) },
@@ -621,12 +603,12 @@ extension VirtualMachineCommand {
             if let shortcuts {
                 lines.append("Shortcuts: \(VirtualMachineToolbox.describe(shortcuts.profile)).")
             }
-            if !share.isEmpty || !unshare.isEmpty {
+            if !sharing.share.isEmpty || !unshare.isEmpty {
                 lines.append(VirtualMachineToolbox.describeShares(info).description)
             }
             // A share a program in the machine can write, holding a repository whose hooks the Mac runs (ADR-0168).
             let holding = Set((info.repositoryShares ?? []).map { $0.lowercased() })
-            for added in share where !readOnly && holding.contains(added.name.lowercased()) {
+            for added in sharing.share where !sharing.readOnly && holding.contains(added.name.lowercased()) {
                 lines.append(
                     Self.repositoryCaution(
                         machine: info.configuration?.name ?? info.status.name,

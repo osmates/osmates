@@ -144,6 +144,9 @@ date: 2026-10-31
 
      app "OSMates.app"
      binary "#{appdir}/OSMates.app/Contents/Helpers/osmates"
+     bash_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/osmates.bash"
+     zsh_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/_osmates"
+     fish_completion "#{appdir}/OSMates.app/Contents/Resources/Completions/osmates.fish"
 
      # Machines, keys, grants and the audit trail in ~/Library/Application Support/OSMates are never zapped.
      zap trash: [
@@ -257,3 +260,5 @@ date: 2026-10-31
   2026-12-05: the cask's disk image is the release's on GitHub and its livecheck every build's feed, and the tap's cask
   is written from the published disk image and committed by hand. The amendments of 2026-12-01 and ADR-0216's on these
   points no longer apply.
+- Point 8 is amended in place by [ADR-0287](0287-a-machine-ready-in-one-command.md) (2026-12-26): the cask also links
+  the app's completion scripts for bash, zsh and fish.

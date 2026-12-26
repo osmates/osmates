@@ -7,7 +7,7 @@ import OSMatesVision
 
 // The machine a control command acts on.
 struct MachineArgument: ParsableArguments {
-    @Argument(help: MachineArgument.help)
+    @Argument(help: MachineArgument.help, completion: .names(.machines))
     var machine: String
 }
 
@@ -132,7 +132,7 @@ extension VirtualMachineCommand {
                 first takes the size of its window again at the next start.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Argument(

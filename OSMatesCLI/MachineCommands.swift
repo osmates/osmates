@@ -30,6 +30,7 @@ extension VirtualMachineCommand {
                 Examples:
                 $ osmates vm create dev --start
                 $ osmates vm create "Build Server" --image ubuntu-26.04 --memory 8G
+                $ osmates vm create web --share code=$HOME/src --forward 8080:80 --start
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create win --image windows --iso Win11_Arm64.iso --password-stdin
                 $ printf '%s\\n' "$PASSWORD" | osmates vm create desk --image ubuntu-26.04-desktop --password-stdin
                 """
@@ -235,6 +236,37 @@ extension VirtualMachineCommand {
         @Option(help: ArgumentHelp("A destination its allowlist allows; repeat for more.", valueName: "rule"))
         var allow: [String] = []
 
+        @OptionGroup var sharing: ShareOptions
+
+        @Option(
+            help: ArgumentHelp(
+                "A port of the Mac's 127.0.0.1 and ::1 to forward to the guest. Repeat for more.",
+                discussion: """
+                    As `osmates vm set` takes it: 8080, 8080:80, 9000:[::1]:9000 or 15353:53/udp. A Mac port that a \
+                    program or a running machine has is refused before the machine is made.
+                    """,
+                valueName: "mac-port[:[guest-address:]guest-port][/udp]"),
+            transform: PortForward.argument)
+        var forward: [PortForward] = []
+
+        @Option(
+            help: ArgumentHelp(
+                "nat, shared:<name> or host-only:<name>. Default: nat.",
+                discussion: """
+                    Machines on a shared network reach each other, this Mac and the internet; on a host-only \
+                    network, each other and this Mac. It counts from the machine's first start: the creation \
+                    itself runs on nat.
+                    """,
+                valueName: "network"))
+        var network: NetworkArgument?
+
+        @Flag(
+            inversion: .prefixedNo,
+            help: ArgumentHelp(
+                "Let a Windows or Linux machine run its own hypervisor, such as WSL2, Hyper-V or KVM. Default: off.",
+                discussion: "It needs a Mac with an M3 chip or later."))
+        var nestedVirtualization: Bool?
+
         @Option(
             help: ArgumentHelp(
                 "The volume whose library the machine goes in, by name or UUID. Default: the startup volume.",
@@ -305,9 +337,15 @@ extension VirtualMachineCommand {
                 throw ValidationError(
                     "A resumed creation starts its machine as its first command asked; leave out --start.")
             }
+            if resume, !sharing.share.isEmpty || !forward.isEmpty || network != nil || nestedVirtualization != nil {
+                throw ValidationError(
+                    "A resumed creation keeps the settings its first command gave; leave out --share, --forward, "
+                        + "--network and --nested-virtualization, and change them with `osmates vm set` afterwards.")
+            }
         }
 
         func run() async throws {
+            try sharing.checkFolders()
             let service = makeService()
             let reference = try Self.reference(image)
             var imagePath: String?
@@ -457,6 +495,10 @@ extension VirtualMachineCommand {
             request.productKey = productKeyStdin ? readLine(strippingNewline: true) ?? "" : nil
             request.enablesRemoteLogin = remoteLogin
             request.clipboard = clipboard?.sharing
+            request.shares = sharing.share.isEmpty ? nil : sharing.folders
+            request.forwards = forward.isEmpty ? nil : forward
+            request.network = network?.choice
+            request.nestedVirtualization = nestedVirtualization
             request.start = start ? CreationStart(opensWindow: !noWindow) : nil
             request.windows = edition.map { WindowsChoices(edition: $0) }
             request.locale = LocaleChoices.parse(
@@ -678,7 +720,7 @@ extension VirtualMachineCommand {
                 Linux `osmates vm create <name> --image <file>`.
                 """)
 
-        @Argument(help: "The machine, shut down.")
+        @Argument(help: "The machine, shut down.", completion: .names(.machinesAndTemplates))
         var machine: String
 
         @Argument(help: "The file to write.")
@@ -783,7 +825,8 @@ extension VirtualMachineCommand {
                 discussion: """
                     A running machine is held while its disk is copied, longer when `osmates vm info` says its disk \
                     image is in many pieces. A clone of a template is a machine like any other.
-                    """))
+                    """),
+            completion: .names(.machinesAndTemplates))
         var source: String
 
         @Argument(help: "The clone's name as OSMates shows it.")
@@ -811,7 +854,9 @@ extension VirtualMachineCommand {
             }
         }
 
-        @Option(help: "A snapshot of the source to clone instead of its current state.")
+        @Option(
+            help: "A snapshot of the source to clone instead of its current state.",
+            completion: .names(.snapshots(afterSubcommands: 2)))
         var snapshot: String?
 
         @Flag(help: "Delete the clone once it stops.")
@@ -943,7 +988,9 @@ extension VirtualMachineCommand {
                 --yes, it asks first.
                 """)
 
-        @Argument(help: "The machine's or the creation's name, host name or identifier.")
+        @Argument(
+            help: "The machine's or the creation's name, host name or identifier.",
+            completion: .names(.machinesAndTemplates))
         var machine: String
 
         @Flag(help: "Do not ask first about a roaming machine on this Mac.")
@@ -980,7 +1027,7 @@ extension VirtualMachineCommand {
                 may stay fragmented, and the command says so before it starts.
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @OptionGroup var output: OutputOptions<DiskCompaction>
@@ -1152,7 +1199,7 @@ extension VirtualMachineCommand {
                 $ osmates vm authorize win --new-tpm
                 """)
 
-        @Argument(help: MachineArgument.help)
+        @Argument(help: MachineArgument.help, completion: .names(.machines))
         var machine: String
 
         @Flag(name: .customLong("recovery-key"), help: "Read the recovery key that covers the machine.")

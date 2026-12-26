@@ -1960,6 +1960,12 @@
         "engine": {
           "$ref": "#/$defs/VirtualMachineEngineKind"
         },
+        "forwards": {
+          "items": {
+            "$ref": "#/$defs/PortForward"
+          },
+          "type": "array"
+        },
         "hostName": {
           "type": "string"
         },
@@ -1988,6 +1994,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "nestedVirtualization": {
+          "type": "boolean"
+        },
+        "network": {
+          "$ref": "#/$defs/NetworkChoice"
         },
         "password": {
           "type": "string"
@@ -2168,6 +2180,54 @@
           },
           "required": [
             "vmnet"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NetworkChoice": {
+      "oneOf": [
+        {
+          "enum": [
+            "nat"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "shared": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "shared"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "hostOnly": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hostOnly"
           ],
           "type": "object"
         }

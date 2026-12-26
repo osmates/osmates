@@ -23,6 +23,30 @@ extension AgentGateTests {
         #expect(try await world.supervisor.library().creations.isEmpty)
     }
 
+    // Nor its forwards, network or nested virtualization (ADR-0287).
+    @Test(arguments: [
+        MachineSettingChange.forward(PortForward(hostPort: 18_080, guestPort: 80)), .network(.shared(name: "lab")),
+        .nestedVirtualization(true),
+    ])
+    func refusesAnAgentsNewMachineWithAPersonsSetting(_ setting: MachineSettingChange) async throws {
+        try await world.grant(.newMachines, for: .always)
+        let gate = world.gate(try await world.session())
+        var request = MachineRequest(template: try #require(MachineTemplate.named("debian-13")), name: "open")
+        switch setting {
+        case .forward(let forward): request.forwards = [forward]
+        case .network(let choice, _, _): request.network = choice
+        default: request.nestedVirtualization = true
+        }
+
+        do {
+            _ = try await gate.startJob(.createMachine(request), media: nil)
+            Issue.record("The agent gave a new machine \(setting).")
+        } catch ServiceError.notPermitted(let denial) {
+            #expect(denial.reason == .personOnly)
+        }
+        #expect(try await world.supervisor.library().creations.isEmpty)
+    }
+
     // The library's check of a person's request: none of OSMates' own folders.
     @Test func refusesASharedFolderOfOSMatesOwn() async throws {
         let template = try #require(MachineTemplate.named("debian-13"))

@@ -646,6 +646,7 @@ public actor VirtualMachineRunner {
         publish {
             $0.display = assignment.spec.display
             $0.shortcuts = ShortcutProfile.effective(assignment.spec.shortcuts, for: assignment.spec.system)
+            $0.rightCommand = assignment.spec.rightCommand
             $0.isBasicDisplay = assignment.spec.basicDisplay == true
             $0.isInRecovery = assignment.spec.startsInRecovery
             $0.isTemporary = assignment.isTemporary
@@ -2775,6 +2776,8 @@ extension VirtualMachineRunner: MachineControl {
             try await applyShares(change, to: current.spec.shares ?? [], outside: current.protectedFolders)
         case .shortcuts(let profile):
             publish { $0.shortcuts = ShortcutProfile.effective(profile, for: current.spec.system) }
+        case .rightCommand(let key):
+            publish { $0.rightCommand = key }
         case .forward, .unforward:
             try await applyForwards(change)
         case .mute, .microphone:

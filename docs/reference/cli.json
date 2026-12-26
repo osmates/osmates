@@ -2253,6 +2253,30 @@
                 "valueName": "shortcuts"
               },
               {
+                "abstract": "What the right Command key is in a Windows or Linux guest: shortcuts or windows.",
+                "allValues": [
+                  "shortcuts",
+                  "windows"
+                ],
+                "discussion": "shortcuts, which new machines have, makes it the same as the left one. windows makes it the Windows or Super key, while the left one keeps the Mac Style shortcuts. With --shortcuts pc both are that key either way.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "right-command"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "right-command"
+                },
+                "shouldDisplay": true,
+                "valueName": "right-command"
+              },
+              {
                 "abstract": "A share's name and its folder on the Mac.",
                 "discussion": "Windows shows it on its share drive, such as Z:\\name. Linux and macOS show it in /mnt/osmates/name and /Volumes/osmates/name once the guest agent mounts it. `osmates vm set` replaces a share of the same name, which is how --read-only goes on or off for one.",
                 "isOptional": true,

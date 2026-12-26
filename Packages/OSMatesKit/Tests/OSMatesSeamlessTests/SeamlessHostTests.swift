@@ -91,6 +91,25 @@ import XPC
         #expect(keys.handle(elsewhere) === elsewhere, "a key for another window is AppKit's")
     }
 
+    // ADR-0291: the worker says so, and a combination of the right Command then passes the host's own menus by.
+    @Test func theRightCommandsCombinationsGoToTheGuest() throws {
+        let keys = SeamlessKeys()
+        let log = Log<WireKey>()
+        keys.window = { _ in 7 }
+        keys.send = { log.items.append($0) }
+        func paste(right: Bool) throws -> NSEvent {
+            let side = NSEvent.ModifierFlags(rawValue: right ? 0x10 : 0x08)
+            return try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.command, side], timestamp: 0, windowNumber: 0,
+                    context: nil, characters: "v", charactersIgnoringModifiers: "v", isARepeat: false, keyCode: 9))
+        }
+        #expect(keys.handle(try paste(right: true)) != nil, "either Command pastes until the worker says otherwise")
+        keys.rightCommandIsTheGuests = true
+        #expect(keys.handle(try paste(right: true)) == nil && log.items.last?.menusTook == false)
+        #expect(keys.handle(try paste(right: false)) != nil && log.items.last?.menusTook == true)
+    }
+
     @Test func theCursorIsTheGuestsAtItsSizeInPoints() throws {
         let cursor = SeamlessCursor.cursor(of: WireCodingTests.cursor(width: 32, height: 16))
         #expect(cursor.image.size == NSSize(width: 16, height: 8))

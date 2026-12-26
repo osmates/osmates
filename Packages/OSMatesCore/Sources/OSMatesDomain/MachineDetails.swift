@@ -27,6 +27,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
     public var appLaunchers: Bool?
     public var shares: [SharedFolder]
     public var shortcuts: ShortcutProfile?
+    public var rightCommand: RightCommandKey?
     public var processor: ProcessorModel?
     public var firmware: FirmwareRecord?
     public var creator: String?
@@ -95,6 +96,7 @@ public struct MachineDetails: Codable, Hashable, Sendable, Identifiable, Configu
         appLaunchers = configuration.appLaunchers
         shares = configuration.shares
         shortcuts = configuration.shortcuts
+        rightCommand = configuration.rightCommand
         processor = configuration.processor
         firmware = configuration.firmware
         creator = configuration.creator

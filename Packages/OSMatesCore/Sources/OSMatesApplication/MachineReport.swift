@@ -14,6 +14,8 @@ public struct MachineReport: Hashable, Sendable {
     public var clipboard: ClipboardStatus?
     // How Command reaches a Windows or Linux guest from the window; nil for a macOS guest (ADR-0054).
     public var shortcuts: ShortcutProfile?
+    // The same as the left one when nil (ADR-0291).
+    public var rightCommand: RightCommandKey?
     // A snapshot of the running machine has held it for a second or more, and still does (ADR-0053).
     public var isTakingSnapshot: Bool
     // A stop that waits for Windows (ADR-0060), or the window's Shut Down while Windows shows its update work.

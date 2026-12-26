@@ -165,6 +165,8 @@ public final class SeamlessHost {
             setCursor(SeamlessCursor.cursor(of: wire))
         case .keySteps(let serial, let menus):
             keys.steps(serial: serial, menus: menus)
+        case .rightCommandIsTheGuests(let isTheGuests):
+            keys.rightCommandIsTheGuests = isTheGuests
         case .beep:
             NSSound.beep()
         case .attention:

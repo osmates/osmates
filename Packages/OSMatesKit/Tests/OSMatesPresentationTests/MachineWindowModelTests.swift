@@ -98,6 +98,17 @@ import Testing
         try await stop(model, machine, run)
     }
 
+    // ADR-0291
+    @Test func setsTheRightCommandThroughOsmatesd() async throws {
+        let (model, machine, run) = try await running()
+        #expect(model.rightCommand == .shortcuts, "unset is the same as the left one")
+
+        try await model.setRightCommand(.windows)
+
+        #expect(control.appliedChanges == [.rightCommand(.windows)])
+        try await stop(model, machine, run)
+    }
+
     @Test func shortcutsFollowTheSpecUntilTheRunnerReports() {
         func model(_ system: GuestOperatingSystem, _ shortcuts: ShortcutProfile?) -> MachineWindowModel {
             let spec = VirtualMachineSpec(

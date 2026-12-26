@@ -36,6 +36,17 @@ extension VirtualMachineSupervisorTests {
         #expect(try await library.machine(named: machine.name).shortcuts == .mac)
     }
 
+    @Test func rightCommandChangeGoesToTheWorkerThenTheLibrary() async throws {
+        let supervisor = makeSupervisor()
+        let machine = try await libraryMachine(supervisor)
+        try await run(machine, in: supervisor)
+
+        _ = try await supervisor.change(.rightCommand(.windows), of: machine.name)
+
+        #expect(control.appliedChanges == [.rightCommand(.windows)])
+        #expect(try await library.machine(named: machine.name).rightCommand == .windows)
+    }
+
     @Test func shortcutsChangeIsRefusedForMacOS() async throws {
         let supervisor = makeSupervisor()
         let spec = VirtualMachineSpec(
@@ -51,6 +62,9 @@ extension VirtualMachineSupervisorTests {
         #expect(refusal.description == "macOS machines get the Mac's keys as they are.")
         await #expect(throws: refusal) {
             _ = try await supervisor.change(.shortcuts(.pc), of: "mac")
+        }
+        await #expect(throws: refusal) {
+            _ = try await supervisor.change(.rightCommand(.windows), of: "mac")
         }
         #expect(control.appliedChanges.isEmpty)
     }

@@ -863,6 +863,9 @@
         "requirements": {
           "$ref": "#/$defs/MachineRequirements"
         },
+        "rightCommand": {
+          "$ref": "#/$defs/RightCommandKey"
+        },
         "roaming": {
           "$ref": "#/$defs/MachineRoaming"
         },
@@ -1262,6 +1265,13 @@
         "on",
         "video",
         "trajectory"
+      ],
+      "type": "string"
+    },
+    "RightCommandKey": {
+      "enum": [
+        "shortcuts",
+        "windows"
       ],
       "type": "string"
     },

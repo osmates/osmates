@@ -281,6 +281,7 @@ public enum AuditDetail {
         case .shareReadOnly(let name, let readOnly):
             ["shareReadOnly": .object(["name": AuditValue(name), "readOnly": AuditValue(readOnly)])]
         case .shortcuts(let profile): ["shortcuts": AuditValue(profile.rawValue)]
+        case .rightCommand(let key): ["rightCommand": AuditValue(key.rawValue)]
         case .cpuCount(let count): ["cpu": AuditValue(count)]
         case .memorySize(let size): ["memory": AuditValue(size)]
         case .network(let choice, let address, let interface):

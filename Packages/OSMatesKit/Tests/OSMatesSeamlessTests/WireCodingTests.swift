@@ -97,6 +97,7 @@ import XPC
             .cursor(Self.cursor()),
             .cursor(nil),
             .keySteps(serial: 4, menus: true),
+            .rightCommandIsTheGuests(true),
             .beep,
             .attention,
             .forceQuitFailed,

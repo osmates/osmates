@@ -34,6 +34,11 @@ final class AppsOnlyDesktop {
         set { router.style = newValue }
     }
 
+    var rightCommand: RightCommandKey {
+        get { router.rightCommand }
+        set { router.rightCommand = newValue }
+    }
+
     enum Order {
         // Over the app windows and key, as the worker is or is about to be the active app.
         case front

@@ -35,6 +35,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
     case shareReadOnly(name: String, readOnly: Bool)
     // How Command reaches a Windows or Linux guest from its window (ADR-0054).
     case shortcuts(ShortcutProfile)
+    // The right Command key as the Windows or Super key in Mac Style (ADR-0291).
+    case rightCommand(RightCommandKey)
     case cpuCount(Int)
     case memorySize(UInt64)
     // A fixed address on a shared or host-only network, which its record keeps (ADR-0148 point 8, amended); nil leaves
@@ -91,8 +93,8 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         switch self {
         case .rename(_, let hostName):
             hostName == nil ? .anyTime : .whileStopped
-        case .clipboard, .dragAndDrop, .appLaunchers, .share, .unshare, .shareReadOnly, .shortcuts, .forward,
-            .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress, .disc:
+        case .clipboard, .dragAndDrop, .appLaunchers, .share, .unshare, .shareReadOnly, .shortcuts, .rightCommand,
+            .forward, .unforward, .mute, .microphone, .camera, .cameraDevice, .keepsMacAwake, .egress, .disc:
             .live
         case .cpuCount, .memorySize, .network, .processorName, .rosetta, .acceleratedGraphics, .displayCount,
             .highDynamicRange, .secureBoot, .securityKey, .nestedVirtualization:
@@ -142,7 +144,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
             guard (spec.shares ?? []).contains(where: { $0.name.lowercased() == name.lowercased() }) else {
                 throw SharedFolderError.noSuchShare(name)
             }
-        case .shortcuts:
+        case .shortcuts, .rightCommand:
             try ShortcutProfile.validate(for: spec.system)
         case .cpuCount(let count):
             try limits?.check(cpuCount: count)
@@ -242,6 +244,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .appLaunchers(let on): configuration.appLaunchers = on ? nil : false
         case .share, .unshare, .shareReadOnly: configuration.shares = applied(to: configuration.shares)
         case .shortcuts(let profile): configuration.shortcuts = profile
+        case .rightCommand(let key): configuration.rightCommand = Self.recorded(key)
         case .cpuCount(let count): configuration.cpuCount = count
         case .memorySize(let size): configuration.memorySize = size
         case .network(let choice, _, _): configuration.network = choice.attachment(keeping: configuration.network)
@@ -314,6 +317,7 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         case .appLaunchers(let on): spec.appLaunchers = on ? nil : false
         case .share, .unshare, .shareReadOnly: spec.shares = applied(to: spec.shares ?? [])
         case .shortcuts(let profile): spec.shortcuts = profile
+        case .rightCommand(let key): spec.rightCommand = Self.recorded(key)
         case .forward, .unforward: spec.forwards = Self.recorded(applied(to: spec.forwards ?? []))
         case .mute, .microphone: spec.sound = applied(to: spec.sound)
         case .camera, .cameraDevice: spec.camera = applied(to: spec.camera)
@@ -382,6 +386,10 @@ public enum MachineSettingChange: Codable, Hashable, Sendable {
         camera == .off ? nil : camera
     }
 
+    private static func recorded(_ key: RightCommandKey) -> RightCommandKey? {
+        key == .shortcuts ? nil : key
+    }
+
     // config.json and the spec carry no empty list.
     private static func recorded(_ forwards: [PortForward]) -> [PortForward]? {
         forwards.isEmpty ? nil : forwards
@@ -438,6 +446,7 @@ extension MachineSettingChange: CustomStringConvertible {
         case .unshare(let name): "unshare \(name)"
         case .shareReadOnly(let name, let readOnly): "share \(name) \(readOnly ? "read-only" : "writable")"
         case .shortcuts(let profile): "shortcuts \(profile.rawValue)"
+        case .rightCommand(let key): "right Command \(key.rawValue)"
         case .cpuCount(let count): "\(count) processors"
         case .memorySize(let size): "\(ResourceLimitsError.size(size)) of memory"
         case .network(let choice, let address, let interface):
@@ -600,6 +609,7 @@ public protocol ConfigurableMachine: ConfiguredMachine {
     var appLaunchers: Bool? { get set }
     var shares: [SharedFolder] { get set }
     var shortcuts: ShortcutProfile? { get set }
+    var rightCommand: RightCommandKey? { get set }
     var cpuCount: Int { get set }
     var memorySize: UInt64 { get set }
     var network: NetworkAttachment? { get set }

@@ -2522,6 +2522,9 @@
               "requirements": {
                 "$ref": "#/$defs/MachineRequirements"
               },
+              "rightCommand": {
+                "$ref": "#/$defs/RightCommandKey"
+              },
               "roaming": {
                 "$ref": "#/$defs/MachineRoaming"
               },
@@ -3033,6 +3036,13 @@
               "on",
               "video",
               "trajectory"
+            ],
+            "type": "string"
+          },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
             ],
             "type": "string"
           },
@@ -4371,6 +4381,9 @@
               },
               "requirements": {
                 "$ref": "#/$defs/MachineRequirements"
+              },
+              "rightCommand": {
+                "$ref": "#/$defs/RightCommandKey"
               },
               "roaming": {
                 "$ref": "#/$defs/MachineRoaming"
@@ -8898,6 +8911,13 @@
             ],
             "type": "string"
           },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
+            ],
+            "type": "string"
+          },
           "RoamingMachineStatus": {
             "properties": {
               "checkpointAt": {
@@ -9505,6 +9525,9 @@
           },
           "requirements": {
             "$ref": "#/$defs/MachineRequirements"
+          },
+          "rightCommand": {
+            "$ref": "#/$defs/RightCommandKey"
           },
           "roaming": {
             "$ref": "#/$defs/MachineRoaming"
@@ -10913,6 +10936,13 @@
             ],
             "type": "string"
           },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
+            ],
+            "type": "string"
+          },
           "RoamingMachineStatus": {
             "properties": {
               "checkpointAt": {
@@ -11544,6 +11574,9 @@
               },
               "requirements": {
                 "$ref": "#/$defs/MachineRequirements"
+              },
+              "rightCommand": {
+                "$ref": "#/$defs/RightCommandKey"
               },
               "roaming": {
                 "$ref": "#/$defs/MachineRoaming"
@@ -17205,6 +17238,13 @@
             ],
             "type": "string"
           },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
+            ],
+            "type": "string"
+          },
           "RoamingMachineStatus": {
             "properties": {
               "checkpointAt": {
@@ -17887,6 +17927,9 @@
               },
               "requirements": {
                 "$ref": "#/$defs/MachineRequirements"
+              },
+              "rightCommand": {
+                "$ref": "#/$defs/RightCommandKey"
               },
               "roaming": {
                 "$ref": "#/$defs/MachineRoaming"
@@ -20623,6 +20666,13 @@
             ],
             "type": "string"
           },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
+            ],
+            "type": "string"
+          },
           "RoamingMachineStatus": {
             "properties": {
               "checkpointAt": {
@@ -22588,6 +22638,9 @@
               },
               "requirements": {
                 "$ref": "#/$defs/MachineRequirements"
+              },
+              "rightCommand": {
+                "$ref": "#/$defs/RightCommandKey"
               },
               "roaming": {
                 "$ref": "#/$defs/MachineRoaming"
@@ -26995,6 +27048,13 @@
             ],
             "type": "string"
           },
+          "RightCommandKey": {
+            "enum": [
+              "shortcuts",
+              "windows"
+            ],
+            "type": "string"
+          },
           "RoamingMachineStatus": {
             "properties": {
               "checkpointAt": {
@@ -27602,6 +27662,9 @@
           },
           "requirements": {
             "$ref": "#/$defs/MachineRequirements"
+          },
+          "rightCommand": {
+            "$ref": "#/$defs/RightCommandKey"
           },
           "roaming": {
             "$ref": "#/$defs/MachineRoaming"

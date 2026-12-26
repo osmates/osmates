@@ -140,6 +140,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         let capture = InputCapture(
             window: window, container: container, input: input, style: model.shortcuts,
             system: model.traits.system, attended: attended)
+        capture.rightCommand = model.rightCommand
         window.initialFirstResponder = capture.state.opensWithDisplayFocus ? container.focusView : container
         capture.changed = { [weak self] change in self?.captureChanged(change) }
         capture.personUsed = { [weak model] in
@@ -244,6 +245,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         capture?.capturesPointer = model.traits.capturesPointer
         container?.offersCapturePointer = model.traits.capturesPointer
         capture?.style = model.shortcuts
+        capture?.rightCommand = model.rightCommand
         for item in clipboardItems {
             item.show(
                 model.clipboard, canChoose: model.commands.actions.canChooseClipboard,
@@ -1327,6 +1329,12 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         run(failure: String(localized: "The keyboard shortcuts did not change")) { try await $0.setShortcuts(profile) }
     }
 
+    // The checkmark under the two styles (ADR-0291).
+    @objc func toggleRightCommand(_ sender: NSMenuItem) {
+        let key: RightCommandKey = model.rightCommand == .windows ? .shortcuts : .windows
+        run(failure: String(localized: "The keyboard shortcuts did not change")) { try await $0.setRightCommand(key) }
+    }
+
     @objc func chooseClipboard(_ sender: NSMenuItem) {
         guard let sharing = MachineMenus.clipboardChoice(of: sender), model.commands.actions.canChooseClipboard,
             sharing == .off || !model.traits.isAgentSandbox
@@ -1492,6 +1500,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(chooseShortcuts(_:)):
             menuItem?.state = model.shortcuts?.rawValue == menuItem?.representedObject as? String ? .on : .off
             return model.report.state == .running || model.report.state == .paused
+        // PC Style makes both Command keys that key.
+        case #selector(toggleRightCommand(_:)):
+            menuItem?.state = model.shortcuts == .pc || model.rightCommand == .windows ? .on : .off
+            return model.shortcuts == .mac && (model.report.state == .running || model.report.state == .paused)
         case #selector(toggleToolbarInFullScreen(_:)):
             menuItem?.state = FullScreenToolbarPreference().isOn ? .on : .off
             return true

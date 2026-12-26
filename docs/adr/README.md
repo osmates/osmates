@@ -297,3 +297,4 @@ and 0137 to 0140 were never used.
 | 0288 | [The console in a window of the app, Float on Top, the screens of full screen on all displays, and Force Quit for a Windows app](0288-console-float-screens-and-force-quit.md) | accepted |
 | 0289 | [An idle machine of an agent's suspends by itself, and one with a time limit is turned off and deleted](0289-idle-suspend-and-time-limits.md) | accepted |
 | 0290 | [A Linux guest's clipboard carries images and files, through a helper that owns it](0290-images-and-files-on-a-linux-clipboard.md) | accepted |
+| 0291 | [The right Command key can be the Windows key beside Mac Style's shortcuts](0291-the-right-command-key-as-the-windows-key.md) | accepted |

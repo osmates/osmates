@@ -207,7 +207,10 @@ final class MacPrintDesk: PrintDesk {
             return .saved
         case kPMDestinationPreview:
             let place = try await kept(document)
-            guard NSWorkspace.shared.open(place) else { throw Problem.notOpened }
+            guard let preview = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Preview"),
+                (try? await NSWorkspace.shared.open(
+                    [place], withApplicationAt: preview, configuration: NSWorkspace.OpenConfiguration())) != nil
+            else { throw Problem.notOpened }
             return .saved
         case kPMDestinationProcessPDF:
             var item: Unmanaged<CFURL>?
@@ -246,8 +249,7 @@ final class MacPrintDesk: PrintDesk {
     private func copy(_ document: GuestPrintDocument, to place: URL) async throws {
         let file = document.file
         try await Task.detached {
-            let path = place.path(percentEncoded: false)
-            let sink = try HostFiles().createFileFromGuest(path)
+            let sink = try HostFiles().createFileFromGuest(HostFiles.withoutLinks(to: place))
             let source = try FileHandle(forReadingFrom: file)
             defer { try? source.close() }
             do {

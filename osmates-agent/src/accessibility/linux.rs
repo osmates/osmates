@@ -308,6 +308,6 @@ impl Bus for ZbusBus {
     }
 
     fn closed(&mut self) -> bool {
-        self.connection.is_closed()
+        self.connection.is_closed() || self.session.is_closed()
     }
 }

@@ -46,6 +46,18 @@ extension HostFiles {
         }
     }
 
+    // createFileFromGuest follows no link, and the temporary folder's own path has one, /var. For a place that the app or
+    // the person chose, never the guest.
+    public static func withoutLinks(to file: URL) throws -> String {
+        let folder = file.deletingLastPathComponent().path(percentEncoded: false)
+        guard let resolved = realpath(folder, nil) else {
+            throw HostFileError.unwritable(file.path(percentEncoded: false), reason(errno))
+        }
+        defer { free(resolved) }
+        return URL(filePath: String(cString: resolved), directoryHint: .isDirectory)
+            .appending(path: file.lastPathComponent).path(percentEncoded: false)
+    }
+
     public func createFileFromGuest(_ path: String) throws -> any HostByteSink {
         let destination = try GuestDestination(path)
         try destination.refuseFolder()

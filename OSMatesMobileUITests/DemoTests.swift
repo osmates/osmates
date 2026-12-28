@@ -121,7 +121,15 @@ final class DemoTests: XCTestCase {
                 if isPad ? !sheets.contains(scene) && halfHighSheets[scene] == nil : !blurred.contains(scene) {
                     audits.insert(.elementDetection)
                 }
-                try app.performAccessibilityAudit(for: audits)
+                // The audit compares a picture with the elements, so text that changes in between, as a question's time
+                // left does, counts as text without an element. Only what a second look finds too is a fault.
+                var detectsAll = true
+                try app.performAccessibilityAudit(for: audits) { issue in
+                    guard issue.auditType == .elementDetection else { return false }
+                    detectsAll = false
+                    return true
+                }
+                if !detectsAll { try app.performAccessibilityAudit(for: .elementDetection) }
             }
         }
     }

@@ -326,6 +326,22 @@ import Testing
         }
     }
 
+    @Test func aPlaceBehindALinkIsWrittenOnceResolved() async throws {
+        defer { cleanUp() }
+        try write("", to: "real/keep")
+        let link = root.appending(path: "link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appending(path: "real"))
+        let place = link.appending(path: "page 100%.pdf")
+        #expect(throws: HostFileError.self) { try files.createFileFromGuest(place.path) }
+
+        let sink = try files.createFileFromGuest(HostFiles.withoutLinks(to: place))
+        try await sink.write(Data("pdf".utf8))
+        _ = try await sink.finish()
+
+        #expect(try Data(contentsOf: root.appending(path: "real/page 100%.pdf")) == Data("pdf".utf8))
+        #expect(throws: HostFileError.self) { try HostFiles.withoutLinks(to: root.appending(path: "none/page.pdf")) }
+    }
+
     @Test func createFileFromGuestIsQuarantinedAndReplaces() async throws {
         defer { cleanUp() }
         try write("old", to: "out/pulled.bin")

@@ -6,6 +6,8 @@ set -euo pipefail
 # an Apple Watch, one after the other. It makes them, opens no window and deletes them afterwards. `make
 # build-mobile-app` built the apps and the tests, of which it needs only .build/mobile/Build/Products. A test that fails
 # runs once more, as CI's Macs sometimes stall for a minute while an app opens; one that then passes is a warning.
+# That is a second run of only those tests: xcodebuild 27's -retry-tests-on-failure runs no failed test again without
+# -test-repetition-relaunch-enabled, and with it runs every test twice.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RESULTS="$ROOT/.build/test-results"
@@ -26,6 +28,23 @@ cleanup() {
     [[ -z "$device" ]] || xcrun simctl delete "$device"
 }
 trap cleanup EXIT
+
+# run <result bundle> [xcodebuild option…]: the tests of $tests on $device.
+run() {
+    local bundle="$1"
+    shift
+    xcodebuild -xctestrun "${tests[0]}" -destination "platform=$platform Simulator,id=$device" \
+        -resultBundlePath "$bundle" -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -quiet "$@" test-without-building
+}
+
+# failures <result bundle>: each failed test as -only-testing takes it.
+failures() {
+    xcrun xcresulttool get test-results tests --path "$1" | jq -r '
+        .. | objects | select(.nodeType == "UI test bundle" or .nodeType == "Unit test bundle") | .name as $bundle |
+        .. | objects | select(.nodeType == "Test Case" and .result == "Failed") |
+        "\($bundle)/\(.nodeIdentifier | rtrimstr("()"))"'
+}
 
 mkdir -p "$RESULTS"
 status=0
@@ -51,17 +70,23 @@ for kind in "$@"; do
     # A new simulator's first start takes minutes on CI, longer than a test's wait for the app.
     xcrun simctl bootstatus "$device" -b
     result="$RESULTS/mobile-${kind// /-}.xcresult"
-    rm -rf "$result"
-    # Without a relaunch xcodebuild 27 runs no failed test again.
-    xcodebuild -xctestrun "${tests[0]}" -destination "platform=$platform Simulator,id=$device" \
-        -resultBundlePath "$result" -parallel-testing-enabled NO -collect-test-diagnostics never \
-        -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES \
-        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -quiet \
-        test-without-building || status=$?
-    xcrun xcresulttool get test-results tests --path "$result" | jq -r --arg kind "$kind" '
-        .. | objects | select(.nodeType == "Test Case" and .result == "Passed") |
-        select(any(.children[]?; .nodeType == "Repetition" and .result == "Failed")) |
-        "::warning title=Passed only on its second run::\(.name) on \($kind)"' || true
+    again="$RESULTS/mobile-${kind// /-}-again.xcresult"
+    rm -rf "$result" "$again"
+    code=0
+    run "$result" || code=$?
+    if [[ $code -ne 0 ]]; then
+        failed=()
+        while IFS= read -r test; do failed+=("$test"); done < <(failures "$result")
+        # 65 is xcodebuild's word for failed tests; after any other end some tests may not have run.
+        if [[ $code -ne 65 || ${#failed[@]} -eq 0 ]]; then
+            echo "error: the tests on $kind did not end (xcodebuild $code)" >&2
+            status=1
+        elif run "$again" "${failed[@]/#/-only-testing:}"; then
+            printf '::warning title=Passed only on its second run::%s\n' "${failed[@]/%/ on $kind}"
+        else
+            status=1
+        fi
+    fi
     xcrun simctl shutdown "$device" 2> /dev/null || true
     xcrun simctl delete "$device"
     device=""

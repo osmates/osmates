@@ -287,15 +287,14 @@ import Testing
     // Two requests sent at once on one connection are each read and answered in turn.
     @Test func pipelinedRequestsAreAnsweredInTurn() async throws {
         let endpoint = FakeRemoteEndpoint()
-        let server = try await RemoteHTTPServer(
-            host: "127.0.0.1", port: 0, endpoint: endpoint, limits: RemoteHTTPServer.Limits(idle: .milliseconds(400)))
+        let server = try await RemoteHTTPServer(host: "127.0.0.1", port: 0, endpoint: endpoint)
         defer { Task { await server.close() } }
         let port = server.port
         let connection = try await LoopbackPeer.connected(to: port)
-        let request = { (body: String) in
-            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 1\r\n\r\n\(body)"
+        let request = { (body: String, fields: String) in
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\(fields)Content-Length: 1\r\n\r\n\(body)"
         }
-        try await connection.send(request("a") + request("b"))
+        try await connection.send(request("a", "") + request("b", "Connection: close\r\n"))
         let (text, closed) = await connection.readUntilClosed()
         #expect(text.components(separatedBy: "HTTP/1.1 200").count == 3 && text.hasSuffix("b") && closed)
         #expect(endpoint.requests == 2)

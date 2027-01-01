@@ -7,6 +7,53 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>OSMates</title>
         <sparkle:bundleIdentifier>com.osmates.OSMates</sparkle:bundleIdentifier>
         <item>
+            <title>0.11.0</title>
+            <pubDate>Fri, 01 Jan 2027 14:54:48 +0000</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>0.11.0</sparkle:version>
+            <sparkle:shortVersionString>0.11.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[OSMates runs Android. Try your app on a phone or a tablet with Android 17, in a window on your Mac.
+
+## Added
+
+- Android machines. In New Machine, select Android and give it the zip of a public Android 17 build, which you download from Google. It's the build as Google makes it, without Google Play. [How to get the zip and create the machine](https://osmates.com/docs/android).
+- Click to tap, drag to move a finger, and pinch on the trackpad with two. Back, Home and Recents are in the window's toolbar. When an app turns the screen, the window turns with it.
+- Drop an APK on the window to install it, and any other file to put it in Downloads. In Terminal: `osmates vm install-app`.
+- Turn on the camera or the microphone, or give Android a place on the map, in Machine Settings. All three are off in a new machine.
+- `osmates vm update-android` moves a machine to a newer build. Your apps, files and settings stay, and a snapshot is taken first.
+- AI agents can install an app, read the controls on Android's screen, tap and type, once you allow them the machine.
+
+## Fixed
+
+- In a Linux machine, names resolve right after you resume it or revert to a snapshot with memory. Before, lookups failed for about two seconds.
+- A machine you start from a spec file with a TPM starts when its TPM folder doesn't exist yet.
+- Help > Acknowledgments lists only the open source that each guest agent contains.
+
+[Known issues](https://osmates.com/docs/known-issues)
+
+## Open-source software
+
+- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates-0.11.0.spdx.json), SPDX 2.3
+- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
+- [u-boot-e10208cbb47c-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/u-boot-e10208cbb47c-source.tar.gz), the source of what OSMates carries under the GPL
+- [winfsp-2.2-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/winfsp-2.2-source.tar.gz), the source of what OSMates carries under the GPL
+
+## Earlier version
+
+- [OSMates 0.10.3](https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/OSMates-0.10.3.dmg), the release before this one
+- [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
+]]></description>
+            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates-0.11.0.dmg" length="115558431" type="application/octet-stream" sparkle:edSignature="I17mPQUfscNxIFXLJTKMo0y8vOtNtApqpjSCUPO0aHQ5wd3AN8SzwrutiVDCV1hBnyP4Ma3uLHf+JUN/S4/CAQ=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates0.11.0-0.10.3.delta" sparkle:deltaFrom="0.10.3" length="6465250" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="7kCwKMldpjzUVxPkAhn1ee8wBkr9JzZvf7+keGOQPM67hiwqeEAzqirG5W3QFQZW79hDf+M9zCuX3wWaAgkbAA=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates0.11.0-0.10.2.delta" sparkle:deltaFrom="0.10.2" length="19479202" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="oqCVTKLt/t8FdI5384L9LeU9LHEsew4g4r7zFIRU5hiIFwei78iqOcgUWBsMtsB0hQ9RKYBjw29/LPXSs54ZCQ=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates0.11.0-0.10.1.delta" sparkle:deltaFrom="0.10.1" length="26183294" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="9X38HsQOFjG4Lxl5aZQc6aipe8eMNNeWJKsWJz1chOKdpEqHN+UQHASNHJU6tRMs3YtAuskFG2w9nTklq2PuCQ=="/>
+                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.11.0-beta.1/OSMates0.11.0-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="73266846" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="YvKVaKFzbzydDkXU3KTQmI2q5XOT0AZfjgI0/cqMpGD6D8WdwyxmtvkUe9nsUiwiyIMxzxlnwL9kPA4PwTigDg=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.10.3</title>
             <pubDate>Fri, 01 Jan 2027 04:48:45 +0000</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -14,64 +61,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.10.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[Windows machines with 3D stop running out of graphics memory, VS Code works again on a Linux desktop with 3D, FreeBSD starts, and importing a machine from another app fails less and says more.
-
-## Changed
-
-- Where you import a machine, OSMates names the apps it reads: Parallels Desktop, VMware Fusion and UTM.
-- Before an import copies anything, it lists each other disk that stays behind and why, and says when Windows may not start without the preparation.
-- On Apple Virtualization, a machine with Allowed Destinations Only uses about a third less of your Mac's processor while it downloads and uploads.
-- An `osmates agent` command answers about a second sooner when Claude Code runs it.
-
-## Fixed
-
-- With 3D acceleration on, Windows apps no longer lose the graphics card after a while. Every window, menu and resize kept some graphics memory for good, until there was none left. In our test the old version ran out after 10 minutes, and this one stayed level for 28.
-- With 3D acceleration on, some Windows apps could show the words of an old menu in a new one. They now show the right ones ([#760](https://github.com/osmates/osmates/pull/760)).
-- On a Linux desktop with 3D acceleration, VS Code no longer freezes when you open its terminal ([#751](https://github.com/osmates/osmates/issues/751)).
-- Apps that use X11 on a Linux desktop with 3D acceleration no longer go blank after they draw subpixel text.
-- FreeBSD machines start. Before, they stopped while FreeBSD set up its screen ([#759](https://github.com/osmates/osmates/pull/759)). A new one also prints its address in `osmates vm logs`.
-- Windows keeps its network after your Mac wakes from sleep. Before, it could lose its address until you restarted it.
-- After you restore a snapshot, a machine whose network gives no new connection joins it again.
-- On Apple Virtualization, a machine's window could miss keys pressed with ⌘. It gets every key now.
-- A machine could stop while it listed a shared folder. It no longer does.
-- Copying a folder into or out of Windows works when it has names in Vietnamese, Japanese, Chinese or with emoji. Before, the copy failed at the first such file.
-- When a Windows app has a Mac file open and you open it again, OSMates keeps following your changes.
-- If a drive's machines can't be read, they show as offline with the reason, and OSMates keeps its record of them.
-- An exported qcow2 disk keeps its extension.
-- Choosing a machine to import could quit the app.
-- An import refuses a suspended machine, a damaged or unreadable first disk, and a disk that is cut short, and says which it is. Before, it failed late or took the wrong disk.
-- An interrupted import goes on when the only thing in the way was the room its own disks take.
-- Recordings open again, and a step's screen shows in Quick Look.
-- An open menu stays open while the library refreshes, in the library and in the menu bar.
-- Click a row in a list, and Return and Delete act on it.
-- Escape closes a sheet while you're typing in it, and Take Snapshot answers to Escape and Return.
-- Showing or hiding a machine window's toolbar no longer changes the machine's display size.
-- The welcome window's buttons stay above the Dock.
-- VoiceOver reads rows, export options, snapshots and allowed destinations by name.
-- OSMates keeps running when a local agent quits as it starts, and says why it quit.
-- If your organization limits network access, Machine Settings > Network shows what the machine really reaches.
-- `osmates mcp` no longer crashes when the program that started it quits.
-- When an agent scrolls to something in Firefox on a Linux desktop, it is told where the page stopped. Before, it was told that nothing had moved.
-- `osmates vm copy` says that a machine isn't running, instead of that there is no such machine.
-
-## Security
-
-- For a machine with limited network access set to VPN Compatible, the checks that protect ports on your own Mac now apply too.
-
-[Known issues](https://osmates.com/docs/known-issues)
-
-## Open-source software
-
-- [Software bill of materials](https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/OSMates-0.10.3.spdx.json), SPDX 2.3
-- [kvm-guest-drivers-windows-mm322-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/kvm-guest-drivers-windows-mm322-source.tar.gz), the source of what OSMates carries under the GPL
-- [u-boot-e10208cbb47c-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/u-boot-e10208cbb47c-source.tar.gz), the source of what OSMates carries under the GPL
-- [winfsp-2.2-source.tar.gz](https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/winfsp-2.2-source.tar.gz), the source of what OSMates carries under the GPL
-
-## Earlier version
-
-- [OSMates 0.10.2](https://github.com/osmates/osmates/releases/download/v0.10.2-beta.1/OSMates-0.10.2.dmg), the release before this one
-- [Go back to an earlier version](https://osmates.com/docs/snapshots#go-back-to-an-earlier-version)
-]]></description>
             <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/OSMates-0.10.3.dmg" length="115527710" type="application/octet-stream" sparkle:edSignature="X08b8Rc/vnO7c8CyepLQh4oEseZ+qiaeFVH7M6Cfr01qaHwKH6Ym5VlE2l2Dmo09GfDwchvwVJhJAzuWGCOrCw=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.3-beta.1/OSMates0.10.3-0.10.2.delta" sparkle:deltaFrom="0.10.2" length="19282518" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="MVxh/knVO79PYZkOu5wp70AgFIh8SKk90sRkbLNOqmKpLpmfgKyR8iuWL0bkznCcN7A41odxfJtUmIHjixIMDw=="/>
@@ -97,22 +86,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             </sparkle:deltas>
         </item>
         <item>
-            <title>0.10.1</title>
-            <pubDate>Mon, 28 Dec 2026 00:22:19 +0000</pubDate>
-            <sparkle:channel>beta</sparkle:channel>
-            <sparkle:version>0.10.1</sparkle:version>
-            <sparkle:shortVersionString>0.10.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.4</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.1-beta.1/OSMates-0.10.1.dmg" length="109009417" type="application/octet-stream" sparkle:edSignature="76CFFvyctfgr1ZrJiSC2kyKhWRLw4J3qJWJ8X8jfnWp54wC1ErqOXrJwfr3kvISh9qBmXCdeTqL5wOSXWV+/CQ=="/>
-            <sparkle:deltas>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.1-beta.1/OSMates0.10.1-0.10.0.delta" sparkle:deltaFrom="0.10.0" length="5673050" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="ocaL9uG5sn5HO2CuXgnrjQ/axCPUhui3r7zf+vGnEampnBrYcI13U5u6FRRgnoBjTrrm5nmvL+Kixp+hWTlmBw=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.1-beta.1/OSMates0.10.1-0.9.1.delta" sparkle:deltaFrom="0.9.1" length="19570598" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="+n1jTQP8598eqYDiDi0xqDoBc14NcItUL52KjGQ8dQ6zaL/qIxGd1K5ETquwZId1Xj0mEdxTrhWbu37YoOJODA=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.1-beta.1/OSMates0.10.1-0.9.0.delta" sparkle:deltaFrom="0.9.0" length="20546166" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976528" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="YjU4Oe8wGef0LQKg2i5O8gkLkrZrcQ4gEwskL0iTEcCMoWhcLjXp2m9W7T72u1T+Zd67xaCoNyZJvtNBrOglAA=="/>
-                <enclosure url="https://github.com/osmates/osmates/releases/download/v0.10.1-beta.1/OSMates0.10.1-0.1.0.delta" sparkle:deltaFrom="0.1.0" length="68277626" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="vbZU0tdayMrpvPIPmjjh8gy0YfDyNUkGVVZaP3PIqP5w6BwcYH9CYjQ4PWSVu4hz2ZkRWCAz3prdfKaDX2lqDg=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
             <title>0.1.0</title>
             <pubDate>Wed, 02 Dec 2026 19:01:34 +0700</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -124,6 +97,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 6qUjrz9pyjqiACTtlXjJBG+DEcGrnlmInAfJfjw5A6uewRMGuIUbbFUS09utMqjmaeUYV5nX0TopyoEEkRdvBw==
-length: 13708
+edSignature: TjKqhvIrBnedhpJmu3qQeJhW6BJBiXP24FZSkJS4dPXWKj9UiyJALPtqkKlBYyMikMOvTPOMTkjRQyEMlAtqAg==
+length: 11171
 -->

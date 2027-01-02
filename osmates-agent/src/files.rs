@@ -56,13 +56,27 @@ pub struct Stat {
     pub size: u64,
 }
 
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     File,
     Directory,
     Symlink,
     Other,
+}
+
+impl Kind {
+    pub fn of(metadata: &std::fs::Metadata) -> Kind {
+        if metadata.is_file() {
+            Kind::File
+        } else if metadata.is_dir() {
+            Kind::Directory
+        } else if metadata.is_symlink() {
+            Kind::Symlink
+        } else {
+            Kind::Other
+        }
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -72,7 +86,7 @@ pub struct Digest {
 }
 
 // A path that is absolute for the host may not be for this system, such as C:\x in Linux or /x in Windows.
-fn check(path: &str) -> Result<(), RpcError> {
+pub fn check(path: &str) -> Result<(), RpcError> {
     if !std::path::Path::new(path).is_absolute() {
         return Err(RpcError::invalid_params(format!(
             "\"{path}\" is not an absolute path here"
@@ -151,15 +165,8 @@ fn describe(path: &str) -> Result<Stat, RpcError> {
             _ => return Err(RpcError::system(&format!("cannot read {path}"), &error)),
         },
     };
-    let kind = if metadata.is_file() {
-        Kind::File
-    } else if metadata.is_dir() {
-        Kind::Directory
-    } else {
-        Kind::Other
-    };
     Ok(Stat {
-        kind,
+        kind: Kind::of(&metadata),
         size: metadata.len(),
     })
 }
@@ -201,17 +208,26 @@ fn failure(params: &WriteParams, action: &str, error: std::io::Error) -> RpcErro
     RpcError::system(&format!("cannot {action} {}", params.path), &error)
 }
 
+// The account a request names for what it makes.
+#[cfg(unix)]
+pub fn owner(name: &str) -> Result<Account, RpcError> {
+    Account::requested(name)
+        .map_err(|error| RpcError::system("cannot read the account database", &error))?
+        .ok_or_else(|| RpcError::invalid_params(format!("there is no user \"{name}\"")))
+}
+
+pub fn milliseconds(metadata: &std::fs::Metadata) -> Option<i64> {
+    let modified = metadata.modified().ok()?;
+    Some(match modified.duration_since(std::time::UNIX_EPOCH) {
+        Ok(since) => since.as_millis() as i64,
+        Err(before) => -(before.duration().as_millis() as i64),
+    })
+}
+
 // A file's first chunk creates or empties it, with the mode and owner the request gives.
 #[cfg(unix)]
 fn create(params: &WriteParams) -> Result<File, RpcError> {
-    let owner = match &params.owner {
-        Some(name) => Some(
-            Account::requested(name)
-                .map_err(|error| RpcError::system("cannot read the account database", &error))?
-                .ok_or_else(|| RpcError::invalid_params(format!("there is no user \"{name}\"")))?,
-        ),
-        None => None,
-    };
+    let owner = params.owner.as_deref().map(owner).transpose()?;
     let mode = params.mode.unwrap_or(0o644);
     let file = OpenOptions::new()
         .write(true)

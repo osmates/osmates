@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::files::MAX_CHUNK;
+use crate::files::{MAX_CHUNK, milliseconds};
 use crate::protocol::RpcError;
 
 #[cfg(unix)]
@@ -518,14 +518,6 @@ fn target(root: &Path, link: &Path) -> Option<(Kind, std::fs::Metadata)> {
         return None;
     };
     Some((kind, metadata))
-}
-
-fn milliseconds(metadata: &std::fs::Metadata) -> Option<i64> {
-    let modified = metadata.modified().ok()?;
-    Some(match modified.duration_since(std::time::UNIX_EPOCH) {
-        Ok(since) => since.as_millis() as i64,
-        Err(before) => -(before.duration().as_millis() as i64),
-    })
 }
 
 // Folders first, then by name whatever its case. The name itself settles what is left, so a page always knows where to

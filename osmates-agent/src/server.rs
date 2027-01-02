@@ -13,8 +13,8 @@ use crate::tunnel::TUNNELS;
 use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
-    dragdrop, files, grow, home, host, info, keyboard, locale, logon, network, ports, power,
-    printer, rosetta, session, share, trust, usb,
+    dragdrop, files, folders, grow, home, host, info, keyboard, locale, logon, network, ports,
+    power, printer, rosetta, session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -31,6 +31,11 @@ const METHODS: &[&str] = &[
     "file/write",
     "file/stat",
     "file/digest",
+    "folder/list",
+    "folder/describe",
+    "folder/make",
+    "folder/remove",
+    "folder/move",
     "home/list",
     "home/read",
     "home/write",
@@ -453,6 +458,11 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "file/write" => done(files::write(serde_json::from_value(params)?, data)),
         "file/stat" => answer(files::stat(serde_json::from_value(params)?)),
         "file/digest" => answer(files::digest(serde_json::from_value(params)?)),
+        "folder/list" => answer(folders::list(serde_json::from_value(params)?)),
+        "folder/describe" => answer(folders::describe(serde_json::from_value(params)?)),
+        "folder/make" => answer(folders::make(serde_json::from_value(params)?)),
+        "folder/remove" => answer(folders::remove(serde_json::from_value(params)?)),
+        "folder/move" => answer(folders::rename(serde_json::from_value(params)?)),
         "home/list" => answer(home::list(serde_json::from_value(params)?)),
         "home/read" => answer_with(home::read(serde_json::from_value(params)?)),
         "home/write" => answer(home::write(serde_json::from_value(params)?, data)),
@@ -706,7 +716,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            71 + usize::from(captures) + 2 * usize::from(linux)
+            76 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -739,6 +749,11 @@ mod tests {
             ("file/write", json!({ "path": 1 })),
             ("file/stat", json!({ "path": 1 })),
             ("file/digest", json!({ "path": 1 })),
+            ("folder/list", json!({ "path": 1 })),
+            ("folder/describe", json!({ "path": 1 })),
+            ("folder/make", json!({ "path": 1 })),
+            ("folder/remove", json!({ "path": 1 })),
+            ("folder/move", json!({ "from": 1 })),
             ("home/list", json!({ "place": 1 })),
             ("home/read", json!({ "place": 1 })),
             ("home/write", json!({ "place": 1 })),

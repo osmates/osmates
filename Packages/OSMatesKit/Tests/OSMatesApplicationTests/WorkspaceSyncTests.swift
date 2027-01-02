@@ -141,6 +141,13 @@ import Testing
         #expect(try await push().guestPath == path)
         let unpack = try #require(guest.given.withLock { $0.last })
         #expect(unpack.arguments.contains(["-C", parent]) && unpack.user == "node")
+
+        guest.changes.withLock {
+            $0 = GuestCommandResult(exitCode: 0, standardOutput: Self.record(["end": true, "scanned": 3]))
+        }
+        _ = try await supervisor.diffWorkspace(of: "dev", output: "/Users/me/out/app.patch") { _ in }
+        let list = try #require(guest.given.withLock { $0.last })
+        #expect(list.arguments == ["/run/osmates/osmates-agent", "workspace", "changes", path])
     }
 
     @Test func aLinkedWorkTreeTakesItsCommonFolderOnceItIsNamedBack() async throws {

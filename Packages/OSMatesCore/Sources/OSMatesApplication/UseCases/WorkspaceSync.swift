@@ -464,7 +464,7 @@ public struct WorkspaceSync: Sendable {
         // The program and the agent both have `silence` to say something; a stop keeps the machine past it.
         let channel = try await service.startFollowing(
             GuestProcessRequest(
-                [GuestAgentPackage.program(for: machine.operatingSystem), "workspace", "changes", record.guestPath],
+                [GuestAgentPackage.program(in: machine), "workspace", "changes", record.guestPath],
                 takesInput: true),
             in: id, machine: machine.name,
             rule: GuestWait(stall: tools.silence, cap: tools.silence, kind: .following))

@@ -36,6 +36,11 @@ public struct GuestAgentPackage: Hashable, Sendable, CustomStringConvertible {
         case .windows: "osmates-agent"
         }
     }
+
+    // A container machine's init copies the agent to a tmpfs and leaves the image's files alone (ADR-0303).
+    public static func program(in machine: MachineConfiguration) -> String {
+        machine.isContainer ? "/run/osmates/osmates-agent" : program(for: machine.operatingSystem)
+    }
 }
 
 // Contents/Resources/GuestAgents.json, which scripts/build/build-guest-agent.sh writes next to the agents.

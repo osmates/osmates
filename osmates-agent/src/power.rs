@@ -56,12 +56,19 @@ pub fn off() -> Result<(), RpcError> {
     can_shut_down(unsafe { libc::geteuid() }, true)
 }
 
-// Omarchy ignores the power button, so systemd powers Linux off; a guest without systemd keeps the button (ADR-0156).
+// Omarchy ignores the power button, so systemd powers Linux off, and in a container machine the agent's own init does
+// (ADR-0303); any other guest keeps the button (ADR-0156).
 #[cfg(target_os = "linux")]
 pub fn off() -> Result<(), RpcError> {
     // SAFETY: `geteuid` cannot fail.
     let uid = unsafe { libc::geteuid() };
-    can_shut_down(uid, std::path::Path::new("/run/systemd/system").is_dir())
+    let systemd = std::path::Path::new("/run/systemd/system").is_dir();
+    can_shut_down(uid, systemd || is_container_machine())
+}
+
+#[cfg(target_os = "linux")]
+fn is_container_machine() -> bool {
+    std::path::Path::new(crate::init::MARKER).is_dir()
 }
 
 // shutdown(8) and systemctl take the request from root only.
@@ -83,6 +90,12 @@ fn can_shut_down(uid: libc::uid_t, systemd: bool) -> Result<(), RpcError> {
 // Once power/off's answer is out, so a failure reaches only the agent's log.
 #[cfg(unix)]
 pub fn shut_down() {
+    #[cfg(target_os = "linux")]
+    if is_container_machine() {
+        // SAFETY: a signal to the first process, which takes it as a stop.
+        unsafe { libc::kill(1, libc::SIGUSR2) };
+        return;
+    }
     #[cfg(target_os = "macos")]
     let result = shut_down_with(
         "shutdown",

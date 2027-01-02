@@ -9,10 +9,10 @@ import Testing
 
 // A program written with the published SDK against Local's listener and osmatesd's own gate, with a fake guest
 // (ADR-0304). `make test-sandbox-sdk` names the Python that has the SDK.
-@Suite(.timeLimit(.minutes(2)), .enabled(if: SandboxSDKTests.python != nil)) struct SandboxSDKTests {
+@Suite(.timeLimit(.minutes(2))) struct SandboxSDKTests {
     static let python = ProcessInfo.processInfo.environment["OSMATES_SANDBOX_SDK_PYTHON"]
 
-    @Test func theSDKMakesUsesAndDeletesASandbox() async throws {
+    @Test(.enabled(if: SandboxSDKTests.python != nil)) func theSDKMakesUsesAndDeletesASandbox() async throws {
         let mac = try await SandboxMac()
         let (server, url) = try await mac.serve()
         defer { Task { await server.close() } }

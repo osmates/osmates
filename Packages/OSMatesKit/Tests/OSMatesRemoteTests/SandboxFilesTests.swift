@@ -44,7 +44,7 @@ import Testing
         let answer = try await sandbox.send("POST", "files/upload?path=/etc/app.conf", body, fields: Self.form)
         #expect(answer.status == 200 && sandbox.guest[file: "/etc/app.conf"] == Data("new".utf8))
         #expect(sandbox.guest.owner(of: "/etc/app.conf") == nil)
-        #expect(!sandbox.guest.folders.requests.contains(where: \.isWrite))
+        #expect(!sandbox.guest.folders.requests.contains { $0.isWrite })
     }
 
     @Test func anAtomicUploadCutShortLeavesTheFileAndNothingBeside() async throws {

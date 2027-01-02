@@ -46,8 +46,16 @@ let macName = DeviceName.own(
     SCDynamicStoreCopyComputerName(nil, nil) as String? ?? Host.current().localizedName ?? "Mac")
 let makeServer = MCPEndpoint.sessionServer(
     version: Bundle.main.releaseVersion, recognizer: VisionTextRecognizer(), macName: macName)
-let endpoint = MCPEndpoint(
+let agentEndpoint = MCPEndpoint(
     rules: .local, opener: opener, activity: { activity.clientActed() }, makeServer: makeServer)
+guard let sandboxURL = URL(string: "http://\(LocalListener.host):\(LocalListener.port)/sandboxes/v2") else {
+    logger.fault("Local has no address")
+    exit(EXIT_FAILURE)
+}
+// A token's sandbox requests and its MCP requests are one agent session (ADR-0304).
+let endpoint = LocalEndpoint(
+    mcp: agentEndpoint,
+    sandboxes: SandboxAPIEndpoint(sessions: agentEndpoint, sandboxes: Sandboxes(), base: sandboxURL))
 
 // One osmatesd pairs with itself when a Debug build is told so: its dials use a second identity and name
 // (`defaults write com.osmates.OSMates.Remote OSMATES_REMOTE_TEST_OUTGOING_IDENTITY <label>`), compiled out of Release.

@@ -2,11 +2,11 @@ import Foundation
 import OSMatesTesting
 import Testing
 
-// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265, ADR-0279.
+// ADR-0103, ADR-0174, ADR-0194, ADR-0263, ADR-0265, ADR-0279, ADR-0304.
 enum RemoteFuzzTargets {
     static let all: [FuzzTarget] = [
         TailnetHTTPFuzz.target, CloudHTTPFuzz.target, RemoteAPIFuzz.target, ScreenMessagesFuzz.target,
-        RelayMessagesFuzz.target,
+        RelayMessagesFuzz.target, SandboxHTTPFuzz.target,
     ]
     static let names = all.map(\.name)
 
@@ -55,6 +55,12 @@ enum RemoteFuzzTargets {
     @Test func everyTargetHasACorpus() throws {
         for name in RemoteFuzzTargets.names {
             #expect(try !FuzzCorpus.inputs(of: name).isEmpty, "\(name)")
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func sandboxSeedsAreTaken() async {
+        for seed in SandboxHTTPFuzz.seeds {
+            #expect(await SandboxHTTPFuzz.run(seed.bytes) == !seed.label.hasPrefix("cut"), "\(seed.label)")
         }
     }
 

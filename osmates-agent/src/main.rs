@@ -18,6 +18,7 @@ mod display;
 mod dns;
 mod dragdrop;
 mod files;
+mod folders;
 mod grow;
 mod helper;
 mod home;

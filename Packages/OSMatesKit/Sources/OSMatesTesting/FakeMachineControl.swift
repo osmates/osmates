@@ -675,6 +675,7 @@ public final class FakeMachineControl: MachineControl {
         case .fileStatus(let path): return .fileStatus(try await guest.status(ofFile: path))
         case .fileDigest(let path): return .fileDigest(try await guest.digest(ofFile: path))
         case .homeFiles(let request): return .homeFiles(try await guest.homeFiles(request))
+        case .folders(let request): return .folders(try await guest.folders(request))
         case .info: return .info(try await guest.info())
         case .sessionState: return .session(try await guest.sessionState())
         case .listeningPorts: return .listeningPorts(try await guest.listeningPorts())

@@ -61,6 +61,8 @@ extension VirtualMachineRunner {
             return .elementAction(try await act(action, with: agent))
         case .homeFiles(let request):
             return .homeFiles(try await agent.homeFiles(request))
+        case .folders(let request):
+            return .folders(try await agent.folders(request))
         case .listeningPorts:
             return .listeningPorts(try await agent.listeningPorts())
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess:

@@ -9,7 +9,7 @@ extension GuestAgentClient {
         case .list(_, let limit, let mark):
             let params = HomeListParams(
                 place: place, limit: limit, after: mark.map { .init(folder: $0.isFolder, name: $0.name) })
-            let answer: HomeAnswer<HomeListReply> = try await channel.call("home/list", params)
+            let answer: RefusableAnswer<HomeListReply> = try await channel.call("home/list", params)
             guard case .result(let reply) = answer else { return try refusal(answer) }
             guard reply.items.count <= limit else {
                 throw channel.violation("The agent listed \(reply.items.count) files where it was asked for \(limit).")
@@ -17,7 +17,7 @@ extension GuestAgentClient {
             return .page(HomeFilePage(items: try reply.items.map(file), hasMore: reply.more))
         case .read(_, let offset, let length, let version):
             let params = HomeReadParams(place: place, offset: offset, length: length, version: version)
-            let (answer, data): (HomeAnswer<HomeReadReply>, Data) = try await channel.exchange("home/read", params)
+            let (answer, data): (RefusableAnswer<HomeReadReply>, Data) = try await channel.exchange("home/read", params)
             guard case .result(let reply) = answer else { return try refusal(answer) }
             // Only the file's end makes a chunk short.
             let expected = offset < reply.size ? min(UInt64(length), reply.size - offset) : 0
@@ -27,15 +27,15 @@ extension GuestAgentClient {
             return .chunk(HomeFileChunk(data: data, size: reply.size, version: reply.version))
         case .write(_, let upload, let offset, let data, let begins, let size):
             let params = HomeWriteParams(place: place, upload: upload, offset: offset, begins: begins, size: size)
-            let answer: HomeAnswer<HomeDone> = try await channel.call("home/write", params, data: data)
+            let answer: RefusableAnswer<HomeDone> = try await channel.call("home/write", params, data: data)
             return try done(answer)
         case .finish(_, let upload, let name):
-            let answer: HomeAnswer<HomeEntry> = try await channel.call(
+            let answer: RefusableAnswer<HomeEntry> = try await channel.call(
                 "home/finish", HomeFinishParams(place: place, upload: upload, name: name))
             guard case .result(let entry) = answer else { return try refusal(answer) }
             return .file(try file(entry))
         case .discard(_, let upload):
-            let answer: HomeAnswer<HomeDone> = try await channel.call(
+            let answer: RefusableAnswer<HomeDone> = try await channel.call(
                 "home/discard", HomeDiscardParams(place: place, upload: upload))
             return try done(answer)
         }
@@ -46,15 +46,15 @@ extension GuestAgentClient {
         try change.validate()
         switch change {
         case .folder(let place):
-            let answer: HomeAnswer<HomeDone> = try await channel.call(
+            let answer: RefusableAnswer<HomeDone> = try await channel.call(
                 "home/folder", HomeFolderParams(place: HomePlaceParams(place)))
             return try made(answer)
         case .remove(let place, let version):
-            let answer: HomeAnswer<HomeDone> = try await channel.call(
+            let answer: RefusableAnswer<HomeDone> = try await channel.call(
                 "home/remove", HomeRemoveParams(place: HomePlaceParams(place), version: version))
             return try made(answer)
         case .replace(let place, let upload, let version):
-            let answer: HomeAnswer<HomeReadReply> = try await channel.call(
+            let answer: RefusableAnswer<HomeReadReply> = try await channel.call(
                 "home/replace",
                 HomeReplaceParams(place: HomePlaceParams(place), upload: upload, version: version))
             guard case .result(let reply) = answer else {
@@ -68,7 +68,7 @@ extension GuestAgentClient {
         }
     }
 
-    private func made<Reply>(_ answer: HomeAnswer<Reply>) throws -> String? {
+    private func made<Reply>(_ answer: RefusableAnswer<Reply>) throws -> String? {
         if case .refused = answer, case .refused(let refusal) = try refusal(answer) {
             throw refusal
         }
@@ -91,12 +91,12 @@ extension GuestAgentClient {
         }
     }
 
-    private func done(_ answer: HomeAnswer<HomeDone>) throws -> HomeFileReply {
+    private func done(_ answer: RefusableAnswer<HomeDone>) throws -> HomeFileReply {
         guard case .result = answer else { return try refusal(answer) }
         return .done
     }
 
-    private func refusal<Reply>(_ answer: HomeAnswer<Reply>) throws -> HomeFileReply {
+    private func refusal<Reply>(_ answer: RefusableAnswer<Reply>) throws -> HomeFileReply {
         guard case .refused(let word) = answer, let refusal = HomeFileRefusal(rawValue: word) else {
             throw channel.violation("The agent refused a file in a word the host does not know.")
         }
@@ -108,11 +108,14 @@ extension GuestAgentClient {
             entry.name.utf8.count <= HomeFile.maximumName, entry.name != ".", entry.name != "..",
             !entry.name.unicodeScalars.contains(where: { $0 == "/" || $0 == "\0" })
         else { throw channel.violation("The agent named a file \(GuestText.quoted(entry.name)).") }
-        // A file's own date can be any; one no calendar shows is left out.
-        let modified = entry.modified.flatMap { Self.dates.contains($0) ? $0 : nil }
         return HomeFile(
             name: entry.name, kind: kind, size: kind == .file ? entry.size : nil,
-            modified: modified.map { Date(timeIntervalSince1970: Double($0) / 1000) })
+            modified: Self.date(entry.modified))
+    }
+
+    // A file's own date can be any; one no calendar shows is left out.
+    static func date(_ milliseconds: Int64?) -> Date? {
+        milliseconds.flatMap { dates.contains($0) ? Date(timeIntervalSince1970: Double($0) / 1000) : nil }
     }
 
     // The years 1601 to 9999, in milliseconds since 1970.
@@ -202,7 +205,8 @@ private struct HomeReadReply: Decodable, Sendable {
 
 private struct HomeDone: Decodable, Sendable {}
 
-private enum HomeAnswer<Reply: Decodable & Sendable>: Decodable, Sendable {
+// What was asked for, or the word of a refusal beside which there is nothing.
+enum RefusableAnswer<Reply: Decodable & Sendable>: Decodable, Sendable {
     case result(Reply)
     case refused(String)
 

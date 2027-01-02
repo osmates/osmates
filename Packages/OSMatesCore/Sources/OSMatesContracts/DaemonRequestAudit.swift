@@ -50,6 +50,7 @@ extension DaemonRequest {
                 .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
             case .homeFiles(let request): request.isWrite ? .change : .read
+            case .folders(let request): request.isWrite ? .change : .read
             }
         case .status, .listVirtualMachines, .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent,
             .listTemplates, .latestRestoreImage, .library, .inspectInstallationFile, .inspectDiskImage,
@@ -505,7 +506,9 @@ extension DaemonReply {
         case .listeningPorts(let listening): ["ports": AuditValue(listening.ports.count)]
         case .homeFiles(.chunk(let chunk)): ["bytes": AuditValue(chunk.data.count)]
         case .homeFiles(.refused(let refusal)): ["refused": AuditValue(refusal.rawValue)]
-        case .elementAction, .info, .session, .clipboardState, .homeFiles, .done: [:]
+        case .folders(.refused(let refusal)): ["refused": AuditValue(refusal.rawValue)]
+        case .folders(.listing(let listing)): ["entries": AuditValue(listing.items.count)]
+        case .elementAction, .info, .session, .clipboardState, .homeFiles, .folders, .done: [:]
         }
     }
 }

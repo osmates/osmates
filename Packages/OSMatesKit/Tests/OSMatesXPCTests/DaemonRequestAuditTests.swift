@@ -200,6 +200,8 @@ import Testing
         .homeFiles(.list(home, limit: 10, after: nil)), .homeFiles(.read(home, offset: 0, length: 1, version: nil)),
         .homeFiles(.write(home, upload: upload, offset: 0, data: Data(), begins: true, size: nil)),
         .homeFiles(.finish(home, upload: upload, name: "a")), .homeFiles(.discard(home, upload: upload)),
+        .folders(.list(path: "/x", limit: 1)), .folders(.describe(path: "/x")), .folders(.makeFolder(path: "/x")),
+        .folders(.remove(path: "/x", recursive: true)), .folders(.move(from: "/x", to: "/y")),
     ]
 
     static let home = HomePlace(user: "me", folder: .downloads, path: "Work")
@@ -245,6 +247,7 @@ import Testing
                 .readClipboard, .accessibilityTree, .listeningPorts:
                 .read
             case .homeFiles(let request): request.isWrite ? .change : .read
+            case .folders(let request): request.isWrite ? .change : .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
             }
         case .status, .listVirtualMachines, .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent,
@@ -278,7 +281,7 @@ import Testing
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
         #expect(names.count == Self.samples.count && Self.samples.count == 180, "every request but guest, once")
-        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 25)
+        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 30)
     }
 
     @Test func recordsChangesForEveryoneAndReadsForAgentsOnly() {

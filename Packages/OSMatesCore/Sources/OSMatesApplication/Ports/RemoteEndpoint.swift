@@ -37,6 +37,18 @@ public struct HTTPHead: Hashable, Sendable {
     public func value(_ name: String) -> String? {
         values(name).first
     }
+
+    // One Host, and one of `hosts`: any other is a name rebound to this Mac.
+    public func isSent(to hosts: Set<String>) -> Bool {
+        let sent = values("Host")
+        return sent.count == 1 && hosts.contains(sent[0].lowercased())
+    }
+
+    // One of `origins`, or none, as clients that are not browsers send.
+    public func comes(from origins: Set<String>) -> Bool {
+        let sent = values("Origin")
+        return sent.count <= 1 && sent.allSatisfy { origins.contains($0.lowercased()) }
+    }
 }
 
 // A whole answer: a status, its fields and its body. A refusal travels as the answer it gets.
@@ -95,9 +107,18 @@ public final class HTTPReplyStream: Sendable {
     }
 }
 
+// A body read as it is needed: the next part once the one before it is used, and nil at its end. One reader asks at a
+// time. A request's body throws when its client goes or sends nothing for too long, and after its answer.
+public protocol HTTPBodySource: Sendable {
+    func next() async throws -> Data?
+}
+
 public enum HTTPReply: Sendable {
     case answer(HTTPAnswer)
     case stream(HTTPReplyStream)
+    // Status 200 with these fields and a body the listener asks for as it writes; a body that fails closes the
+    // connection before its end.
+    case content([HTTPField], any HTTPBodySource)
 }
 
 // What holds the helper's agent sessions: the HTTP endpoint's and the paired Macs' (ADR-0150 point 9).
@@ -113,9 +134,38 @@ public protocol RemoteSessionHolder: Sendable {
 }
 
 // The listener reads nothing of a body that `screen` refuses (ADR-0150 points 4 and 9).
-public protocol RemoteEndpoint: RemoteSessionHolder {
+public protocol RemoteRoutes: Sendable {
     func screen(_ head: HTTPHead) -> HTTPAnswer?
     func respond(to head: HTTPHead, body: Data, peer: String) async -> HTTPReply
+    // Whether `respond` reads the body of this request as it comes, past the size and time a whole one has.
+    func takesStream(_ head: HTTPHead) -> Bool
+    func respond(to head: HTTPHead, streaming body: any HTTPBodySource, peer: String) async -> HTTPReply
+}
+
+extension RemoteRoutes {
+    public func takesStream(_ head: HTTPHead) -> Bool { false }
+
+    public func respond(to head: HTTPHead, streaming body: any HTTPBodySource, peer: String) async -> HTTPReply {
+        .answer(HTTPAnswer(status: 501))
+    }
+}
+
+public protocol RemoteEndpoint: RemoteRoutes, RemoteSessionHolder {}
+
+// Why a token's request reached no session, beside osmatesd's own refusals.
+public enum RemoteSessionRefusal: Error, Hashable, Sendable {
+    // Too many tokens no session holds yet.
+    case busy
+    case draining
+}
+
+// The agent session of a token, which `/mcp` and the sandbox API share (ADR-0304).
+public protocol RemoteTokenSessions: Sendable {
+    // Opens it when there is none, and counts as a request of it. ServiceError.remoteTokenRefused for a token that is
+    // unknown or over.
+    func link(
+        for token: RemoteTokenDigest, peer: String, reportedName: String?
+    ) async throws -> any RemoteSessionLink
 }
 
 // The Funnel name's MCP endpoint, which forgets the access tokens of grants osmatesd no longer has (ADR-0194).

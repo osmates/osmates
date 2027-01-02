@@ -1,0 +1,1 @@
+{"signal":"SIGTERM","escalateAfterMs":5000,"escalateTo":"SIGKILL"}

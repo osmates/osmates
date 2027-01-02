@@ -1,5 +1,6 @@
 #!/bin/sh
-# Usage: scripts/test/swift-tests.sh unit|repository|fuzz-corpus|roaming-model|agent-packages|remote-api|mobile-app
+# Usage: scripts/test/swift-tests.sh unit|repository|fuzz-corpus|roaming-model|sandbox-sdk|agent-packages|remote-api|
+#                                    mobile-app
 # Runs one part of the tests, the package's parts on the build make test-build made. Each swift test runs under a
 # deadline (with-deadline.sh) and writes Swift Testing's events to .build/test-results/<run>.jsonl, beside the samples
 # of a run that passed its deadline: they name the tests a hung or ended run was in.
@@ -51,6 +52,10 @@ roaming-model)
     export OSMATES_ROAMING_SEEDS
     run 720 roaming-model --package-path "$package" --skip-build --filter RoamingModelTests
     ;;
+sandbox-sdk)
+    : "${OSMATES_SANDBOX_SDK_PYTHON:?set it to the Python that has the SDK, as make test-sandbox-sdk does}"
+    run 180 sandbox-sdk --package-path "$package" --skip-build --filter SandboxSDKTests
+    ;;
 agent-packages)
     # Their builds count in their deadlines.
     run 900 capture --package-path "$agent/macos/capture" --scratch-path "$agent/target/macos-capture" || exit
@@ -69,7 +74,7 @@ mobile-app)
     run 900 mobile-app --package-path Packages/OSMatesMobile
     ;;
 *)
-    echo "usage: $0 unit|repository|fuzz-corpus|roaming-model|agent-packages|remote-api|mobile-app" >&2
+    echo "usage: $0 unit|repository|fuzz-corpus|roaming-model|sandbox-sdk|agent-packages|remote-api|mobile-app" >&2
     exit 64
     ;;
 esac

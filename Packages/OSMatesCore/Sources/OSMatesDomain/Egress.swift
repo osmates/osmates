@@ -391,7 +391,8 @@ public enum EgressEdit: Codable, Hashable, Sendable, CustomStringConvertible {
         guard result.mode <= policy.mode else { return false }
         // A rule added under Open or Blocked would apply once the person picks an allowlist, so only a step down from
         // Open adds one.
-        return Set(result.rules).isSubset(of: Set(policy.rules)) || (policy.mode == .open && result.mode < .open)
+        return Set(result.expandedRules).isSubset(of: Set(policy.expandedRules))
+            || (policy.mode == .open && result.mode < .open)
     }
 
     public var description: String {

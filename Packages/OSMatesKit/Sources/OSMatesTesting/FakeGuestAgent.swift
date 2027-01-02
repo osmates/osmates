@@ -94,6 +94,7 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         var released: [String] = []
         var files: [String: Data] = [:]
         var home = FakeHome()
+        var folders = FakeFolders()
         var owners: [String: String] = [:]
         var clockSettings: [ClockSetting] = []
         var refusedClockSettings = 0
@@ -1072,6 +1073,16 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
     public func homeFiles(_ request: HomeFileRequest) async throws -> HomeFileReply {
         try await answer("home")
         return try state.withLock { try $0.home.answer(request) }
+    }
+
+    public func folders(_ request: GuestFolderRequest) async throws -> GuestFolderReply {
+        try await answer("folder")
+        return state.withLock { $0.folders.answer(request, files: &$0.files) }
+    }
+
+    public var folders: FakeFolders {
+        get { state.withLock { $0.folders } }
+        set { state.withLock { $0.folders = newValue } }
     }
 
     public func changeHome(_ change: HomeFileChange) async throws -> String? {

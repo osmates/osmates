@@ -51,7 +51,9 @@ public enum FuzzCorpus {
             "image-signature", "display-layout", "remote-answer",
         ],
         "MCPFuzzTests": ["guest-data", "mcp-messages", "mcp-http"],
-        "RemoteFuzzTests": ["tailnet-http", "cloud-http", "remote-api-http", "screen-messages", "relay-messages"],
+        "RemoteFuzzTests": [
+            "tailnet-http", "cloud-http", "remote-api-http", "screen-messages", "relay-messages", "sandbox-http",
+        ],
         "EgressFuzzTests": [
             "egress-frames", "egress-dns", "egress-tls-hello", "egress-http-requests", "egress-credential-hello",
         ],

@@ -158,3 +158,9 @@ copy into the guest ran at 4 MB/s, and often stopped.
 - [ADR-0293](0293-print-from-windows-to-the-macs-printers.md) adds `printer/next` on 2026-12-27; the Linux and macOS agents answer it with -32007.
 - [ADR-0288](0288-console-float-screens-and-force-quit.md) on 2026-12-26: `windows/act` takes the action `end` with the `process` the
   list named, and ends that window's program.
+- On 2027-01-02, for programs that work in a machine: `folder/list` {path, depth, limit} answers at most 1000 `items`
+  by path, up to 8 levels down, and `more`; an item's `path` starts at the folder. `folder/describe` {path} answers one
+  item. `folder/make` {path, mode, owner} makes a folder with its parents, `folder/remove` {path, recursive} takes one
+  file, link or folder, never the root, and `folder/move` {from, to} replaces a file in one step. What can't be done
+  answers `refused` with a word, as the `home` methods do: `noSuchFile`, `denied`, `notAFolder`, `isAFolder`,
+  `notEmpty`, `noSpace` or `badName`.

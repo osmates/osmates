@@ -85,6 +85,7 @@ enum CloudHTTPFuzz {
         case .stream:
             guard head.path == CloudListener.mcpPath else { fatalError("cloud-http: a stream outside /mcp") }
             status = 200
+        case .content: fatalError("cloud-http: a body read as it is written")
         }
         let opened = opener.opened.map(\.hello.credential)
         guard opened.allSatisfy({ $0 == .cloud(opener.cloudSecret.digest) }) else {

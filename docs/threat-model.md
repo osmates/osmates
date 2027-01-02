@@ -1019,10 +1019,13 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - What crosses: HTTP/1.1 requests to port 7330 of 127.0.0.1 and ::1 while the person has Local on: a request line,
   header fields and a body of up to 16 MiB; MCP's `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and
   `Mcp-Session-Id`; a bearer token; JSON-RPC messages, which then cross as for `osmates mcp`
-  ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)).
-- Entry points: `OSMatesRemote/RemoteHTTPServer.swift` over NIOHTTP1's decoder and llhttp,
-  `OSMatesMCP/StreamableHTTPExchange.swift`, `OSMatesMCP/MCPEndpoint.swift` and `OSMatesMCP/MCPHTTPSession.swift`;
-  then `MCPServer` and the toolbox as for stdio.
+  ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md)). Under `/sandboxes/v2`, a sandbox SDK's requests: paths,
+  queries, JSON bodies and multipart uploads of any size
+  ([ADR-0304](adr/0304-sandbox-sdks-run-against-this-mac.md)).
+- Entry points: `OSMatesRemote/RemoteHTTPServer.swift` over NIOHTTP1's decoder and llhttp, and
+  `OSMatesRemote/LocalEndpoint.swift`; `OSMatesMCP/StreamableHTTPExchange.swift`, `OSMatesMCP/MCPEndpoint.swift` and
+  `OSMatesMCP/MCPHTTPSession.swift`, then `MCPServer` and the toolbox as for stdio; `OSMatesRemote/SandboxAPI`, then
+  `OSMatesApplication/UseCases/Sandboxes.swift`.
 - Process: `osmates-remoted`, then `osmatesd` over one XPC session per agent session, whose hello carries the token's
   SHA-256, never the token.
 - A crash costs the sessions of its clients; `osmatesd` keeps them 2 minutes and launchd starts the helper again.
@@ -1042,8 +1045,16 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   any of its body is read, and a Content-Length or an Accept quality with a sign is none; 256 connections, 16 MiB a
   body, the body within 30 seconds of its head and a connection waiting for a request closed after 120 seconds, so a
   request that stalls holds no connection. The helper opens no file of the Mac for a client.
+- Controls of the sandbox API: its requests run in the token's agent session, and `osmatesd` decides them as it does an
+  MCP client's. A token finds only the sandboxes it made, and any other id is 404. Programs and files take a token of
+  one sandbox, `osb_` and 256 random bits, for an hour; the helper keeps its SHA-256 in memory, and it ends with the
+  token it came from. An upload alone is read as it comes: the guest takes one part before the socket is read for the
+  next, so the helper never holds the file, and a part that takes 30 seconds ends it. Its bytes go to a path in the
+  guest and never to one of the Mac. A field the API doesn't keep is refused by name. The variables a program sets for a
+  sandbox are in the machine's configuration, a file of the person's, and in no answer, image or record of the trail.
 - Left: any process of the person's user can connect, as it can run `osmates mcp`; without a token it gets nothing,
   and a token it read from the client's settings is the client. A fault in the helper gives what it holds unsandboxed.
+  An SDK without `DAYTONA_V2_API_URL` sends the person's token to its makers' cloud; the docs warn of it.
 
 ### The organization's managed preferences
 
@@ -1489,6 +1500,7 @@ output, events, the trail or a log; a line of output that holds it is left out
 | User-data, gzip among it | `OSMatesDomain/GuestUserData.swift` | the person, an MCP client | `osmates`, `osmates mcp` | the command, or the session | `user-data` |
 | An MCP client's lines: JSON-RPC requests and notifications, their ids and cancellations, tool calls and their arguments | `OSMatesMCP/StdioTransport.swift`, `JSONRPC.swift`, `MCPServer.swift`, `MachineTools.swift`, `GuestTools.swift`, `ScreenTools.swift`, `ElementTools.swift`, `AccessTools.swift` | an MCP client | `osmates mcp` | that agent's session; a line is read whole, at the client's own cost | `mcp-messages` |
 | An MCP request over HTTP: Host, Origin, the bearer token, MCP's mirrored headers and their `=?base64?` names, the Mcp-Session-Id and the body against them, after NIOHTTP1's decoder | `OSMatesMCP/StreamableHTTPExchange.swift`, `OSMatesMCP/MCPEndpoint.swift` | a program of the person's user on loopback | `osmates-remoted` | the helper's sessions, which `osmatesd` keeps 2 minutes | `mcp-http` |
+| A sandbox SDK's request: the path below `/sandboxes/v2`, its query, the JSON of a create, a process and a signal, a log's cursor and the multipart form of an upload | `OSMatesRemote/SandboxAPI` | a program of the person's user on loopback with a token | `osmates-remoted` | the helper's sessions, which `osmatesd` keeps 2 minutes, and the creations under way | `sandbox-http` |
 | A USB device's device descriptor, configuration descriptor set and strings: lengths, interfaces of every alternate setting, endpoints, interface associations | `OSMatesDomain/USBDescriptors.swift`, `HostUSBDevice.swift`, through `OSMatesAccessories/AccessoryAccessDevices.swift` | a device the person gave OSMates | worker, AccessoryAccess's queue | the machine | `usb-descriptors` |
 | A browser's passkey at the tailnet name: WebAuthn's client data and authenticator data, a credential id, an SPKI key and a signature | `OSMatesDomain/WebAuthn.swift`, through `OSMatesRemote/PasskeySignIn.swift` and, for a confirmation, `OSMatesApplication/UseCases/DeviceAccess+Browsers.swift` | a browser in the person's tailnet | `osmates-remoted`; `osmatesd` for a confirmation | that sign-in; everything `osmatesd` runs | `webauthn` |
 | What cloud clients send the authorization server: an authorization request's query, a token request's form and Basic header, an RFC 7591 registration, a client ID metadata document, redirect URIs and resource indicators | `OSMatesDomain/OAuth.swift`, through `OSMatesRemote/CloudEndpoint.swift` and `CloudAuthorizer.swift` | anyone on the internet, through the Funnel | `osmates-remoted` | the cloud clients' sessions | `oauth-forms` |

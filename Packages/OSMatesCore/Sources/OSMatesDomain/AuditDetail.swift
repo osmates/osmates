@@ -185,7 +185,30 @@ public enum AuditDetail {
         if let shares = request.shares {
             detail["shares"] = .list(shares.map { .object(share($0)) })
         }
+        if let sandbox = request.sandbox {
+            detail["sandbox"] = .object(Self.sandbox(sandbox))
+        }
         note(request.agentTerms, in: &detail)
+        return detail
+    }
+
+    // The environment's names alone, as its values may be secrets.
+    private static func sandbox(_ request: SandboxRequest) -> Detail {
+        var detail: Detail = [
+            "id": AuditValue(request.record.id.uuidString.lowercased()),
+            "labels": AuditValue(request.record.labels.count),
+            "environment": .list(request.record.environment.keys.sorted().map { AuditValue($0) }),
+        ]
+        if let user = request.record.user {
+            detail["user"] = AuditValue(user)
+        }
+        if let cpuCount = request.cpuCount {
+            detail["cpuCount"] = AuditValue(cpuCount)
+        }
+        if let memorySize = request.memorySize {
+            detail["memorySize"] = AuditValue(memorySize)
+        }
+        detail["stopsAfterIdle"] = AuditValue(request.record.stopsAfterIdle ?? 0)
         return detail
     }
 
@@ -695,6 +718,16 @@ public enum AuditDetail {
             ["ref": AuditValue(action.ref), "action": AuditValue(String(describing: action.kind))]
                 .merging(action.value.map { ["valueCharacters": AuditValue($0.count)] } ?? [:]) { _, new in new }
         case .homeFiles(let request): homeFiles(request)
+        case .folders(let request): folders(request)
+        }
+    }
+
+    private static func folders(_ request: GuestFolderRequest) -> Detail {
+        let path: Detail = ["path": AuditValue(request.path)]
+        return switch request {
+        case .list, .describe, .makeFolder: path
+        case .remove(_, let recursive): path.merging(["recursive": AuditValue(recursive)]) { _, new in new }
+        case .move(_, let to): path.merging(["to": AuditValue(to)]) { _, new in new }
         }
     }
 
@@ -739,6 +772,14 @@ public enum AuditDetail {
             case .write: "writeHomeFile"
             case .finish: "finishHomeFile"
             case .discard: "discardHomeFile"
+            }
+        case .folders(let request):
+            switch request {
+            case .list: "listFolder"
+            case .describe: "describeFile"
+            case .makeFolder: "makeFolder"
+            case .remove: "removeFile"
+            case .move: "moveFile"
             }
         }
     }

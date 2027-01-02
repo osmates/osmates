@@ -276,16 +276,21 @@ or run a VM itself ([ADR-0012](adr/0012-mcp-server.md), [ADR-0056](adr/0056-ssh.
 
 ### `osmates-remoted`, Remote's helper
 
-The remote LaunchAgent owns authenticated HTTP MCP on port 7330 of `127.0.0.1` and `::1`, the [remote
-API](remote-protocol.md) for the person's Macs, iPhones and iPads on port 7331 and for browsers at the Mac's tailnet name
-on port 7332, cloud clients that the person's Tailscale Funnel forwards to `127.0.0.1:7333`, and outgoing remote
-connections, Web Push included. It translates those transports into daemon requests, opening a separate XPC session for
-each agent session. Local access uses bearer tokens; paired devices use authenticated TLS and pinned keys; browsers use
-passkeys under the certificate Tailscale issues; cloud clients use OAuth access tokens, whose grants osmatesd keeps and
-decides. The helper alone links the remote networking libraries. This keeps HTTP, WebAuthn, OAuth and remote protocol
-parsing out of the daemon and the machine workers ([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md),
-[ADR-0174](adr/0174-remote-view-and-control.md), [ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md),
-[ADR-0263](adr/0263-the-remote-apis-server.md)).
+The remote LaunchAgent owns authenticated HTTP MCP and the sandbox API on port 7330 of `127.0.0.1` and `::1`, the
+[remote API](remote-protocol.md) for the person's Macs, iPhones and iPads on port 7331 and for browsers at the Mac's
+tailnet name on port 7332, cloud clients that the person's Tailscale Funnel forwards to `127.0.0.1:7333`, and outgoing
+remote connections, Web Push included. It translates those transports into daemon requests, opening a separate XPC
+session for each agent session. Local access uses bearer tokens; paired devices use authenticated TLS and pinned keys;
+browsers use passkeys under the certificate Tailscale issues; cloud clients use OAuth access tokens, whose grants
+osmatesd keeps and decides. The helper alone links the remote networking libraries. This keeps HTTP, WebAuthn, OAuth and
+remote protocol parsing out of the daemon and the machine workers
+([ADR-0150](adr/0150-local-mcp-over-authenticated-http.md), [ADR-0174](adr/0174-remote-view-and-control.md),
+[ADR-0194](adr/0194-cloud-clients-through-tailscale-funnel.md), [ADR-0263](adr/0263-the-remote-apis-server.md)).
+
+On port 7330 `LocalEndpoint` checks Host and Origin and sends `/mcp` to `MCPEndpoint` and `/sandboxes/v2` to
+`SandboxAPIEndpoint`, whose requests run in the token's same agent session. The adapter in `OSMatesRemote/SandboxAPI`
+holds all there is of the SDK's protocol. `Sandboxes` in Application makes, finds and runs the sandboxes, and knows no
+HTTP ([ADR-0304](adr/0304-sandbox-sdks-run-against-this-mac.md)).
 
 Of the [remote API](remote-protocol.md) the helper carries requests and `osmatesd` decides
 ([ADR-0266](adr/0266-osmatesd-decides-for-the-remote-api.md)). `DeviceAccess` in Application holds the devices, the

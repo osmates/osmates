@@ -224,6 +224,7 @@ public struct AgentOperation: Hashable, Sendable {
         case .readFile, .fileStatus, .fileDigest: .readFiles(machine)
         case .writeFile: .writeFiles(machine)
         case .homeFiles(let request): request.isWrite ? .writeFiles(machine) : .readFiles(machine)
+        case .folders(let request): request.isWrite ? .writeFiles(machine) : .readFiles(machine)
         case .info, .sessionState, .loginFocus, .clipboardState, .readClipboard, .accessibilityTree, .listeningPorts:
             .observe(machine)
         case .stageClipboard, .setClipboard, .elementAction: .input(machine)

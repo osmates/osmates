@@ -86,3 +86,10 @@ date: 2026-11-11
 - **The person's commands for everything.** A model's actions would skip profiles, questions, the lease and the
   agent session in the trail.
 - **XPC or the library's files.** They are private, change with each build and skip the agent gate.
+
+## Amendments
+
+- Point 1 and the MCP over HTTP alternative are amended by [ADR-0304](0304-sandbox-sdks-run-against-this-mac.md) on
+  2027-01-02: a program already written with a cloud service's sandbox SDK reaches OSMates over Local's HTTP listener,
+  with a token the person made. It acts for an agent, in an agent session. Our own SDKs and integrations keep to the
+  command line.

@@ -372,6 +372,14 @@ final class LateEndpoint: RemoteEndpoint {
         await current.respond(to: head, body: body, peer: peer)
     }
 
+    func takesStream(_ head: HTTPHead) -> Bool {
+        current.takesStream(head)
+    }
+
+    func respond(to head: HTTPHead, streaming body: any HTTPBodySource, peer: String) async -> HTTPReply {
+        await current.respond(to: head, streaming: body, peer: peer)
+    }
+
     func keep(open: Set<RemoteSessionID>, detached: [RemoteDetachedSession], sequence: UInt64) async {
         await current.keep(open: open, detached: detached, sequence: sequence)
     }

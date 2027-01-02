@@ -306,6 +306,8 @@ public struct CloneRequest: Codable, Hashable, Sendable {
     // Required for a source with a TPM, which a template never has (ADR-0260 point 17).
     public var tpm: TPMChoice?
     public var agentTerms: AgentMachineTerms?
+    // Only for a clone of a container image's template (ADR-0304).
+    public var sandbox: SandboxRequest?
 
     public init(
         source: String?, snapshot: String? = nil, name: String, hostName: String? = nil, isEphemeral: Bool = false,
@@ -316,10 +318,11 @@ public struct CloneRequest: Codable, Hashable, Sendable {
         egress: EgressPolicy? = nil, keepsDisc: Bool? = nil, keepsIdentifier: Bool = false,
         sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil,
         agentTerms: AgentMachineTerms? = nil, containerImage: RegistryReference? = nil,
-        registryCredential: RegistryCredential? = nil
+        registryCredential: RegistryCredential? = nil, sandbox: SandboxRequest? = nil
     ) {
         self.containerImage = containerImage
         self.registryCredential = registryCredential
+        self.sandbox = sandbox
         self.agentTerms = agentTerms
         self.tpm = tpm
         self.source = source

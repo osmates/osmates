@@ -404,6 +404,10 @@ extension AndroidGuest {
         throw Self.unavailable("there is no home folder")
     }
 
+    public func folders(_ request: GuestFolderRequest) async throws -> GuestFolderReply {
+        throw Self.unavailable("folders can't be listed or changed this way")
+    }
+
     public func loginFocus(waiting wait: Duration) async throws -> LoginFocus {
         throw Self.unavailable("there is no login window")
     }

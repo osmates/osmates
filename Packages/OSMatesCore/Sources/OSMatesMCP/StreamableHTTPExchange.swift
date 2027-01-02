@@ -98,17 +98,13 @@ public enum StreamableHTTPExchange {
 
     // Host, path, Origin and method, before anything else is read; nil lets the request on.
     public static func screen(_ head: HTTPHead, rules: MCPEndpointRules) -> HTTPAnswer? {
-        if let own = rules.hosts {
-            let hosts = head.values("Host")
-            guard hosts.count == 1, let host = hosts.first, own.contains(host.lowercased()) else {
-                return HTTPAnswer(status: 421)
-            }
+        if let hosts = rules.hosts, !head.isSent(to: hosts) {
+            return HTTPAnswer(status: 421)
         }
         guard head.path == rules.path else {
             return HTTPAnswer(status: 404)
         }
-        let origins = head.values("Origin")
-        guard origins.count <= 1, origins.allSatisfy({ rules.origins.contains($0.lowercased()) }) else {
+        guard head.comes(from: rules.origins) else {
             return .error(403, JSONRPCError.invalidRequest, "This endpoint takes no requests from that origin.")
         }
         guard ["POST", "GET", "DELETE"].contains(head.method) else {

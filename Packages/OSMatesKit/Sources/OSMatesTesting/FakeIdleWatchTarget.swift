@@ -91,6 +91,17 @@ public final class FakeIdleWatchTarget: IdleWatchTarget, Sendable {
         }
     }
 
+    public func stopIdle(_ id: VirtualMachineID, unusedSince since: SuspendingClock.Instant?) async throws -> Bool {
+        try state.withLock { state in
+            guard let machine = state.machines[id], machine.use == .unused(since: since) else { return false }
+            state.actions.append(.stop(id))
+            if let failure = machine.stopFailure { throw failure }
+            state.machines[id] = nil
+            state.order.removeAll { $0 == id }
+            return true
+        }
+    }
+
     public func reachTimeLimit(_ id: VirtualMachineID) async throws -> Bool {
         state.withLock { state in
             guard let machine = state.machines[id], !machine.isPersons else { return false }

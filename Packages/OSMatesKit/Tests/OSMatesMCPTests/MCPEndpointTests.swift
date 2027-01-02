@@ -111,6 +111,30 @@ import Testing
         return Self.legacyHeader.merging(["Mcp-Session-Id": id]) { $1 }
     }
 
+    // ADR-0304: the sandbox API's requests and MCP's are one session of their token.
+    @Test func aTokensLinkIsItsMCPSession() async throws {
+        let acted = Locked(0)
+        let endpoint = endpoint(activity: { acted.withLock { $0 += 1 } })
+        let link = try await endpoint.link(for: daemon.secret.digest, peer: "127.0.0.1:1", reportedName: "sdk")
+        _ = try await response(try await post(endpoint, Self.modern(1, "tools/list")))
+        let again = try await endpoint.link(for: daemon.secret.digest, peer: "127.0.0.1:2", reportedName: nil)
+        #expect(link.session.id == again.session.id && daemon.opened.count == 1)
+        #expect(daemon.opened.first?.hello.reportedName == "sdk" && acted.value == 3)
+
+        daemon.revoke(daemon.otherSecret)
+        await #expect(throws: ServiceError.remoteTokenRefused) {
+            _ = try await endpoint.link(for: daemon.otherSecret.digest, peer: "", reportedName: nil)
+        }
+        clock.withLock { $0 += 60 }
+        await #expect(throws: ServiceError.remoteTokenRefused) {
+            _ = try await endpoint.link(for: daemon.secret.digest, peer: "", reportedName: nil)
+        }
+        _ = await endpoint.drain()
+        await #expect(throws: RemoteSessionRefusal.draining) {
+            _ = try await endpoint.link(for: daemon.secret.digest, peer: "", reportedName: nil)
+        }
+    }
+
     // What clients send once their sessions are gone: a 2026-07-28 POST, and an older client's POST, GET and DELETE.
     func everyEra(_ endpoint: MCPEndpoint, legacy fields: [String: String]) async throws -> [HTTPReply] {
         try await [

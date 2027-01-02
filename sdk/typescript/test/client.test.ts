@@ -69,6 +69,12 @@ describe('machines', () => {
         await assert.rejects(client(transport).create('x', { template: 'a', image: 'b' }), TypeError);
     });
 
+    test('a container image takes the place of a source', async () => {
+        const transport = new FakeTransport().default('vm_clone', result({ id: 'm5', name: 'py' }));
+        await client(transport).clone(undefined, 'py', { image: 'python:3.12-slim' });
+        assert.deepEqual(transport.calls, [['vm_clone', { name: 'py', image: 'python:3.12-slim' }]]);
+    });
+
     test('a machine clones itself with the clone options', async () => {
         const transport = new FakeTransport().default('vm_clone', result({ id: 'm4', name: 'dev-2' }));
         await client(transport).machine('dev').clone('dev-2', { ephemeral: true, bindToSession: true, tpm: 'copy' });

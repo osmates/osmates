@@ -579,6 +579,11 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   registry's realm, upload location and redirects are HTTPS only, so it reaches no plain service on this Mac. A
   credential goes in the clear only to a registry on this Mac, and never past a redirect to another origin, in a
   header or in a token request's body.
+- Container images ([ADR-0303](adr/0303-machines-from-container-images.md)): a registry's index, manifest and config, in
+  `osmatesd`, each read up to 4 MiB and checked against the digest that names it, with at most 127 layers. The layers are
+  files the Mac hashes and never opens: a machine with no network, no display and only those files in a read-only share
+  writes them to its own empty disk, and a layer whose contents aren't the config's `diff_id` fails the template. What a
+  person or an agent runs from an image is a virtual machine with its own kernel, and an agent's is an agent sandbox.
 - An organization's images and their signatures ([ADR-0197](adr/0197-organization-images-and-their-signatures.md)):
   tag lists, referrer indexes, referrers' manifests and cosign bundles from the registry, in `osmatesd`, at a listing
   and a pull. Each is read up to its limit (1 MiB for a tag page, 4 MiB for an index, 64 KiB for a referrer's

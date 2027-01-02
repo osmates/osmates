@@ -90,6 +90,16 @@ class MachineTests(unittest.TestCase):
         client(fake).machine("win").clone("win-2", tpm="copy")
         self.assertEqual(fake.arguments("vm_clone"), [{"source": "win", "name": "win-2", "tpm": "copy"}])
 
+    def test_a_container_image_takes_the_place_of_a_source(self) -> None:
+        answer = {**exec_result("ok"), "clone": "python-run-1", "machine": "python-run-1", "copiedOut": []}
+        fake = FakeTransport().answer("vm_clone", {"name": "py"}).answer("vm_run", answer)
+        client(fake).clone(None, "py", image="python:3.12-slim")
+        client(fake).run(["python3", "-V"], image="python:3.12-slim")
+        self.assertEqual(fake.arguments("vm_clone"), [{"name": "py", "image": "python:3.12-slim"}])
+        run = fake.arguments("vm_run")[0]
+        self.assertEqual(run["image"], "python:3.12-slim")
+        self.assertNotIn("source", run)
+
     def test_clone_without_a_source_takes_the_template_for_agents(self) -> None:
         fake = FakeTransport().answer("vm_clone", {"name": "scratch"})
         client(fake).clone(None, "scratch", preset="agent-sandbox")

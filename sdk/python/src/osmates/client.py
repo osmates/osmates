@@ -157,6 +157,7 @@ class OSMates:
         source: str | None,
         name: str,
         *,
+        image: str | None = None,
         snapshot: str | None = None,
         ephemeral: bool | None = None,
         bind_to_session: bool | None = None,
@@ -170,6 +171,7 @@ class OSMates:
                 {
                     "source": source,
                     "name": name,
+                    "image": image,
                     "snapshot": snapshot,
                     "ephemeral": ephemeral,
                     "bind_to_session": bind_to_session,
@@ -186,6 +188,7 @@ class OSMates:
         argv: Sequence[str],
         *,
         source: str | None = None,
+        image: str | None = None,
         snapshot: str | None = None,
         copy_in: Paths | None = None,
         copy_out: Paths | None = None,
@@ -201,6 +204,7 @@ class OSMates:
             {
                 "argv": list(argv),
                 "source": source,
+                "image": image,
                 "snapshot": snapshot,
                 "copy_in": _pairs(copy_in, "host_path", "guest_path") or None,
                 "copy_out": [{"guest_path": str(guest), "host_path": str(host)} for guest, host in copy_out or ()]

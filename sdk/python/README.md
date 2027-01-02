@@ -54,6 +54,7 @@ web.delete()
 - `create(name, template=...)` clones a template. `create(name, image=..., **options)` runs `vm_create` with its options, such as `cpus` or `user_data`.
 - `clone(source, name, ephemeral=True, bind_to_session=True)` makes a clone that goes away with your program. A Windows machine's clone takes `tpm="copy"` or `tpm="replace"`.
 - `run(argv, source=..., copy_in=[(host, guest)], copy_out=[(guest, host)])` runs one command in a throwaway clone.
+- `run(argv, image="python:3.12-slim")` and `clone(None, name, image="python:3.12-slim")` start from a container image instead of a machine. The first use of an image downloads it.
 - `exec(argv, timeout=None)` runs without a time limit as a background job and follows it. Output past the first 16 KiB is read from the job.
 - `start_exec(argv, ...)` starts the program as a background job and returns at once. `result()` waits for it, and `cancel()` from another thread stops it.
 - `call(tool, arguments)` runs any tool with its MCP arguments.

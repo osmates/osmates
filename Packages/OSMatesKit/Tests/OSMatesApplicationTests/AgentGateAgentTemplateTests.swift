@@ -1,6 +1,7 @@
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
+import OSMatesExpectations
 import OSMatesTesting
 import Testing
 
@@ -91,7 +92,7 @@ extension AgentGateTests {
         let job = try await gate.startJob(
             .run(RunRequest(source: nil, process: Self.process, containerImage: image)), media: nil)
         try await eventually {
-            try await world.supervisor.library.machines().contains {
+            try await world.library.machines().contains {
                 $0.origin?.machine == template.id && $0.id != sandbox.id && $0.preset == .agentSandbox
             }
         }

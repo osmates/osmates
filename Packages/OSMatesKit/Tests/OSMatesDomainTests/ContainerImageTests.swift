@@ -115,7 +115,7 @@ import Testing
         let entries = zip([0, 1], [100, 101]).map { stored, diff in
             #"{"diffId":"\#(Self.digest(UInt8(diff)))","file":"\#(Self.digest(UInt8(stored)).hex)"}"#
         }
-        #expect(text == #"{"folder":"\/srv","layers":[\#(entries.joined(separator: ","))]}"#)
+        #expect(text == #"{"folder":"/srv","layers":[\#(entries.joined(separator: ","))]}"#)
     }
 
     @Test func aProgramTakesTheImagesDefaultsWhereItsRequestNamesNone() {

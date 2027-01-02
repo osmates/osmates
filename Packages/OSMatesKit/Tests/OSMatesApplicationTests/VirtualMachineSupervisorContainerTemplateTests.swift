@@ -95,6 +95,11 @@ extension VirtualMachineSupervisorTests {
         #expect(sandbox.origin?.machine == template.id && sandbox.isContainer && !sandbox.isTemplate)
         #expect(sandbox.source?.container == template.source?.container)
         #expect(ContainerTemplate.newest(of: image, in: [sandbox]) == nil, "a clone is never the image's template")
+        var pulled = template
+        pulled.pulledFrom = PulledImage(
+            reference: "ghcr.io/other/python:3.12-slim", digest: "sha256:" + String(repeating: "b", count: 64),
+            pulledAt: .now)
+        #expect(ContainerTemplate.newest(of: image, in: [pulled]) == nil, "nor is one a registry says is the image's")
     }
 
     // Its disk holds the image's files and no boot loader, and no cloud-init reads a seed in it.

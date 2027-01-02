@@ -1,13 +1,15 @@
 import Foundation
 
 // The template of a container image, which a run, a sandbox and a clone that name the image clone: the newest made from
-// it, and never a clone, which may hold what a person or a coding agent put there (ADR-0303).
+// it on this Mac, and never a clone, which may hold what a person or a coding agent put there, nor a pulled machine,
+// whose image is only what its registry says (ADR-0303).
 public enum ContainerTemplate {
     public static func newest<Machine: ConfiguredMachine>(of image: RegistryReference, in machines: [Machine])
         -> Machine?
     {
         machines.filter {
-            $0.templateSince != nil && $0.origin == nil && $0.isContainer && $0.source?.location == location(of: image)
+            $0.templateSince != nil && $0.origin == nil && $0.pulledFrom == nil && $0.isContainer
+                && $0.source?.location == location(of: image)
         }
         .max { ($0.templateSince ?? .distantPast, $0.name) < ($1.templateSince ?? .distantPast, $1.name) }
     }

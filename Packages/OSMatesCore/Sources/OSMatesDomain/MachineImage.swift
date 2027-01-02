@@ -317,6 +317,7 @@ extension MachineConfiguration {
         image.sealedTPM = nil
         image.roaming = nil
         image.tags = nil
+        image.sandbox = nil
         // The key stays in the bundle, which the image leaves behind (ADR-0056).
         image.account.hasMachineKey = nil
         return image
@@ -368,6 +369,7 @@ extension MachineConfiguration {
         received.seedHoldsPassword = seedHoldsPassword
         received.account.hasMachineKey = account.hasMachineKey
         received.lastBuild = lastBuild
+        received.sandbox = sandbox
         received.tags = travelled.tags ?? tags
         if received.tags?.isEmpty == true { received.tags = nil }
         return received

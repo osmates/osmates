@@ -166,6 +166,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var usbDevices: [USBDeviceKey]?
     // The person's words for groups of machines; absent is none (ADR-0284).
     public var tags: [String]?
+    // What the program that made it over the sandbox API gave it; a clone has none (ADR-0304).
+    public var sandbox: SandboxRecord?
 
     public init(
         id: VirtualMachineID = VirtualMachineID(),

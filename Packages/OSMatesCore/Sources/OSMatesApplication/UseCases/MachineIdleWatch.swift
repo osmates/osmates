@@ -1,8 +1,9 @@
 import Foundation
 import OSMatesDomain
 
-// Each minute: suspends the machines nothing used for the minutes their setting names, turns off the ones whose time
-// limit is over, and deletes those a day later (ADR-0289). Time counts on the Mac's own clocks, never on its date.
+// Each minute: suspends the machines nothing used for the minutes their setting names, stops such sandboxes (ADR-0304),
+// turns off the ones whose time limit is over, and deletes those a day later (ADR-0289). Time counts on the Mac's own
+// clocks, never on its date.
 public actor MachineIdleWatch {
     public struct Timing: Sendable {
         public var tick: Duration
@@ -16,6 +17,7 @@ public actor MachineIdleWatch {
     }
 
     public static let actor = AuditActor(kind: .osmatesd, session: "time limit")
+    static let idleActor = AuditActor(kind: .osmatesd, session: "idle time")
 
     private let target: any IdleWatchTarget
     private let store: any TimeLimitStore
@@ -68,13 +70,17 @@ public actor MachineIdleWatch {
             for machine in machines where machine.timeLimit != nil {
                 await keepTimeLimit(of: machine)
             }
+            for machine in machines where machine.sandbox?.stopsAfterIdle != nil {
+                await stopIfIdle(machine)
+            }
             if await !gate.isOutdated() {
                 for machine in machines where machine.suspendsAfterIdle != nil {
                     await suspendIfIdle(machine)
                 }
             }
         }
-        let watched = Set(machines.filter { $0.suspendsAfterIdle != nil }.map(\.id))
+        let watched = Set(
+            machines.filter { $0.suspendsAfterIdle != nil || $0.sandbox?.stopsAfterIdle != nil }.map(\.id))
         unusedSince = unusedSince.filter { watched.contains($0.key) }
         refusalsTold.formIntersection(watched)
         await target.show(timeLeft: timeLeft(of: machines))
@@ -93,15 +99,7 @@ public actor MachineIdleWatch {
             refusalsTold.remove(id)
             return
         }
-        guard machine.timeLimit?.reachedAt == nil, case .unused(let last) = await target.use(of: machine) else {
-            unusedSince[id] = nil
-            return
-        }
-        let at = now()
-        let since = max(unusedSince[id] ?? at, last ?? unusedSince[id] ?? at)
-        unusedSince[id] = since
-        guard at - since >= .seconds(minutes * 60) else { return }
-        unusedSince[id] = nil
+        guard case .unused(let last)? = await idleUse(of: machine, for: minutes) else { return }
         do {
             guard try await target.suspendIdle(id, unusedSince: last) else { return }
             log("\(machine.name) was suspended after \(minutes) idle minutes.")
@@ -110,6 +108,50 @@ public actor MachineIdleWatch {
             guard refusalsTold.insert(id).inserted, await target.state(of: id) == .running else { return }
             await target.announce(.idleSuspendRefused(reason: Self.reason(error)), for: machine)
         }
+    }
+
+    private func stopIfIdle(_ machine: MachineConfiguration) async {
+        let id = machine.id
+        guard let minutes = machine.sandbox?.stopsAfterIdle, stops[id] == nil, await target.state(of: id) == .running
+        else {
+            unusedSince[id] = nil
+            return
+        }
+        guard case .unused(let last)? = await idleUse(of: machine, for: minutes) else { return }
+        stops[id] = Task { await self.stop(machine, unusedFor: minutes, since: last) }
+    }
+
+    private func stop(_ machine: MachineConfiguration, unusedFor minutes: Int, since last: SuspendingClock.Instant?) async
+    {
+        defer { stops[machine.id] = nil }
+        let call = AuditCall(
+            op: "stop", machine: AuditMachine(id: machine.id, name: machine.name),
+            detail: ["stopsAfterIdle": AuditValue(minutes)])
+        let ticket = try? await audit?.begin(call, by: Self.idleActor, tool: nil)
+        do {
+            let isOff = try await target.stopIdle(machine.id, unusedSince: last)
+            await audit?.end(ticket, isOff ? .ok : AuditOutcome(.cancelled), detail: [:])
+            if isOff { log("\(machine.name) was stopped after \(minutes) idle minutes.") }
+        } catch {
+            log("\(machine.name) is idle and can't be stopped yet: \(error)")
+            await audit?.end(ticket, Self.outcome(of: error), detail: [:])
+        }
+    }
+
+    // What its use was last, once nothing used it for that long; its minutes then begin again.
+    private func idleUse(of machine: MachineConfiguration, for minutes: Int) async -> MachineUse? {
+        let id = machine.id
+        let use = await target.use(of: machine)
+        guard machine.timeLimit?.reachedAt == nil, case .unused(let last) = use else {
+            unusedSince[id] = nil
+            return nil
+        }
+        let at = now()
+        let since = max(unusedSince[id] ?? at, last ?? unusedSince[id] ?? at)
+        unusedSince[id] = since
+        guard at - since >= .seconds(minutes * 60) else { return nil }
+        unusedSince[id] = nil
+        return use
     }
 
     private static func reason(_ error: any Error) -> FailureReason {

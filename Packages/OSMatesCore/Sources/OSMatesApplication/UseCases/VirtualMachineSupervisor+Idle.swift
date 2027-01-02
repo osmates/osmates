@@ -1,7 +1,7 @@
 import Foundation
 import OSMatesDomain
 
-// Use of a machine, its suspend while idle and an agent's time limit (ADR-0289).
+// Use of a machine, its suspend or stop while idle and an agent's time limit (ADR-0289, ADR-0304).
 struct MachineUses {
     // The last start or call that needed the machine; none since osmatesd started.
     var last: [VirtualMachineID: SuspendingClock.Instant] = [:]
@@ -131,6 +131,14 @@ extension VirtualMachineSupervisor {
         return try await suspend.value
     }
 
+    // A sandbox's stop, which ends it: it is temporary, and its memory has no place. False when something used it since
+    // `since`.
+    public func stopIdle(_ id: VirtualMachineID, unusedSince since: SuspendingClock.Instant?) async throws -> Bool {
+        guard case .unused(let last) = await use(of: id), last == since, !isInUse(id) else { return false }
+        _ = try await stop(id, force: false, workspace: .take, discardingMemory: false)
+        return true
+    }
+
     // An agent's call resumes the machine when osmatesd suspended it, without its window. A suspend under way ends
     // first. One the person or an agent suspended stays suspended, as its refusal says.
     public func wakeIfIdle(_ id: VirtualMachineID) async throws {
@@ -188,7 +196,9 @@ extension VirtualMachineSupervisor {
         return machines.compactMap { machine in
             var machine = machine
             if uses.byPerson.contains(machine.id) { machine.timeLimit = nil }
-            return machine.suspendsAfterIdle != nil || machine.timeLimit != nil ? machine : nil
+            let isWatched =
+                machine.suspendsAfterIdle != nil || machine.sandbox?.stopsAfterIdle != nil || machine.timeLimit != nil
+            return isWatched ? machine : nil
         }
     }
 

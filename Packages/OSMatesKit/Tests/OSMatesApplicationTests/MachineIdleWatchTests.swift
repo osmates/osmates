@@ -97,6 +97,31 @@ private final class MacClocks: Sendable {
         #expect(target.actions.count == 1, "a suspended machine is left alone")
     }
 
+    @Test func stopsASandboxNothingUsedForItsMinutes() async {
+        let watch = watch()
+        let sandbox = machine {
+            $0.isEphemeral = true
+            $0.sandbox = SandboxRecord()
+        }
+        let lasting = machine {
+            $0.isEphemeral = true
+            $0.sandbox = SandboxRecord(stopsAfterIdle: nil)
+        }
+        target.add(sandbox)
+        target.add(lasting)
+        await watch.check()
+
+        await pass(SandboxRecord.idleMinutes - 1, watch)
+        #expect(target.actions.isEmpty)
+        target.change(sandbox.id) { $0.stopFailure = .workerNotReady("scratch") }
+        await pass(1, watch)
+        #expect(target.actions == [.stop(sandbox.id)])
+        target.change(sandbox.id) { $0.stopFailure = nil }
+
+        await pass(24 * 60, watch)
+        #expect(target.actions == [.stop(sandbox.id), .stop(sandbox.id)], "asked again after as long")
+    }
+
     @Test func leavesAMachineWithoutTheSettingRunning() async {
         let watch = watch()
         target.add(machine(creator: nil))

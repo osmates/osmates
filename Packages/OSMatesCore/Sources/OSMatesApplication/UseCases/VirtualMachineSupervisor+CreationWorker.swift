@@ -83,6 +83,16 @@ extension VirtualMachineSupervisor {
             source = try await agentTemplate()
             request.source = source.name
         }
+        if let sandbox = request.sandbox {
+            guard source.isContainer, source.isTemplate, request.snapshot == nil else {
+                throw ServiceError.invalidInput("Only a container image's template gives such a sandbox.")
+            }
+            do {
+                try sandbox.record.validate()
+            } catch {
+                throw ServiceError.invalidInput(FailureReason(error))
+            }
+        }
         if library.isParkedHere(source), request.snapshot == nil, let runs = roamingRuns {
             // A parked copy whose pointer is gone keeps its disks as a clone of them; its park deleted the TPM's state,
             // so the clone gets a new TPM (ADR-0260 points 6 and 17).
@@ -152,7 +162,7 @@ extension VirtualMachineSupervisor {
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
                     keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                    tpm: request.tpm, agentTerms: request.agentTerms)
+                    tpm: request.tpm, agentTerms: request.agentTerms, sandbox: request.sandbox)
             }
         } else if isActive(source.id) {
             // A running machine's disks are cloned as for a snapshot: once its agent, if it answers, has written the
@@ -169,7 +179,7 @@ extension VirtualMachineSupervisor {
                         preset: request.preset, recording: request.recording, muted: request.muted,
                         egress: request.egress, keepsDisc: request.keepsDisc != false,
                         keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                        tpm: request.tpm, agentTerms: request.agentTerms,
+                        tpm: request.tpm, agentTerms: request.agentTerms, sandbox: request.sandbox,
                         staging: { _ = try await control.snapshot(into: files.url, includingMemory: false) })
                 }
             } catch {
@@ -186,7 +196,7 @@ extension VirtualMachineSupervisor {
                     preset: request.preset, recording: request.recording, muted: request.muted,
                     egress: request.egress, keepsDisc: request.keepsDisc != false,
                     keepsIdentifier: request.keepsIdentifier, sharesSourceAccess: request.sharesSourceAccess,
-                    tpm: request.tpm, agentTerms: request.agentTerms)
+                    tpm: request.tpm, agentTerms: request.agentTerms, sandbox: request.sandbox)
             }
         }
         if let owner, !ownedByRun {

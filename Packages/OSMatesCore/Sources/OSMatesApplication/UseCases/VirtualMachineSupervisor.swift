@@ -2611,11 +2611,13 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         return reply
     }
 
-    // The image's environment, user and folder, as its config gives them (ADR-0303).
+    // The image's environment, user and folder, as its config gives them (ADR-0303), with the sandbox's own over them
+    // (ADR-0304).
     private func withContainerDefaults(_ request: GuestRequest, in id: VirtualMachineID) async -> GuestRequest {
         guard case .startProcess(let process, let processID, let again) = request,
-            let defaults = await library.machine(id: id)?.source?.container
+            let machine = await library.machine(id: id), let image = machine.source?.container
         else { return request }
+        let defaults = machine.sandbox?.applied(to: image) ?? image
         return .startProcess(defaults.applied(to: process), id: processID, again: again)
     }
 

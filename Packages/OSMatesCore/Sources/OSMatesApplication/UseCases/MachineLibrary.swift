@@ -929,7 +929,7 @@ public actor MachineLibrary {
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool = true, keepsIdentifier: Bool = false,
         sharesSourceAccess: Bool = false, tpm: TPMChoice? = nil, agentTerms: AgentMachineTerms? = nil,
-        staging: (@Sendable () async throws -> Void)? = nil
+        sandbox: SandboxRequest? = nil, staging: (@Sendable () async throws -> Void)? = nil
     ) async throws -> MachineConfiguration {
         if keepsIdentifier {
             try checkIdentifier(of: source)
@@ -1011,6 +1011,9 @@ public actor MachineLibrary {
         clone.createdAt = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down))
         clone.isEphemeral = isEphemeral
         clone.take(agentTerms)
+        clone.sandbox = sandbox?.record
+        clone.cpuCount = sandbox?.cpuCount ?? source.cpuCount
+        clone.memorySize = sandbox?.memorySize ?? source.memorySize
         // A throwaway clone takes no automatic snapshots; another keeps its source's policy (ADR-0079).
         clone.snapshotPolicy = isEphemeral ? .none : source.snapshotPolicy
         clone.owner = owner

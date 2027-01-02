@@ -185,7 +185,30 @@ public enum AuditDetail {
         if let shares = request.shares {
             detail["shares"] = .list(shares.map { .object(share($0)) })
         }
+        if let sandbox = request.sandbox {
+            detail["sandbox"] = .object(Self.sandbox(sandbox))
+        }
         note(request.agentTerms, in: &detail)
+        return detail
+    }
+
+    // The environment's names alone, as its values may be secrets.
+    private static func sandbox(_ request: SandboxRequest) -> Detail {
+        var detail: Detail = [
+            "id": AuditValue(request.record.id.uuidString.lowercased()),
+            "labels": AuditValue(request.record.labels.count),
+            "environment": .list(request.record.environment.keys.sorted().map { AuditValue($0) }),
+        ]
+        if let user = request.record.user {
+            detail["user"] = AuditValue(user)
+        }
+        if let cpuCount = request.cpuCount {
+            detail["cpuCount"] = AuditValue(cpuCount)
+        }
+        if let memorySize = request.memorySize {
+            detail["memorySize"] = AuditValue(memorySize)
+        }
+        detail["stopsAfterIdle"] = AuditValue(request.record.stopsAfterIdle ?? 0)
         return detail
     }
 

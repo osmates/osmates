@@ -29,6 +29,10 @@ public struct SupervisorIdleWatchTarget: IdleWatchTarget {
         try await supervisor.suspendIdle(id, unusedSince: since)
     }
 
+    public func stopIdle(_ id: VirtualMachineID, unusedSince since: SuspendingClock.Instant?) async throws -> Bool {
+        try await supervisor.stopIdle(id, unusedSince: since)
+    }
+
     public func reachTimeLimit(_ id: VirtualMachineID) async throws -> Bool {
         try await supervisor.reachTimeLimit(id)
     }

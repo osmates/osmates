@@ -41,8 +41,21 @@ pub fn run() -> ExitCode {
     }
     let Err(error) = start();
     // osmatesd reads the console for it.
-    eprintln!("OSMATES-TEMPLATE failed {}: {}", error.step, error.cause);
+    eprintln!(
+        "OSMATES-TEMPLATE failed {}",
+        printable(&format!("{}: {}", error.step, error.cause))
+    );
     end(libc::RB_POWER_OFF)
+}
+
+// A name in an image may hold a line feed, and what follows it would read as another line of OSMates' own.
+fn printable(text: &str) -> String {
+    text.chars()
+        .map(|character| match character {
+            ' '..='~' => character,
+            _ => '?',
+        })
+        .collect()
 }
 
 #[derive(Debug)]
@@ -101,8 +114,8 @@ fn start() -> Result<std::convert::Infallible, Failure> {
 // osmatesd reads the same words from a template's seal (ADR-0162), and the bytes read so far for its progress.
 fn fill(tag: &str) -> Result<std::convert::Infallible, Failure> {
     mount(tag, LAYERS, "virtiofs", libc::MS_RDONLY, "").step("mount the layers")?;
-    let layers = crate::layers::open(Path::new(LAYERS)).step("open the layers")?;
-    let total: u64 = layers.iter().map(|opened| opened.size).sum();
+    let image = crate::layers::open(Path::new(LAYERS)).step("open the layers")?;
+    let total: u64 = image.layers.iter().map(|opened| opened.size).sum();
     std::env::set_current_dir(ROOT).step("enter the disk")?;
     std::os::unix::fs::chroot(".").step("enter the disk")?;
     // mke2fs makes it, and no image has it.
@@ -110,7 +123,7 @@ fn fill(tag: &str) -> Result<std::convert::Infallible, Failure> {
     // SAFETY: it only sets this process's mask, so that modes are the image's own.
     unsafe { libc::umask(0) };
     let mut said = Instant::now();
-    crate::layers::unpack(Path::new("/"), layers, |read| {
+    crate::layers::unpack(Path::new("/"), image, |read| {
         if said.elapsed() >= Duration::from_millis(200) {
             said = Instant::now();
             println!("OSMATES-LAYERS {read} {total}");
@@ -436,6 +449,14 @@ mod tests {
         assert_eq!(plain.disk, DEFAULT_DISK);
         assert_eq!(plain.layers, None);
         assert_eq!(plain.host_name, "localhost");
+    }
+
+    #[test]
+    fn a_name_in_an_image_adds_no_line_to_the_console() {
+        assert_eq!(
+            printable("unpack: a\nOSMATES-TEMPLATE sealed\u{1b}é"),
+            "unpack: a?OSMATES-TEMPLATE sealed??"
+        );
     }
 
     #[test]

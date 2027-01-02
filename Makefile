@@ -78,7 +78,7 @@ CONFORMANCE_MACHINE ?=
 
 # What `make test` runs, in turn; `make check` leaves out the fuzz corpus and the roaming sweep.
 TEST_GOALS    := test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
-                 test-remote-api test-mobile-app
+                 test-remote-api test-mobile-app test-sandbox-sdk
 SCRIPT_CHECKS := test-appcast.sh test-cask.sh test-release.sh test-mobile-release.sh test-announce.sh test-check-catalogs.sh \
                  test-benchmark.sh test-api-baseline.sh
 SDK_CHECKS    := test-sdk-python.sh test-sdk-typescript.sh test-vagrant.sh test-hermes.sh
@@ -137,6 +137,7 @@ OUT           ?= .build/dmg/OSMates.dmg
 .PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt network-helper test-network-helper test test-build \
 	test-swift test-repository test-fuzz-corpus test-roaming-model test-agent test-scripts test-sdk \
 	test-remote-api remote-api build-remote-api check-remote-api test-mobile-app build-mobile-app uitest-mobile-app \
+	test-sandbox-sdk \
 	hdr-look fuzz fuzz-names fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
 	windows-base-locked macos-base-locked uitest-locked contract-locked soak-locked soak-week-locked benchmark-locked \
@@ -289,6 +290,12 @@ test-fuzz-corpus: test-build ## Run the fuzz targets’ corpus.
 ROAMING_SEEDS ?= 1-200
 test-roaming-model: test-build ## Run the roaming model’s random runs over many seeds.
 	OSMATES_ROAMING_SEEDS=$(ROAMING_SEEDS) $(SWIFT_TESTS) roaming-model
+
+## A program written with the published SDK against Local's listener on loopback (ADR-0304). The first run after
+## requirements.txt changes downloads the SDK from PyPI.
+test-sandbox-sdk: test-build ## Run the sandbox HTTP API against the SDK it serves.
+	. scripts/build/python-venv.sh && pinned_venv .build/sandbox-sdk scripts/test/sandbox-sdk/requirements.txt
+	OSMATES_SANDBOX_SDK_PYTHON=$(CURDIR)/.build/sandbox-sdk/bin/python3 $(SWIFT_TESTS) sandbox-sdk
 
 ## The document's rules, that the Swift code in the repository is what it gives, both packages' tests, the browser's
 ## reader of the screen's messages, and that check-breaking.sh finds what breaks.

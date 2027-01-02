@@ -342,6 +342,17 @@ jobs:
         timeout-minutes: 15
         run: make test-roaming-model
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
+        with:
+          python-version: "3.12"
+
+      - name: Sandbox SDK
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: make test-sandbox-sdk
+
       # Swift Testing's events of each run, which name the tests a run started and never ended, and any sample.
       - name: Upload the test results
         if: failure()

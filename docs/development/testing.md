@@ -12,6 +12,7 @@ Choose the unit, UI or fuzz checks for a change. Run `make check` before opening
 | `make test-repository` | `RepositoryChecks`, the checks of the repository's scripts, docs, release files and module imports. |
 | `make test-fuzz-corpus` | Each fuzz target's committed corpus and seeded mutations. |
 | `make test-roaming-model` | Random runs of a roaming store's Macs, one for each seed of `ROAMING_SEEDS` (`1-200`). |
+| `make test-sandbox-sdk` | A program written with the Daytona SDK against the sandbox HTTP API on loopback, with a fake guest. |
 | `make test-agent` | The guest agent's Rust tests and the tests of its capture package and of `scripts/test/metal-probe`. |
 | `make test-scripts` | The release, appcast, cask, announcement, String Catalog, benchmark and API baseline scripts' checks. |
 | `make test-sdk` | The SDKs' and integrations' suites. |
@@ -60,6 +61,13 @@ each in `swift test` runs of its own:
    checkpoint's key, and that only a forced move gave the machine older disks; at the end, that every machine goes on
    ([ADR-0260](../adr/0260-one-machine-on-several-macs.md)). A failure prints its seed and steps, and
    `make test-roaming-model ROAMING_SEEDS=<seed>` replays it.
+
+`make test-sandbox-sdk` runs on that build too. It installs the SDK pinned in
+`scripts/test/sandbox-sdk/requirements.txt` from PyPI into `.build/sandbox-sdk`, with CPython 3.11 to 3.14, and has
+`SandboxSDKTests` start `scripts/test/sandbox-sdk/check.py` against `LocalEndpoint` on a port of this Mac's loopback.
+No machine runs: a fake guest answers the commands and keeps the files. The script ends with an error before it connects
+or looks up a name anywhere else. `make test-swift` skips this suite
+([ADR-0304](../adr/0304-sandbox-sdks-run-against-this-mac.md)).
 
 `make test-agent` needs no build of the package. It runs `cargo test --locked` for the guest agent, then the tests of
 `osmates-agent/macos/capture` and of `scripts/test/metal-probe`, one of whose tests runs on the Mac's GPU and skips
@@ -137,7 +145,7 @@ the environment holds a variable whose name starts `SWT_EXIT_TEST_ID`, such as `
 the fuzz targets. A run by hand of a target with fuzz suites passes `--skip FuzzTests`, as `make test-swift` does.
 
 Each run also writes Swift Testing's events to `.build/test-results/<run>.jsonl` (`unit`, `application-hypervisor`,
-`roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `capture`, `metal`, `remote-api-tools`, `remote-api`, `mobile-app`), one
+`roaming`, `repository`, `timing`, `fuzz`, `roaming-model`, `sandbox-sdk`, `capture`, `metal`, `remote-api-tools`, `remote-api`, `mobile-app`), one
 JSON line per event as it happens, so the file is whole up to the moment a run is ended. A goal replaces only its own
 runs' files. The tests a run started and never ended:
 
@@ -665,7 +673,7 @@ skips every job after Changes, and SDKs, Schemas, Docs links and Sign-off check 
 | Changes | Whether a pull request changes a file outside `sdk/` and `integrations/`, from the diff of its merge commit against the base, where a moved file counts at both paths; a push or a run by hand counts as one that does. |
 | Frameworks | That GitHub's cache holds libtpms, the GPU renderer and DXMT for their scripts and manifests; one it lacks is built and saved as soon as it is built, the renderer after ANGLE. Unit tests, Integration build, App and iPhone and iPad app start after it. |
 | Lint | `make lint`. |
-| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus` and `make test-roaming-model`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
+| Unit tests | `make api-baseline`, then on one build `make test-swift` with `APIBaselineTests`, `make test-repository` with `ReferenceTests`, `make test-fuzz-corpus`, `make test-roaming-model` and `make test-sandbox-sdk`, each step also after another failed. Before them it packs the bundles macOS 26 runs, with this Xcode's Swift Testing. |
 | macOS 26 | The host-side suites `scripts/test/previous-macos.sh` lists, from the Unit tests build, on macOS 26.7.2: disk images through `diskutil` and `hdiutil`, ISO, UDF and WIM files, the import readers, seed images and the private mount folder. Then App's Debug build opens to its library window ([ADR-0247](../adr/0247-host-tests-on-macos-26-in-ci.md)). |
 | Agent and scripts | `make test-agent` and `make test-scripts`, without the package's build. |
 | Remote API | `make test-remote-api`, an unsigned `make build-remote-api` for iOS and watchOS, and `make check-remote-api` against the last release that has the document. |

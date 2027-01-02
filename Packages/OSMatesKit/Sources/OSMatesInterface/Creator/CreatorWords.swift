@@ -402,6 +402,9 @@ public enum CreatorWords {
             String(localized: "Give a URL without a user name or password.", bundle: .module)
         case .imageURLNotForTemplate:
             String(localized: "A URL and a checksum are for a disk image’s URL.", bundle: .module)
+        // Made by a run or a clone that names the image, never here.
+        case .containerImageMismatch:
+            String(localized: "Choose another system.", bundle: .module)
         // The pop-up offers no other version, and the IPSW is a choice of its own (ADR-0292).
         case .macOSVersionNotForTemplate, .macOSVersionWithFile, .macOSVersionNotOffered:
             String(localized: "Choose another version.", bundle: .module)

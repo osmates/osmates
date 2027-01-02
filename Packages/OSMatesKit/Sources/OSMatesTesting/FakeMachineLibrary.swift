@@ -381,6 +381,15 @@ public actor FakeMachineStore: MachineStore {
         stagedFirmware[configuration.id] = firmware
     }
 
+    public private(set) var layers: [VirtualMachineID: ContainerLayerList] = [:]
+
+    public func stageContainer(_ configuration: MachineConfiguration, layers: ContainerLayerList) async throws
+        -> MachineBundle
+    {
+        self.layers[configuration.id] = layers
+        return try await stage(configuration)
+    }
+
     public func stage(_ configuration: MachineConfiguration) async throws -> MachineBundle {
         if let failure { throw failure }
         staged[configuration.id] = configuration
@@ -2207,7 +2216,7 @@ extension MachineLibrary {
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil, discClones: URL = URL(filePath: "/fake/Discs", directoryHint: .isDirectory),
         imageCache: ImageCacheLocation? = nil, offersAndroid: Bool = GuestOperatingSystem.offersAndroid,
-        passwordRounds: Int? = fakePasswordRounds
+        passwordRounds: Int? = fakePasswordRounds, containerImages: ContainerImages? = nil
     ) -> MachineLibrary {
         MachineLibrary(
             store: store, images: images, restoreImages: restoreImages, secrets: secrets, hostNetwork: hostNetwork,
@@ -2217,7 +2226,7 @@ extension MachineLibrary {
             sshCommand: FakeSSHKeys.command,
             personSSH: personSSH, macName: macName, hostBuild: hostBuild, appBuild: appBuild, gate: gate,
             protecting: protecting, log: log, egressFolder: egressFolder, discClones: discClones,
-            imageCache: imageCache)
+            imageCache: imageCache, containerImages: containerImages)
     }
 }
 

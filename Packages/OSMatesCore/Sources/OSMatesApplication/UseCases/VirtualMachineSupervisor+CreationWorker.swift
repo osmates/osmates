@@ -70,7 +70,14 @@ extension VirtualMachineSupervisor {
     func cloneMachine(_ request: CloneRequest, ownedByRun: Bool) async throws -> MachineConfiguration {
         var request = request.applyingPreset
         let source: MachineConfiguration
-        if let name = request.source {
+        if let image = request.containerImage {
+            guard request.source == nil else { throw ServiceError.sourceAndContainerImage }
+            guard let template = ContainerTemplate.newest(of: image, in: try await library.machines()) else {
+                throw ServiceError.noContainerTemplate(ContainerTemplate.location(of: image))
+            }
+            source = template
+            (request.source, request.containerImage) = (source.name, nil)
+        } else if let name = request.source {
             source = try await library.machine(named: name)
         } else {
             source = try await agentTemplate()

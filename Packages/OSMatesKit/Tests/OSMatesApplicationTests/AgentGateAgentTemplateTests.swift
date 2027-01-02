@@ -59,4 +59,33 @@ extension AgentGateTests {
         }
         #expect(try await world.supervisor.library().creations.isEmpty)
     }
+
+    // An image without a template is asked about as a new machine; with one, its run is a clone of that template. Either
+    // way the clone is an agent sandbox (ADR-0303).
+    @Test func anAgentsContainerImageIsASandboxOfItsTemplate() async throws {
+        let image = try RegistryReference(parsing: "python:3.12-slim")
+        let gate = world.gate(try await world.session())
+        await #expect(throws: ServiceError.sourceAndContainerImage) {
+            try await gate.startJob(
+                .run(RunRequest(source: "dev", process: Self.process, containerImage: image)), media: nil)
+        }
+        let wanted = try AgentOperation.classify(
+            .run(RunRequest(source: nil, process: Self.process, containerImage: image)), by: "agent", media: nil,
+            place: { path, _ in throw ServiceError.noSuchMachine(path) },
+            machine: { throw ServiceError.noSuchMachine($0) })
+        #expect(wanted == [.makeMachine(.create)])
+
+        var machine = try await world.machine("python-3-12-slim")
+        machine.source = ImageSource(
+            image: MachineTemplate.containerID, location: ContainerTemplate.location(of: image),
+            container: ContainerDefaults())
+        try await world.store.update(machine)
+        let template = try await world.supervisor.template(of: machine.name)
+        try await world.grant(.newMachines, for: .always)
+        try await world.allowUse(machine.name, for: .always)
+
+        let sandbox = try await gate.cloneMachine(CloneRequest(source: nil, name: "py", containerImage: image))
+
+        #expect(sandbox.origin?.machine == template.id && sandbox.preset == .agentSandbox && sandbox.isEphemeral)
+    }
 }

@@ -23,6 +23,7 @@ fn account() -> Account {
         gid: 1000,
         home: "/home/me".into(),
         shell: "/bin/bash".into(),
+        listed_groups: true,
     }
 }
 

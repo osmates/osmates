@@ -107,6 +107,8 @@ public struct MachineRequest: Codable, Hashable, Sendable {
     // (ADR-0233).
     public var start: CreationStart?
     public var agentTerms: AgentMachineTerms?
+    // The container image a template is made from (ADR-0303).
+    public var containerImage: RegistryReference?
 
     public init(
         name: String,
@@ -146,7 +148,8 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         nestedVirtualization: Bool? = nil,
         macOSVersion: MacOSVersion? = nil,
         start: CreationStart? = nil,
-        agentTerms: AgentMachineTerms? = nil
+        agentTerms: AgentMachineTerms? = nil,
+        containerImage: RegistryReference? = nil
     ) {
         self.name = name
         self.hostName = hostName
@@ -186,6 +189,7 @@ public struct MachineRequest: Codable, Hashable, Sendable {
         self.macOSVersion = macOSVersion
         self.start = start
         self.agentTerms = agentTerms
+        self.containerImage = containerImage
     }
 
     // The settings a later change could make too, as those changes, which the new machine takes (ADR-0287).
@@ -262,6 +266,8 @@ public struct CloneRequest: Codable, Hashable, Sendable {
     // Nil clones the template for agents: a clone job makes it first when there is none, a request finds it or is
     // refused (ADR-0162).
     public var source: String?
+    // The container image whose template it clones, made first by a clone job when there is none (ADR-0303).
+    public var containerImage: RegistryReference?
     public var snapshot: String?
     // The clone's name; its host name, nil for one osmatesd makes from the name (ADR-0235).
     public var name: String
@@ -307,8 +313,9 @@ public struct CloneRequest: Codable, Hashable, Sendable {
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool? = nil, keepsIdentifier: Bool = false,
         sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil,
-        agentTerms: AgentMachineTerms? = nil
+        agentTerms: AgentMachineTerms? = nil, containerImage: RegistryReference? = nil
     ) {
+        self.containerImage = containerImage
         self.agentTerms = agentTerms
         self.tpm = tpm
         self.source = source

@@ -71,6 +71,10 @@ public protocol MachineStore: Sendable {
     // it is whole (ADR-0047), in the library on the volume its request names (ADR-0159).
     func stagingBundle(for id: VirtualMachineID) -> MachineBundle
     func beginCreation(_ creation: MachineCreation, outOfBackups: Bool) async throws
+    // A container machine on the app's empty disk, with a folder for its image's layers that holds their list. Layers an
+    // earlier attempt left there stay when the list names them (ADR-0303).
+    func stageContainer(_ configuration: MachineConfiguration, layers: ContainerLayerList) async throws
+        -> MachineBundle
     func updateCreation(_ creation: MachineCreation) async throws
     func creations() async throws -> [MachineCreation]
     // An Android machine's disks and flash: the cached system disk cloned, the machine's own settings and its data blank

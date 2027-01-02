@@ -101,6 +101,22 @@ public struct ContainerDefaults: Codable, Hashable, Sendable {
         self.user = user
         self.folder = folder
     }
+
+    // A program as the image runs it, where its request names nothing of its own. A request's user keeps that account's
+    // folder, which the image's may not be open to.
+    public func applied(to request: GuestProcessRequest) -> GuestProcessRequest {
+        var request = request
+        let image = environment.compactMap { variable -> (String, String)? in
+            guard let equals = variable.firstIndex(of: "="), equals != variable.startIndex else { return nil }
+            return (String(variable[..<equals]), String(variable[variable.index(after: equals)...]))
+        }
+        request.environment = Dictionary(image) { _, last in last }.merging(request.environment) { _, own in own }
+        if request.user == nil {
+            request.workingDirectory = request.workingDirectory ?? folder ?? "/"
+            request.user = user
+        }
+        return request
+    }
 }
 
 public struct ContainerImage: Hashable, Sendable {

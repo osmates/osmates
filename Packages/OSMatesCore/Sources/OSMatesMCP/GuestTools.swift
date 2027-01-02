@@ -289,12 +289,23 @@ extension VirtualMachineToolbox {
             diffOutput = try given["diff_path"]?.stringValue.map(Self.absoluteHostPath)
         }
         let source = arguments["source"]?.stringValue
+        let image = try Self.containerImage(arguments)
         guard source != nil || arguments["snapshot"] == nil else { throw ToolError("snapshot goes with a source.") }
         return RunRequest(
             source: source, snapshot: arguments["snapshot"]?.stringValue,
             process: try process(arguments, background: false), copiesIn: try copies("copy_in"),
             copiesOut: try copies("copy_out"), workspace: workspace, diffOutput: diffOutput,
-            queue: arguments["queue"]?.boolValue ?? true)
+            queue: arguments["queue"]?.boolValue ?? true, containerImage: image)
+    }
+
+    static func containerImage(_ arguments: [String: JSONValue]) throws -> RegistryReference? {
+        guard let text = arguments["image"]?.stringValue else { return nil }
+        guard arguments["source"] == nil else { throw ServiceError.sourceAndContainerImage }
+        do {
+            return try RegistryReference(parsing: text)
+        } catch {
+            throw ToolError(error.description)
+        }
     }
 
     // MARK: - Workspaces (ADR-0082)

@@ -75,6 +75,7 @@ import Testing
             "sessionSnapshotChanged", "agentSandbox", "noSuchCredential", "credentialExists", "invalidCredential",
             "credentialNotGranted", "credentialNeedsAllowlist", "credentialHostNotAllowed", "openAccessWithCredentials",
             "credentialsStillGranted", "machineIsTemplate", "notATemplate", "noAgentTemplate",
+            "noContainerTemplate", "sourceAndContainerImage",
             "secureBootNeedsSignedLoader", "identifierNotKept", "accountFileRefused", "nothingToStartFrom",
             "machineExists", "invalidMachineName", "ambiguousMachine", "tpmChoiceRequired", "recoveryKeyRefused",
         ]

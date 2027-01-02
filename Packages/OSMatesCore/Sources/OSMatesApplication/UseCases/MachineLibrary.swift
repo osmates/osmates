@@ -78,6 +78,8 @@ public actor MachineLibrary {
     private let specFileDiscClones: URL
     // The folder the person chose for the image cache, and its moves; nil keeps it where `images` has it (ADR-0068).
     private let imageCache: ImageCacheLocation?
+    // Nil makes no machine from a container image (ADR-0303).
+    let containerImages: ContainerImages?
 
     public init(
         store: any MachineStore,
@@ -110,9 +112,11 @@ public actor MachineLibrary {
         log: @escaping @Sendable (String) -> Void = { _ in },
         egressFolder: URL? = nil,
         discClones: URL,
-        imageCache: ImageCacheLocation? = nil
+        imageCache: ImageCacheLocation? = nil,
+        containerImages: ContainerImages? = nil
     ) {
         self.imageCache = imageCache
+        self.containerImages = containerImages
         deviceKeyStore = deviceKeys
         self.egressFolder = egressFolder
         specFileDiscClones = discClones

@@ -218,7 +218,10 @@ public actor JobQueue {
         case .cloneMachine(var clone):
             // A clone that names no machine takes the template for agents, made first when there is none (ADR-0162).
             let source: String
-            if let named = clone.source {
+            if let image = clone.containerImage {
+                source = try await containerTemplate(of: image, making: id, source: clone.source)
+                (clone.source, clone.containerImage) = (source, nil)
+            } else if let named = clone.source {
                 source = named
             } else {
                 source = try await agentTemplate(making: id)
@@ -295,7 +298,10 @@ public actor JobQueue {
         case .execute(let machine, let process, let input):
             return .process(try await execute(process, input: input, in: running(machine), job: id, output: write))
         case .run(var run):
-            if run.source == nil {
+            if let image = run.containerImage {
+                run.source = try await containerTemplate(of: image, making: id, source: run.source)
+                run.containerImage = nil
+            } else if run.source == nil {
                 run.source = try await agentTemplate(making: id)
             }
             let disposable = DisposableRun(service: service, host: host, startTimeout: startTimeout)
@@ -491,6 +497,15 @@ public actor JobQueue {
     private func agentTemplate(making id: JobID) async throws -> String {
         try await following(id) { [service] steps in
             try await service.agentTemplate(making: id, progress: steps).name
+        }
+    }
+
+    private func containerTemplate(of image: RegistryReference, making id: JobID, source: String?) async throws
+        -> String
+    {
+        guard source == nil else { throw ServiceError.sourceAndContainerImage }
+        return try await following(id) { [service] steps in
+            try await service.containerTemplate(of: image, making: id, progress: steps).name
         }
     }
 

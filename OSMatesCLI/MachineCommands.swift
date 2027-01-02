@@ -925,6 +925,7 @@ extension VirtualMachineCommand {
                 $ osmates vm clone win win-test --tpm copy
                 $ osmates vm clone dev scratch --ephemeral --owner-pid $$
                 $ osmates vm clone dev sandbox --preset agent-sandbox
+                $ osmates vm clone py --image python:3.12-slim --preset agent-sandbox
                 """)
 
         // With one argument it is the clone's name, and the source is the template for agents.
@@ -949,6 +950,13 @@ extension VirtualMachineCommand {
                 valueName: "host-name"))
         var hostName: String?
 
+        @Option(
+            help: ArgumentHelp(
+                "A container image to make the machine from, for arm64 Linux; give the clone's name alone.",
+                discussion: "The first clone of an image downloads it and makes a template of it.",
+                valueName: "reference"))
+        var image: String?
+
         var sourceMachine: String? { name == nil ? nil : source }
         var cloneName: String { name ?? source }
 
@@ -957,6 +965,10 @@ extension VirtualMachineCommand {
             guard sourceMachine != nil || snapshot == nil else {
                 throw ValidationError("--snapshot goes with a source.")
             }
+            guard sourceMachine == nil || image == nil else {
+                throw ValidationError("Name a source or --image, not both.")
+            }
+            _ = try image.map(RegistryLogin.reference)
             // The template for agents is Linux.
             guard sourceMachine != nil || !keepsIdentifier else {
                 throw ValidationError("--keep-identifier goes with a macOS source.")
@@ -1037,12 +1049,12 @@ extension VirtualMachineCommand {
                 ownerProcess: owner,
                 clipboard: clipboard?.sharing, preset: preset?.preset,
                 egress: try EgressRules.policy(mode: egress, allow: allow), keepsIdentifier: keepsIdentifier,
-                force: force, tpm: tpm?.choice)
+                force: force, tpm: tpm?.choice, containerImage: try image.map(RegistryLogin.reference))
             let clone: MachineDetails
             if sourceMachine != nil {
                 clone = try await service.cloneMachine(request)
             } else {
-                // The template for agents may be made first, which is a job's (ADR-0162).
+                // The template for agents or of the image may be made first, which is a job's (ADR-0162, ADR-0303).
                 let job = try await service.startJob(.cloneMachine(request))
                 guard case .machine(let made) = try result(of: try await follow(job, in: service, quiet: output.json))
                 else { throw CommandLineFailure.explained(Explanation(problem: "Job \(job.id) made no machine.")) }
@@ -1214,6 +1226,8 @@ extension VirtualMachineCommand {
                     case .androidImage:
                         "\(template.title), from the zip that --android-image names, of a public build at "
                             + OSMatesLink.androidBuilds.url.absoluteString
+                    case .containerImage:
+                        "A container image: a template that `osmates run --image` and `vm clone --image` make"
                     case .otherApp:
                         "\(template.title), with `osmates vm import`"
                     case .installerDisc:

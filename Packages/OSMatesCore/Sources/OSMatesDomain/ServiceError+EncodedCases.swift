@@ -46,6 +46,7 @@ extension ServiceError: EncodedCases {
         case credentialNeedsAllowlist, credentialHostNotAllowed, openAccessWithCredentials, credentialsStillGranted
         case credentialTrustUnavailable
         case machineIsTemplate, templateRefused, notATemplate, noAgentTemplate, macOSUpdate, firmwareUpdate
+        case noContainerTemplate, sourceAndContainerImage
         case identifierNotKept, machineIdentifierInUse
         case tpmKeyUnavailable, tpmStateMissing, tpmChoiceRequired, recoveryKeyRefused
         case imageTransfer
@@ -226,6 +227,8 @@ extension ServiceError: EncodedCases {
         case .templateRefused: .templateRefused
         case .notATemplate: .notATemplate
         case .noAgentTemplate: .noAgentTemplate
+        case .noContainerTemplate: .noContainerTemplate
+        case .sourceAndContainerImage: .sourceAndContainerImage
         case .macOSUpdate: .macOSUpdate
         case .firmwareUpdate: .firmwareUpdate
         case .identifierNotKept: .identifierNotKept

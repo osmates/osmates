@@ -140,6 +140,8 @@ extension TeamMacReport {
         case .restoreImage: return Origin(source: .restoreImage)
         case .installationMedia, .installerDisc: return Origin(source: .disc)
         case .diskImage, .otherApp, .androidImage: return Origin(source: .import)
+        // The image's name is the person's, as an import's is.
+        case .containerImage: return Origin(source: .registry)
         }
     }
 

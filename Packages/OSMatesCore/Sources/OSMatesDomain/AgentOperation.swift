@@ -251,6 +251,9 @@ public struct AgentOperation: Hashable, Sendable {
             throw AgentOperationError.personOnly("Making a template")
         case .createMachine, .resumeCreation:
             return [.makeMachine(.create)] + (try media.map { [try copy(.from, $0)] } ?? [])
+        // The image's template is made first, which the person allows as they allow a new machine (ADR-0303).
+        case .cloneMachine(let request) where request.containerImage != nil:
+            return [.makeMachine(.create)]
         case .cloneMachine(let request):
             return [.makeMachine(.clone, from: try sourceFacts(request.source))]
         case .deleteMachine(let name):
@@ -271,7 +274,10 @@ public struct AgentOperation: Hashable, Sendable {
         case .run(let request):
             let sources = request.copiesIn.map(\.host) + (request.workspace.map { [$0.folder] } ?? [])
             let outputs = request.copiesOut.map(\.host) + (request.diffOutput.map { [$0] } ?? [])
-            return [.makeMachine(.run, from: try sourceFacts(request.source))]
+            let clone: AgentOperation =
+                request.containerImage == nil
+                ? .makeMachine(.run, from: try sourceFacts(request.source)) : .makeMachine(.create)
+            return [clone]
                 + (try sources.map { try copy(.from, $0) }) + (try outputs.map { try copy(.into, $0) })
         case .transfer(let transfer):
             return [

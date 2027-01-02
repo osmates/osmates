@@ -114,4 +114,29 @@ import Testing
         }
         #expect(text == "[\(entries.joined(separator: ","))]")
     }
+
+    @Test func aProgramTakesTheImagesDefaultsWhereItsRequestNamesNone() {
+        let image = ContainerDefaults(
+            environment: ["PATH=/app/bin", "MODE=fast", "EMPTY=", "broken"], user: "1000:1000", folder: "/app")
+
+        let plain = image.applied(to: GuestProcessRequest(["env"], environment: ["MODE": "slow"]))
+        #expect(plain.environment == ["PATH": "/app/bin", "MODE": "slow", "EMPTY": ""])
+        #expect(plain.user == "1000:1000" && plain.workingDirectory == "/app")
+
+        let named = image.applied(to: GuestProcessRequest(["env"], workingDirectory: "/tmp", user: "root"))
+        #expect(named.user == "root" && named.workingDirectory == "/tmp")
+        #expect(image.applied(to: GuestProcessRequest(["env"], user: "root")).workingDirectory == nil)
+        #expect(ContainerDefaults().applied(to: GuestProcessRequest(["env"])).workingDirectory == "/")
+    }
+
+    @Test func aTemplatesNameComesFromItsImage() throws {
+        func name(_ text: String) throws -> String {
+            ContainerTemplate.name(of: try RegistryReference(parsing: text), avoiding: MachineNameIndex([]))
+        }
+        #expect(try name("python:3.12-slim") == "python-3-12-slim")
+        #expect(try name("ghcr.io/acme/tools_ci:v2") == "tools-ci-v2")
+        #expect(
+            ContainerTemplate.location(of: try RegistryReference(parsing: "python"))
+                == "docker.io/library/python:latest")
+    }
 }

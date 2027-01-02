@@ -807,6 +807,8 @@ public struct MachineBundle: Hashable, Sendable {
     public var answerFile: URL { url.appending(path: "unattend.iso") }
     // In the bundle only while macOS installs from a handed IPSW.
     public var restoreImage: URL { url.appending(path: "restore.ipsw") }
+    // A container image's layers and their list, until the machine has written them to its disk (ADR-0303).
+    public var layers: URL { url.appending(path: "layers", directoryHint: .isDirectory) }
     // A creation's record, in its staging bundle until the machine joins the library (ADR-0047).
     public var creationRecord: URL { url.appending(path: "creation.json") }
     // The person's cloud-init user-data, which a clone does not take (ADR-0090).

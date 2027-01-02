@@ -79,10 +79,10 @@ pub fn spawn(params: &StartParams) -> Result<Spawned, RpcError> {
 // macOS's directory finds an account by any of its names and its full name too, so "System Administrator" is root: the
 // host decides what a program may do by the name it sent, and only the account's short name is that name.
 fn account(name: &str) -> Result<Account, RpcError> {
-    let account = Account::named(name)
+    let account = Account::requested(name)
         .map_err(|error| RpcError::system("cannot read the account database", &error))?
         .ok_or_else(|| RpcError::invalid_params(format!("there is no user \"{name}\"")))?;
-    if account.name != name {
+    if cfg!(target_os = "macos") && account.name != name {
         return Err(RpcError::invalid_params(format!(
             "\"{name}\" is another name of the account \"{}\"; name it by that",
             account.name

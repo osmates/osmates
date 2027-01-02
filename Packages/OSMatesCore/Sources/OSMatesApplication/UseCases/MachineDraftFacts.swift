@@ -47,6 +47,8 @@ public struct MachineDraftFacts: Sendable {
             "Windows, installed from Microsoft's ISO the person chooses"
         case .androidImage:
             "Android, from the zip of a public build the person chooses"
+        case .containerImage:
+            "A template that runs on a container image's files, no display"
         case .otherApp:
             "Another app's machine"
         case .installerDisc:

@@ -8,9 +8,60 @@ pub struct Account {
     pub gid: libc::gid_t,
     pub home: String,
     pub shell: String,
+    // Whether it has the groups the group file lists it in, which an account given a group of its own does not.
+    pub listed_groups: bool,
 }
 
 impl Account {
+    // The account a request names: in Linux as a container image names one.
+    pub fn requested(user: &str) -> io::Result<Option<Account>> {
+        #[cfg(target_os = "linux")]
+        return Account::of_image(user);
+        #[cfg(not(target_os = "linux"))]
+        Account::named(user)
+    }
+
+    // A container image's user: `name`, `uid`, `name:group` or `uid:gid`, where a number needs no entry in the image's
+    // files and a name comes before a number, as the container runtimes read it (ADR-0303).
+    #[cfg(any(target_os = "linux", test))]
+    pub fn of_image(user: &str) -> io::Result<Option<Account>> {
+        let (user, group) = match user.split_once(':') {
+            Some((user, group)) => (user, Some(group)),
+            None => (user, None),
+        };
+        let account = match (Account::named(user)?, user.parse::<libc::uid_t>()) {
+            (Some(account), _) => account,
+            (None, Ok(uid)) => Account::with_uid(uid)?.unwrap_or_else(|| Account::unlisted(uid)),
+            (None, Err(_)) => return Ok(None),
+        };
+        let Some(group) = group else {
+            return Ok(Some(account));
+        };
+        let gid = match (group_named(group)?, group.parse::<libc::gid_t>()) {
+            (Some(gid), _) | (None, Ok(gid)) => gid,
+            (None, Err(_)) => return Ok(None),
+        };
+        Ok(Some(Account {
+            gid,
+            listed_groups: false,
+            ..account
+        }))
+    }
+
+    // A user the image has no entry for.
+    #[cfg(any(target_os = "linux", test))]
+    fn unlisted(uid: libc::uid_t) -> Account {
+        let root = uid == 0;
+        Account {
+            name: if root { "root".into() } else { uid.to_string() },
+            uid,
+            gid: 0,
+            home: if root { "/root".into() } else { "/".into() },
+            shell: "/bin/sh".into(),
+            listed_groups: false,
+        }
+    }
+
     pub fn named(name: &str) -> io::Result<Option<Account>> {
         let name = CString::new(name).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         lookup(|entry, buffer, result| unsafe {
@@ -35,7 +86,11 @@ impl Account {
     pub fn current() -> io::Result<Account> {
         // SAFETY: `geteuid` cannot fail.
         let uid = unsafe { libc::geteuid() };
-        Account::with_uid(uid)?.ok_or_else(|| {
+        let account = Account::with_uid(uid)?;
+        // An image may have no account file at all.
+        #[cfg(target_os = "linux")]
+        let account = account.or_else(|| (uid == 0).then(|| Account::unlisted(0)));
+        account.ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("user {uid} has no account"),
@@ -44,6 +99,9 @@ impl Account {
     }
 
     pub fn groups(&self) -> io::Result<Vec<libc::gid_t>> {
+        if !self.listed_groups {
+            return Ok(vec![self.gid]);
+        }
         let name = CString::new(self.name.as_str())
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         let mut capacity: libc::c_int = 32;
@@ -91,6 +149,35 @@ unsafe fn group_list(
     unsafe { libc::getgrouplist(name.as_ptr(), gid as libc::c_int, groups.cast(), count) }
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn group_named(name: &str) -> io::Result<Option<libc::gid_t>> {
+    let name = CString::new(name).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let mut buffer = vec![0 as libc::c_char; 1024];
+    loop {
+        // SAFETY: `group` is plain data, which the function fills in.
+        let mut entry: libc::group = unsafe { std::mem::zeroed() };
+        let mut result: *mut libc::group = std::ptr::null_mut();
+        // SAFETY: every pointer is valid for the call, and only the id is read from the entry.
+        let status = unsafe {
+            libc::getgrnam_r(
+                name.as_ptr(),
+                &mut entry,
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                &mut result,
+            )
+        };
+        if status == libc::ERANGE && buffer.len() < 1 << 20 {
+            buffer.resize(buffer.len() * 2, 0);
+            continue;
+        }
+        if status != 0 {
+            return Err(io::Error::from_raw_os_error(status));
+        }
+        return Ok((!result.is_null()).then_some(entry.gr_gid));
+    }
+}
+
 fn lookup(
     function: impl Fn(*mut libc::passwd, &mut Vec<libc::c_char>, *mut *mut libc::passwd) -> libc::c_int,
 ) -> io::Result<Option<Account>> {
@@ -124,6 +211,7 @@ fn lookup(
             gid: entry.pw_gid,
             home: text(entry.pw_dir),
             shell: text(entry.pw_shell),
+            listed_groups: true,
         }));
     }
 }
@@ -151,5 +239,22 @@ mod tests {
         assert_eq!(Account::named("osmates-no-such-user").unwrap(), None);
         assert!(Account::named("nul\0name").is_err());
         assert_eq!(Account::with_uid(3_999_999_999).unwrap(), None);
+    }
+
+    #[test]
+    fn an_images_user_is_a_name_or_a_number_with_a_group_or_without() {
+        let current = Account::current().unwrap();
+        let of = |user: &str| Account::of_image(user).unwrap();
+        assert_eq!(of(&current.name), Some(current.clone()));
+        assert_eq!(of(&current.uid.to_string()), Some(current.clone()));
+        let unlisted = of("3999999999").unwrap();
+        assert_eq!((unlisted.uid, unlisted.gid), (3_999_999_999, 0));
+        assert_eq!(unlisted.groups().unwrap(), [0]);
+        let grouped = of(&format!("{}:4321", current.name)).unwrap();
+        assert_eq!((grouped.uid, grouped.gid), (current.uid, 4321));
+        assert_eq!(grouped.groups().unwrap(), [4321]);
+        assert_eq!(of("3999999999:daemon").unwrap().gid, 1);
+        assert_eq!(of("osmates-no-such-user"), None);
+        assert_eq!(of("0:osmates-no-such-group"), None);
     }
 }

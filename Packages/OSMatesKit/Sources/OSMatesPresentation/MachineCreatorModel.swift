@@ -35,7 +35,7 @@ public final class MachineCreatorModel {
             case .diskImage: .diskImage
             case .androidImage: .androidImage
             case .otherApp: .machine
-            case .cloudImage: nil
+            case .cloudImage, .containerImage: nil
             }
         }
     }
@@ -352,7 +352,7 @@ public final class MachineCreatorModel {
             switch template.source {
             // The template for agents is made where a request first needs it; once made, it is among the library's
             // templates (ADR-0162).
-            case .cloudImage where template.becomesTemplate:
+            case .cloudImage where template.becomesTemplate, .containerImage:
                 []
             // The catalog has none either while OSMates doesn't offer Android (ADR-0296 point 9).
             case .androidImage where !offersAndroid:

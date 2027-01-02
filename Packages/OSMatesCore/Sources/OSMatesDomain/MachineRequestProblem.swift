@@ -82,6 +82,8 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case imageNotHTTPS
         case imageURLHasCredentials
         case imageURLNotForTemplate
+        // A container image goes with its own template, and that one needs it (ADR-0303).
+        case containerImageMismatch
         // The release of macOS chosen (ADR-0292).
         case macOSVersionNotForTemplate
         case macOSVersionWithFile
@@ -276,6 +278,8 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
             words("The image's URL cannot hold a user name or password.")
         case .imageURLNotForTemplate:
             words("A URL and a checksum go with a Linux machine from a disk image's URL.")
+        case .containerImageMismatch:
+            words("A container image goes with \(MachineTemplate.containerID), which is made from one.")
         case .macOSVersionNotForTemplate:
             words("Only a macOS machine takes a version of macOS.")
         case .macOSVersionWithFile:
@@ -840,6 +844,9 @@ extension MachineRequest {
 
     // A disk image is a file or an https URL with its checksum (ADR-0090).
     private func imageProblems(template: MachineTemplate) -> [MachineRequestProblem] {
+        guard (template.source == .containerImage) == (containerImage != nil) else {
+            return [MachineRequestProblem(.image, .containerImageMismatch)]
+        }
         guard template.source == .diskImage else {
             return imageURL != nil || checksum != nil ? [MachineRequestProblem(.image, .imageURLNotForTemplate)] : []
         }

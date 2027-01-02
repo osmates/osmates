@@ -557,6 +557,13 @@ extension VirtualMachineSupervisor {
                 progress(.finishing)
                 return try await library.finishLinuxISOCreation(creation)
             }
+            if template.source == .containerImage {
+                // The same, for the boot that writes the image's layers to the disk (ADR-0303).
+                let (staged, _, unpack) = try await library.stageContainer(creation, progress: progress)
+                setRecord(staged)
+                try await sealTemplate(with: unpack, progress: progress)
+                return try await library.commitStagedTemplate(staged.id)
+            }
             if template.becomesTemplate {
                 // A worker without a window boots the staged machine once: cloud-init sets it up, the seal empties what
                 // each machine made from it takes of its own, and the guest turns itself off (ADR-0162).

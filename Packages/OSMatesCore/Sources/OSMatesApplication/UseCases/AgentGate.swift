@@ -506,8 +506,9 @@ extension AgentGate: VirtualMachineService {
     // An agent's clone is never wider than its source (ADR-0086 decision 13), as a job or at once, and an agent
     // sandbox never wider than the network the preset gives it (ADR-0082 point 12).
     private func refuseWiderEgress(_ clone: CloneRequest) async throws {
-        guard let egress = clone.egress, let name = clone.source else { return }
-        let source = try await supervisor.egressPolicy(of: name)
+        guard let egress = clone.egress else { return }
+        // Without a source it is a container image's template still to be made, whose network is open.
+        let source = if let name = clone.source { try await supervisor.egressPolicy(of: name) } else { EgressPolicy.open }
         let widest = clone.preset.map { $0.egress(from: source).policy } ?? source
         guard !EgressEdit.replace(egress).narrows(widest) else { return }
         throw Self.personOnly("Cloning a machine with wider network access than its source's")

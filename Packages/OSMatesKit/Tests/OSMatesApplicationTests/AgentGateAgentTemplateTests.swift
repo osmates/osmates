@@ -87,5 +87,34 @@ extension AgentGateTests {
         let sandbox = try await gate.cloneMachine(CloneRequest(source: nil, name: "py", containerImage: image))
 
         #expect(sandbox.origin?.machine == template.id && sandbox.preset == .agentSandbox && sandbox.isEphemeral)
+
+        let job = try await gate.startJob(
+            .run(RunRequest(source: nil, process: Self.process, containerImage: image)), media: nil)
+        try await eventually {
+            try await world.supervisor.library.machines().contains {
+                $0.origin?.machine == template.id && $0.id != sandbox.id && $0.preset == .agentSandbox
+            }
+        }
+        try await world.queue.cancelJob(job.id)
+    }
+
+    // The template is still to be made, and its network is open: the preset's rules are the widest.
+    @Test func anImageWithoutATemplateGivesAnAgentNoWiderNetworkThanTheSandboxs() async throws {
+        let image = try RegistryReference(parsing: "python:3.12-slim")
+        let gate = world.gate(try await world.session())
+        try await world.grant(.newMachines, for: .always)
+
+        for rule in ["192.168.1.0/24", "example.com"] {
+            let egress = EgressPolicy(mode: .allowlist, rules: [try EgressRule(rule)])
+            do {
+                _ = try await gate.startJob(
+                    .cloneMachine(CloneRequest(source: nil, name: "py", egress: egress, containerImage: image)),
+                    media: nil)
+                Issue.record("An agent's sandbox reached \(rule).")
+            } catch ServiceError.notPermitted(let denial) {
+                #expect(denial.reason == .personOnly)
+            }
+        }
+        #expect(try await world.supervisor.library().creations.isEmpty)
     }
 }

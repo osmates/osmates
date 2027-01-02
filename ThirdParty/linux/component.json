@@ -10,7 +10,7 @@
   "sourceArchive": {
     "name": "linux-6.18.71-osmates-source.tar",
     "url": "https://github.com/osmates/linux/releases/download/v6.18.71-1/linux-6.18.71-osmates-source.tar",
-    "sha256": "PENDING"
+    "sha256": "a6259df40552935ad7ec75e1de081f753f4c5c65364adfafc706a1a424e24360"
   },
   "files": {
     "COPYING": "fb5a425bd3b3cd6071a3a9aff9909a859e7c1158d54d32e07658398cd67eb6a0",

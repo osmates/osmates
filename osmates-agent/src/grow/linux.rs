@@ -67,16 +67,12 @@ pub fn resizer(file_system: &str, partition: &str) -> Option<Resizer> {
     Some(Resizer { program, arguments })
 }
 
-// Why the root's block device, by its sysfs name, cannot grow by a partition.
-pub fn refusal(name: &str, is_partition: bool) -> Option<String> {
+// Why the root's block device, by its sysfs name, cannot grow.
+pub fn refusal(name: &str) -> Option<String> {
     if name.starts_with("dm-") {
         Some("the root file system is on device-mapper, as LVM or encryption puts it, which the agent does not grow".into())
     } else if name.starts_with("loop") {
         Some("the root file system is on a loop device".into())
-    } else if !is_partition {
-        Some(format!(
-            "the root file system is on {name}, a whole disk without a partition"
-        ))
     } else {
         None
     }
@@ -208,10 +204,20 @@ pub fn grow(expected: u64) -> Result<Growth, RpcError> {
             &sizes,
         ));
     }
+    let refuse = |reason: String| Ok(Growth::because(Outcome::CannotGrow, reason, &sizes));
+    let Some(number) = located.number else {
+        return if mount.file_system == "ext4" {
+            grow_whole_disk(&located, &sizes)
+        } else {
+            refuse(format!(
+                "the root file system is {} on a whole disk, which the agent does not grow",
+                mount.file_system
+            ))
+        };
+    };
     if sizes.fills() {
         return Ok(Growth::new(Outcome::AlreadyFills, &sizes));
     }
-    let refuse = |reason: String| Ok(Growth::because(Outcome::CannotGrow, reason, &sizes));
     let Some(resizer) = resizer(&mount.file_system, &located.name) else {
         return refuse(format!(
             "the root file system is {}, which the agent does not grow",
@@ -231,7 +237,7 @@ pub fn grow(expected: u64) -> Result<Growth, RpcError> {
         return refuse(format!("{} is missing", resizer.program));
     };
     let disk = format!("/dev/{}", located.disk);
-    let number = located.number.to_string();
+    let number = number.to_string();
     let arguments: Vec<&str> = resizer.arguments.iter().map(String::as_str).collect();
     grow_partition(
         || run(&growpart, &[&disk, &number], &ENVIRONMENT),
@@ -240,6 +246,35 @@ pub fn grow(expected: u64) -> Result<Growth, RpcError> {
         resizer.program,
         &sizes,
     )
+}
+
+// A container machine's root (ADR-0303), whose image need not have resize2fs. The kernel leaves a file system that
+// fills the disk as it is.
+#[cfg(target_os = "linux")]
+fn grow_whole_disk(located: &Located, sizes: &Sizes) -> Result<Growth, RpcError> {
+    if let Err(error) = resize_root(sizes.disk) {
+        let reason = format!("cannot grow the root file system: {error}");
+        return Ok(Growth::because(Outcome::ToolFailed, reason, sizes));
+    }
+    let (sizes, _) = located
+        .sizes()
+        .map_err(|error| RpcError::system("cannot read the root's sizes", &error))?;
+    Ok(Growth::new(Outcome::Grown, &sizes))
+}
+
+#[cfg(target_os = "linux")]
+fn resize_root(size: u64) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+
+    // <linux/ext4.h>: _IOW('f', 16, __u64), the new count of blocks.
+    const EXT4_IOC_RESIZE_FS: u32 = 0x4008_6610;
+    let root = std::fs::File::open("/")?;
+    let blocks: u64 = size / root_status()?.f_bsize as u64;
+    // SAFETY: the kernel reads one 64-bit number, which outlives the call.
+    match unsafe { libc::ioctl(root.as_raw_fd(), EXT4_IOC_RESIZE_FS as _, &blocks) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
 }
 
 // btrfs's device numbers name no block device, so the mount's source comes first.
@@ -262,7 +297,8 @@ fn block_device(mount: &RootMount) -> (u32, u32) {
 struct Located {
     name: String,
     disk: String,
-    number: u32,
+    // None for a whole disk.
+    number: Option<u32>,
 }
 
 #[cfg(target_os = "linux")]
@@ -270,17 +306,37 @@ impl Located {
     fn find(device: (u32, u32)) -> std::io::Result<Result<Located, String>> {
         let path = std::fs::canonicalize(format!("/sys/dev/block/{}:{}", device.0, device.1))?;
         let name = file_name(&path);
-        let is_partition = path.join("partition").is_file();
-        if let Some(reason) = refusal(&name, is_partition) {
+        if let Some(reason) = refusal(&name) {
             return Ok(Err(reason));
         }
-        let number = read_number(&path.join("partition"))? as u32;
+        let partition = path.join("partition");
+        if !partition.is_file() {
+            return Ok(Ok(Located {
+                disk: name.clone(),
+                name,
+                number: None,
+            }));
+        }
+        let number = Some(read_number(&partition)? as u32);
         let disk = path.parent().map(file_name).unwrap_or_default();
         Ok(Ok(Located { name, disk, number }))
     }
 
     fn sizes(&self) -> std::io::Result<(Sizes, Option<String>)> {
         let disk = PathBuf::from("/sys/block").join(&self.disk);
+        let disk_size = read_number(&disk.join("size"))? * 512;
+        let (volume_size, volume_free) = file_system_sizes()?;
+        let sizes = |partition, space_after| Sizes {
+            disk: disk_size,
+            volume: "/".into(),
+            partition,
+            volume_size,
+            volume_free,
+            space_after,
+        };
+        if self.number.is_none() {
+            return Ok((sizes(disk_size, 0), None));
+        }
         let mut partitions = Vec::new();
         for entry in std::fs::read_dir(&disk)? {
             let path = entry?.path();
@@ -302,20 +358,8 @@ impl Located {
                 format!("{} is not a partition of {}", self.name, self.disk),
             ));
         };
-        let disk_size = read_number(&disk.join("size"))? * 512;
         let (space, follows) = space_after(disk_size, &root, &partitions);
-        let (volume_size, volume_free) = file_system_sizes()?;
-        Ok((
-            Sizes {
-                disk: disk_size,
-                volume: "/".into(),
-                partition: root.size,
-                volume_size,
-                volume_free,
-                space_after: space,
-            },
-            follows,
-        ))
+        Ok((sizes(root.size, space), follows))
     }
 }
 
@@ -337,13 +381,19 @@ fn read_number(path: &Path) -> std::io::Result<u64> {
 }
 
 #[cfg(target_os = "linux")]
-fn file_system_sizes() -> std::io::Result<(u64, u64)> {
+fn root_status() -> io::Result<libc::statvfs> {
     // SAFETY: statvfs is plain data, for which zeros are valid.
     let mut status: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: the path is NUL-terminated and `status` is writable.
     if unsafe { libc::statvfs(c"/".as_ptr(), &mut status) } != 0 {
-        return Err(std::io::Error::last_os_error());
+        return Err(io::Error::last_os_error());
     }
+    Ok(status)
+}
+
+#[cfg(target_os = "linux")]
+fn file_system_sizes() -> io::Result<(u64, u64)> {
+    let status = root_status()?;
     let block = status.f_frsize as u64;
     Ok((
         status.f_blocks as u64 * block,
@@ -395,12 +445,12 @@ mod tests {
     }
 
     #[test]
-    fn refuses_device_mapper_loops_and_whole_disks() {
-        assert!(refusal("dm-0", false).unwrap().contains("device-mapper"));
-        assert!(refusal("loop0", false).unwrap().contains("loop"));
-        assert!(refusal("vda", false).unwrap().contains("whole disk"));
-        assert_eq!(refusal("vda1", true), None);
-        assert_eq!(refusal("nvme0n1p2", true), None);
+    fn refuses_device_mapper_and_loops() {
+        assert!(refusal("dm-0").unwrap().contains("device-mapper"));
+        assert!(refusal("loop0").unwrap().contains("loop"));
+        assert_eq!(refusal("vda"), None);
+        assert_eq!(refusal("vda1"), None);
+        assert_eq!(refusal("nvme0n1p2"), None);
     }
 
     // Debian's image: its root is the first partition by number and the last by place, after BIOS and EFI ones.

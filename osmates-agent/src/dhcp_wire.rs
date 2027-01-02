@@ -9,6 +9,9 @@ pub const SERVER_PORT: u16 = 67;
 // RFC 2131 2: a client takes at least this much.
 pub const MAX_MESSAGE: usize = 1500;
 
+// RFC 1542 2.1: relays and servers may drop a shorter one.
+const MIN_MESSAGE: usize = 300;
+
 const HEADER: usize = 236;
 const COOKIE: [u8; 4] = [99, 130, 83, 99];
 const BROADCAST: u8 = 0x80;
@@ -116,6 +119,7 @@ pub fn message(exchange: u32, card: [u8; 6], ask: Ask) -> Vec<u8> {
     bytes.extend_from_slice(&[PARAMETERS, parameters.len() as u8]);
     bytes.extend_from_slice(&parameters);
     bytes.push(END);
+    bytes.resize(bytes.len().max(MIN_MESSAGE), PAD);
     bytes
 }
 

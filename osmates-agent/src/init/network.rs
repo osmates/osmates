@@ -334,7 +334,12 @@ fn control(number: libc::Ioctl, argument: *const libc::c_void) -> io::Result<()>
 
 fn up(name: &str) -> io::Result<()> {
     let mut request = request(name);
-    request.ifr_ifru.ifru_flags = (libc::IFF_UP | libc::IFF_RUNNING) as libc::c_short;
+    control(
+        libc::SIOCGIFFLAGS as _,
+        std::ptr::from_mut(&mut request).cast(),
+    )?;
+    // SAFETY: the call above filled in the flags.
+    unsafe { request.ifr_ifru.ifru_flags |= libc::IFF_UP as libc::c_short };
     control(libc::SIOCSIFFLAGS as _, std::ptr::from_ref(&request).cast())
 }
 

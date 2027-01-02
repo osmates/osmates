@@ -326,6 +326,8 @@ public enum ServiceErrorSamples {
         case .templateRefused: TemplateRefusal.allCases.map { .templateRefused(machine, reason: $0) }
         case .notATemplate: [.notATemplate(machine)]
         case .noAgentTemplate: [.noAgentTemplate]
+        case .noContainerTemplate: [.noContainerTemplate("docker.io/library/python:3.12-slim")]
+        case .sourceAndContainerImage: [.sourceAndContainerImage]
         case .macOSUpdate:
             [
                 .macOSUpdate(machine: machine, .notMacOS), .macOSUpdate(machine: machine, .temporary),

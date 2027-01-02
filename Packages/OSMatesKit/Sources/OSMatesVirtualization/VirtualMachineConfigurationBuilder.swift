@@ -6,6 +6,7 @@ import Virtualization
 
 struct VirtualMachineConfigurationBuilder {
     var macGuestTools: URL?
+    var containerBoot: ContainerBootFiles?
     // Throws where Rosetta is not available, which osmatesd checks before the start (ADR-0134).
     var rosettaShare: () throws -> VZDirectoryShare = { try VZLinuxRosettaDirectoryShare() }
     var nestedVirtualization: any NestedVirtualizationSupport = FrameworkNestedVirtualization()
@@ -76,6 +77,15 @@ struct VirtualMachineConfigurationBuilder {
             configuration.platform = try makePlatform(for: spec)
             let bootLoader = VZLinuxBootLoader(kernelURL: boot.kernel)
             bootLoader.initialRamdiskURL = boot.initialRamdisk
+            bootLoader.commandLine = boot.commandLine
+            configuration.bootLoader = bootLoader
+        case .container(let boot):
+            guard let containerBoot else {
+                throw VirtualizationError.configurationRejected("this build of OSMates has no kernel for containers")
+            }
+            configuration.platform = try makePlatform(for: spec)
+            let bootLoader = VZLinuxBootLoader(kernelURL: containerBoot.kernel)
+            bootLoader.initialRamdiskURL = containerBoot.initialRamdisk
             bootLoader.commandLine = boot.commandLine
             configuration.bootLoader = bootLoader
         case .uefi(let boot):
@@ -198,6 +208,11 @@ struct VirtualMachineConfigurationBuilder {
                 tag: VZVirtioFileSystemDeviceConfiguration.macOSGuestAutomountTag)
             tools.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: macGuestTools, readOnly: true))
             devices.append(tools)
+        }
+        if case .container(let boot) = spec.boot, let folder = boot.layers {
+            let layers = VZVirtioFileSystemDeviceConfiguration(tag: ContainerBoot.layersTag)
+            layers.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: folder, readOnly: true))
+            devices.append(layers)
         }
         let shares = VZVirtioFileSystemDeviceConfiguration(tag: SharedFolder.tag)
         shares.share = VZMultipleDirectoryShare()

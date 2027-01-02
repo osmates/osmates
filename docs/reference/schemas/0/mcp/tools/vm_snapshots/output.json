@@ -82,6 +82,26 @@
       ],
       "type": "string"
     },
+    "ContainerDefaults": {
+      "properties": {
+        "environment": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment"
+      ],
+      "type": "object"
+    },
     "DiskImageFormat": {
       "enum": [
         "qcow2",
@@ -170,6 +190,9 @@
         },
         "build": {
           "type": "string"
+        },
+        "container": {
+          "$ref": "#/$defs/ContainerDefaults"
         },
         "digest": {
           "type": "string"

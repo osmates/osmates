@@ -204,6 +204,7 @@ let librarySettings = DefaultsLibrarySettings()
 let store = FileMachineStore(
     sshConfiguration: sshConfiguration, guestAgent: guestAgents[.linux], windowsGuestAgent: guestAgents[.windows],
     windowsDrivers: windowsDrivers, androidBootloader: resources.appending(path: "AndroidFirmware/u-boot.bin"),
+    containerDisk: resources.appending(path: "ContainerMachines/disk.tar.gz"),
     backsUpMachines: { [librarySettings] in librarySettings.backsUpMachines })
 // A handed machine folder takes up to 1,024 descriptors, which its import child inherits (ADR-0117).
 HandedFiles.raiseOpenFileLimit()
@@ -218,6 +219,7 @@ let imageCacheLocation = ImageCacheLocation(
 // (ADR-0260 point 15).
 let keychainAccessGroup = KeychainDeviceKeyStore.ownAccessGroup()
 let deviceKeys = KeychainDeviceKeyStore(host: SystemHostIdentity(), accessGroup: keychainAccessGroup)
+let registries = OCIRegistries(userAgent: "OSMates/\(version)")
 let library = MachineLibrary(
     store: store,
     images: ImageCache(
@@ -252,7 +254,8 @@ let library = MachineLibrary(
     log: { logger.notice("\($0, privacy: .public)") },
     egressFolder: egressFolder,
     discClones: URL.cachesDirectory.appending(path: "OSMates/Discs", directoryHint: .isDirectory),
-    imageCache: imageCacheLocation
+    imageCache: imageCacheLocation,
+    containerImages: ContainerImages(registries: registries)
 )
 let processes = SystemProcessMonitor()
 let hostFiles = HostFiles()
@@ -513,7 +516,7 @@ let macOSUpdates = MacOSUpdates(
 // images with the person's repositories in osmatesd's defaults (ADR-0197).
 let machineImages = MachineImages(
     supervisor: supervisor, files: FileMachineImageFiles(store: store),
-    registries: OCIRegistries(userAgent: "OSMates/\(version)"), repositories: librarySettings)
+    registries: registries, repositories: librarySettings)
 // The person's stores and their Macs, each store's access key beside the device keys, and the library's machines that
 // roam through them, whose TPM state libtpms writes with the profile OSMatesTPM sets (ADR-0260 points 2 to 16), and
 // whose checkpoints compare the engine's marks as often as the build's channel says (point 18).

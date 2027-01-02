@@ -15180,6 +15180,16 @@
         }
       }
     },
+    "Choose another system." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn hệ thống khác."
+          }
+        }
+      }
+    },
     "Choose another version." : {
       "localizations" : {
         "vi" : {

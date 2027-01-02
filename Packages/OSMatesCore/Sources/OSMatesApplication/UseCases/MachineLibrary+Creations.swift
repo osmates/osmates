@@ -436,6 +436,43 @@ extension MachineLibrary {
         return (creation, machine, install)
     }
 
+    // A template from a container image in its staging bundle, and the spec of the boot that writes the image's layers to
+    // its disk, without a network. A resumed creation keeps the layers it has (ADR-0303).
+    public func stageContainer(
+        _ creation: MachineCreation, credential: RegistryCredential? = nil, progress: @escaping ImageProgress
+    ) async throws -> (MachineCreation, MachineConfiguration, VirtualMachineSpec) {
+        guard let containerImages, let reference = creation.request.containerImage else {
+            throw ServiceError.invalidSpecification("This machine has no container image.")
+        }
+        let template = try template(for: creation.request)
+        let resolved = try await containerImages.resolve(reference, credential: credential)
+        // The layers, and what they unpack to: gzip and zstd make most images a third of their size.
+        let layers = InstallationFileInfo(name: reference.description, size: resolved.image.storedSize * 4)
+        try await checkSpace(
+            template, diskSize: creation.request.diskSize, file: layers, volume: creation.request.volume)
+        try await gate.allowLaunch()
+        var machine = try newMachine(for: creation, template: template)
+        machine.source = ImageSource(
+            image: template.id, digest: resolved.digest.description,
+            location: ContainerTemplate.location(of: reference),
+            container: resolved.image.defaults)
+        let bundle = try await storing { [machine] in
+            try await store.stageContainer(machine, layers: ContainerLayerList(resolved.image))
+        }
+        try await resumable(creation, file: nil) {
+            try await containerImages.download(resolved, credential: credential, into: bundle.layers) {
+                progress(.downloading(received: $0, total: $1))
+            }
+        }
+        var creation = creation
+        creation.phase = .install
+        try await update(creation)
+        var install = creationSpec(of: machine, in: bundle)
+        install.boot = .container(ContainerBoot(hostName: machine.hostName, layers: bundle.layers))
+        install.network = nil
+        return (creation, machine, install)
+    }
+
     // The root disk alone in the installation boot, which the answers name as the machine's engine does; the answers
     // come from the machine's seed, and the worker types what the installer asks on the console, when it asks
     // (ADR-0156, ADR-0173, ADR-0223).
@@ -939,7 +976,7 @@ extension MachineLibrary {
         guard let template = try? template(named: creation.request.image) else { return nil }
         return switch template.source {
         case .diskImage: .diskImage
-        case .cloudImage: nil
+        case .cloudImage, .containerImage: nil
         case .installerDisc: creation.installationFile == nil ? nil : .iso
         case .restoreImage: .ipsw
         case .installationMedia: .iso
@@ -1017,6 +1054,11 @@ extension MachineLibrary {
     public func installWorker(of id: VirtualMachineID) async -> Int32? {
         guard let pid = await bundleLock.holder(at: workerLock(of: id))?.pid, pid > 0 else { return nil }
         return pid
+    }
+
+    // Whether a creation's machine has begun to take its files.
+    func isStaged(_ id: VirtualMachineID) async -> Bool {
+        (try? await store.stagedConfiguration(of: id)) != nil
     }
 
     // A creation's staging bundle goes, its record with it, and its password. False when it had no record, as when
@@ -1201,7 +1243,8 @@ extension MachineLibrary {
             } else {
                 download = template.downloadSize
             }
-        case .restoreImage, .installationMedia, .otherApp, .installerDisc:
+        // A container image's layers are measured once its manifest is read.
+        case .restoreImage, .installationMedia, .otherApp, .installerDisc, .containerImage:
             break
         }
         guard target != nil else {

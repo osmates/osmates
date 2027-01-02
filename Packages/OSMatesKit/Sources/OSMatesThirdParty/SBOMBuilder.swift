@@ -176,7 +176,8 @@ public struct SBOMBuilder: Sendable {
                     downloadLocation: downloads.appending(path: archiveFacts.name).absoluteString,
                     checksums: checksums, homepage: package.homepage, licenseDeclared: package.licenseDeclared,
                     copyrightText: package.copyrightText,
-                    comment: "An archive of commit \(archiveFacts.commit), from \(archiveFacts.url.absoluteString).",
+                    comment: (archiveFacts.commit.map { "An archive of commit \($0), from " } ?? "From ")
+                        + "\(archiveFacts.url.absoluteString).",
                     primaryPackagePurpose: "SOURCE"))
             document.relationships.append(.init(component, .distributionArtifact, source))
         }

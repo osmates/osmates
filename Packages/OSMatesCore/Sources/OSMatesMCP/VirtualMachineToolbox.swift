@@ -141,6 +141,8 @@ public struct VirtualMachineToolbox: MCPToolbox {
         case "vm_usb_detach": return .result(try await usbDetach(arguments))
         case "vm_create": return try await createMachine(arguments, context)
         case "vm_import": return try await importMachine(arguments, context)
+        case "vm_clone" where arguments["image"] != nil:
+            return try await runJob(try cloneImage(arguments), arguments, context)
         case "vm_clone": return .result(try await cloneMachine(arguments))
         case "vm_rename": return .result(try await renameMachine(arguments))
         case "vm_delete":

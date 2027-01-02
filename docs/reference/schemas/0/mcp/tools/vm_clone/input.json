@@ -29,6 +29,10 @@
       "minimum": 0,
       "type": "integer"
     },
+    "image": {
+      "description": "Instead of source, an arm64 Linux container image such as python:3.12-slim; the clone is an agent-sandbox, made as a job.",
+      "type": "string"
+    },
     "keep_identifier": {
       "description": "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one machine with it runs at a time. Default false.",
       "type": "boolean"
@@ -65,6 +69,12 @@
         "replace"
       ],
       "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait before answering with a job; default 20.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
     }
   },
   "required": [

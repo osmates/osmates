@@ -29,6 +29,8 @@ public enum MachineSource: String, Codable, Hashable, Sendable, CaseIterable {
     // The zip of a public Android build the person hands over, from which the image cache makes the system disk
     // (ADR-0298).
     case androidImage
+    // A container image a registry holds, whose layers the machine itself writes to its disk (ADR-0303).
+    case containerImage
 }
 
 // What a machine can be made from, with what a new one gets and what it needs at least (ADR-0047).
@@ -127,7 +129,7 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
     // The person's SSH keys go to the account its seed makes (ADR-0090, ADR-0207); a system installed by hand has no
     // seed, and its installer makes the account (ADR-0204).
     public var takesAuthorizedKeys: Bool {
-        (system == .linux || system == .freeBSD) && source != .installerDisc
+        (system == .linux || system == .freeBSD) && ![.installerDisc, .containerImage].contains(source)
     }
 
     // An imported machine keeps its account, whose password OSMates may know for signing in. A Linux desktop's screen
@@ -173,8 +175,8 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
     // Secure Boot, set from the loader of the disk a Linux machine is made from; an installer's system, one installed by
     // hand and another app's machine start with the firmware's own store (ADR-0167, ADR-0204).
     public var takesSecureBoot: Bool {
-        system == .linux && engine.has(.secureBoot, for: system) && ![.otherApp, .installerDisc].contains(source)
-            && installer == nil
+        system == .linux && engine.has(.secureBoot, for: system)
+            && ![.otherApp, .installerDisc, .containerImage].contains(source) && installer == nil
     }
 
     // A Linux machine OSMates sets up from a cloud image, a desktop and Linux from an ISO run on either engine; server
@@ -250,8 +252,9 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
             + [windowsImport, linuxImport, macOSImport]
     }
 
+    // `container` is in no catalog, since only a run or a clone that names its image makes one (ADR-0303).
     public static func named(_ id: String, in catalog: [MachineTemplate] = catalog()) -> MachineTemplate? {
-        catalog.first { $0.id == id }
+        (catalog + [container]).first { $0.id == id }
     }
 
     private static func cloudImage(_ image: GuestImage) -> MachineTemplate {
@@ -453,6 +456,18 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
             cpuCount: MachineRequirements.linux.cpuCount, memorySize: MachineRequirements.linux.memorySize,
             diskSize: MachineConfiguration.minimumDiskSize),
         display: nil, downloadSize: 0, unpackedSize: 0, installedSize: 1 << 30)
+
+    public static let containerID = "container-image"
+
+    // Its disk is the empty one the app carries, whose file system has this size; a clone shares what the image wrote
+    // there. The layers are downloaded into the staging bundle, which their sizes are checked against (ADR-0303).
+    public static let container = MachineTemplate(
+        id: containerID, title: "Container Image", system: .linux, engine: .virtualization, source: .containerImage,
+        defaults: MachineResources(cpuCount: 2, memorySize: 1 << 30, diskSize: 64 << 30),
+        minimums: MachineResources(
+            cpuCount: MachineRequirements.linux.cpuCount, memorySize: MachineRequirements.linux.memorySize,
+            diskSize: 64 << 30),
+        display: nil, downloadSize: 0, unpackedSize: 0, installedSize: 1 << 30, becomesTemplate: true)
 
     public static let linuxISOID = "linux-iso"
 

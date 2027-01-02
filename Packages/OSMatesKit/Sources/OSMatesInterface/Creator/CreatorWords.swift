@@ -20,7 +20,8 @@ public enum CreatorWords {
         case (.restoreImage, true): String(localized: "IPSW File", bundle: .module)
         case (.diskImage, _), (.installerDisc, _): String(localized: "Disk Image or ISO", bundle: .module)
         case (.otherApp, _): String(localized: "From Another App", bundle: .module)
-        case (.cloudImage, _), (.installationMedia, _), (.androidImage, _): choice.template.machineName
+        case (.cloudImage, _), (.installationMedia, _), (.androidImage, _), (.containerImage, _):
+            choice.template.machineName
         }
     }
 
@@ -130,7 +131,8 @@ public enum CreatorWords {
             image.map { String(localized: "macOS \($0.version)", bundle: .module) }
                 ?? String(localized: "macOS", bundle: .module)
         case (.restoreImage, true): String(localized: "macOS from an IPSW File", bundle: .module)
-        case (.installationMedia, _), (.cloudImage, _), (.androidImage, _): choice.template.title
+        case (.installationMedia, _), (.cloudImage, _), (.androidImage, _), (.containerImage, _):
+            choice.template.title
         case (.diskImage, _): String(localized: "Linux from a Disk Image", bundle: .module)
         case (.installerDisc, _): String(localized: "Linux from an ISO File", bundle: .module)
         case (.otherApp, _): String(localized: "From Another App", bundle: .module)
@@ -193,6 +195,8 @@ public enum CreatorWords {
             return String(localized: "Starts from the zip of a public Android build.", bundle: .module)
         case (.diskImage, _):
             return String(localized: "Starts an arm64 cloud image in qcow2, RAW or ASIF.", bundle: .module)
+        case (.containerImage, _):
+            return nil
         case (.installerDisc, _):
             return String(
                 localized: "You install it in its window, and its installer makes the account.", bundle: .module)
@@ -402,6 +406,9 @@ public enum CreatorWords {
             String(localized: "Give a URL without a user name or password.", bundle: .module)
         case .imageURLNotForTemplate:
             String(localized: "A URL and a checksum are for a disk image’s URL.", bundle: .module)
+        // Made by a run or a clone that names the image, never here.
+        case .containerImageMismatch:
+            String(localized: "Choose another system.", bundle: .module)
         // The pop-up offers no other version, and the IPSW is a choice of its own (ADR-0292).
         case .macOSVersionNotForTemplate, .macOSVersionWithFile, .macOSVersionNotOffered:
             String(localized: "Choose another version.", bundle: .module)

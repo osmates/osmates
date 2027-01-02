@@ -425,9 +425,11 @@ import Testing
             let terms = $0.license.description.replacing("GPL-3.0-or-later WITH Bison-exception-2.2", with: "")
             return terms.contains("GPL") && !terms.contains("LGPL")
         }
-        #expect(copyleft.map(\.id) == ["u-boot", "winfsp"])
+        #expect(copyleft.map(\.id) == ["linux", "u-boot", "winfsp"])
         for manifest in copyleft {
-            #expect(manifest.sourceArchive?.commit.count == 40, "\(manifest.id)")
+            let archive = try #require(manifest.sourceArchive, "\(manifest.id)")
+            // Linux's holds kernel.org's archive with OSMates' configuration, which no commit has.
+            #expect((archive.commit?.count == 40) == (manifest.id != "linux"), "\(manifest.id)")
         }
     }
 
@@ -438,11 +440,25 @@ import Testing
         let archive = try #require(uBoot.sourceArchive)
 
         #expect(script.contains("manifest version") && script.contains("manifest source.sha256"))
-        #expect(!script.contains(archive.commit))
+        let commit = try #require(archive.commit)
+        #expect(!script.contains(commit))
         #expect(script.matches(of: /[0-9a-f]{64}/).count == 1, "GNU make's digest alone")
-        #expect(uBoot.version == .fixed(archive.commit) && uBoot.source?.url == archive.url)
+        #expect(uBoot.version == .fixed(commit) && uBoot.source?.url == archive.url)
         #expect(uBoot.source?.sha256 == archive.sha256)
         #expect(uBoot.usage == [.inOSMates])
+    }
+
+    // The app's kernel is the one whose source a release hands on.
+    @Test func fetchLinuxTakesItsPinFromTheManifest() throws {
+        let script = try Self.text("scripts/build/fetch-linux.sh")
+        let linux = try Self.manifest("linux")
+        let archive = try #require(linux.sourceArchive)
+        let image = try #require(linux.source)
+
+        #expect(script.contains("manifest source.url") && script.contains("manifest source.sha256"))
+        #expect(script.matches(of: /[0-9a-f]{64}/).count == 1, "the empty disk's digest alone")
+        #expect(image.url.deletingLastPathComponent() == archive.url.deletingLastPathComponent())
+        #expect(linux.usage == [.inOSMates])
     }
 
     // An LGPL component is a library apart that OSMates loads, built from its fork's commit, whose archive the source

@@ -21,12 +21,17 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
             Control-C stops the program and deletes the clone. A clone a person took control of stays until they \
             give it back.
 
+            --image takes a container image, such as python:3.12-slim, and runs the program in a machine of its \
+            own on the image's files. The first run of an image downloads it, with the login `docker login` kept \
+            for its registry, and makes a template of it.
+
             Throwaway clones and the template for agents: https://osmates.com/docs/clone
 
             Examples:
             $ osmates run -- uname -a
             $ osmates run dev --copy-in ./tests:/tmp/tests -- sh /tmp/tests/run.sh
             $ osmates run dev --workspace . -- make test
+            $ osmates run --image python:3.12-slim -- python3 -c 'print(6 * 7)'
             """
     )
 
@@ -39,6 +44,13 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
                 """),
         completion: .names(.machinesAndTemplates))
     var machine: String?
+
+    @Option(
+        help: ArgumentHelp(
+            "A container image to run on instead of a machine, for arm64 Linux.",
+            discussion: "A name without a registry is Docker Hub's. `osmates template list` lists those it has.",
+            valueName: "reference"))
+    var image: String?
 
     @Option(
         help: "A snapshot of the machine to clone instead of its current state.",
@@ -91,6 +103,9 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
 
     func validate() throws {
         guard !arguments.isEmpty else { throw ValidationError("Name the program to run after --.") }
+        guard machine == nil || image == nil else {
+            throw ValidationError("Name a machine or --image, not both.")
+        }
         guard machine != nil || snapshot == nil else { throw ValidationError("--snapshot goes with a machine.") }
         guard diff == nil || workspace != nil else { throw ValidationError("--diff goes with --workspace.") }
         _ = try runRequest()
@@ -102,13 +117,17 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
             copiesIn: try copiesIn.map { try Self.copy($0, guestFirst: false) },
             copiesOut: try copiesOut.map { try Self.copy($0, guestFirst: true) },
             workspace: try workspace.map(Self.workspace), diffOutput: diff.map(VirtualMachineCommand.Copy.absolute),
-            queue: queue)
+            queue: queue, containerImage: try image.map(RegistryLogin.reference))
     }
 
     func run() async throws {
         let request = try runRequest()
         try await exitingOnOwnFailure {
             let service = makeService()
+            var request = request
+            if let image = request.containerImage {
+                request.registryCredential = try await RegistryLogin.credential(forContainerImage: image, in: service)
+            }
             let job = try await service.startJob(.run(request))
             async let output: Void = stream(job.id, from: service)
             let status = try await follow(job, in: service)

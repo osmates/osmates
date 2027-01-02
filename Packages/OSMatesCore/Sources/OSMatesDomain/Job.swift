@@ -133,6 +133,10 @@ public enum JobRequest: Codable, Hashable, Sendable {
 
     public var summary: String { summary(of: machine) }
 
+    private static func cloned(_ source: String?, _ image: RegistryReference?) -> String {
+        source ?? image.map(ContainerTemplate.location) ?? AgentTemplate.spoken
+    }
+
     // What the job does, without anything secret in the request, with its machine by the name given.
     public func summary(of machine: String) -> String {
         switch self {
@@ -142,7 +146,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .createMachine(let request):
             "Create \(request.name) from \(request.imageURL.map(ImageURL.shown) ?? request.installationFileName ?? request.image)"
         case .resumeCreation: "Resume creating \(machine)"
-        case .cloneMachine(let request): "Clone \(request.source ?? AgentTemplate.spoken) as \(request.name)"
+        case .cloneMachine(let request):
+            "Clone \(Self.cloned(request.source, request.containerImage)) as \(request.name)"
         case .deleteMachine: "Delete \(machine)"
         case .startMachine(_, let readiness, let options):
             "Start \(machine)\(options.leftOut) and wait until \(readiness.rawValue)"
@@ -160,7 +165,7 @@ public enum JobRequest: Codable, Hashable, Sendable {
         case .execute(_, let process, _):
             "Run \(process.arguments.joined(separator: " ")) in \(machine)\(process.placement)"
         case .run(let request):
-            "Run \(request.process.arguments.joined(separator: " ")) in a clone of \(request.source == nil ? AgentTemplate.spoken : machine)"
+            "Run \(request.process.arguments.joined(separator: " ")) in a clone of \(Self.cloned(request.source == nil ? nil : machine, request.containerImage))"
                 + request.process.placement
         case .transfer(let transfer):
             transfer.direction == .push
@@ -216,7 +221,8 @@ public enum JobRequest: Codable, Hashable, Sendable {
             .execute(let name, _, _), .startFromDisk(let name), .shutDown(let name), .restart(let name),
             .forceStop(let name), .deleteSnapshot(let name, _, _), .undoSession(let name, _), .signIn(let name, _):
             name
-        case .run(let request): request.source ?? AgentTemplate.image
+        case .run(let request):
+            request.source ?? request.containerImage.map(ContainerTemplate.location) ?? AgentTemplate.image
         case .transfer(let transfer): transfer.machine
         case .clipboard(let transfer): transfer.machine
         case .installApp(let machine, _), .compactDisk(let machine), .growDisk(let machine, _): machine
@@ -622,7 +628,12 @@ public struct ServiceFailure: Error, Codable, Hashable, Sendable, CustomStringCo
 public struct RunRequest: Codable, Hashable, Sendable {
     // Nil clones the template for agents, which the run makes first when there is none (ADR-0162).
     public var source: String?
+    // The container image whose template it clones, made first when there is none (ADR-0303).
+    public var containerImage: RegistryReference?
+    public var registryCredential: RegistryCredential?
     public var snapshot: String?
+    // Settings its clone takes together: an agent's run of a container image is an agent sandbox.
+    public var preset: MachinePreset?
     public var process: GuestProcessRequest
     public var copiesIn: [FileCopy]
     public var copiesOut: [FileCopy]
@@ -634,8 +645,13 @@ public struct RunRequest: Codable, Hashable, Sendable {
 
     public init(
         source: String?, snapshot: String? = nil, process: GuestProcessRequest, copiesIn: [FileCopy] = [],
-        copiesOut: [FileCopy] = [], workspace: WorkspaceRequest? = nil, diffOutput: String? = nil, queue: Bool = false
+        copiesOut: [FileCopy] = [], workspace: WorkspaceRequest? = nil, diffOutput: String? = nil, queue: Bool = false,
+        containerImage: RegistryReference? = nil, registryCredential: RegistryCredential? = nil,
+        preset: MachinePreset? = nil
     ) {
+        self.containerImage = containerImage
+        self.registryCredential = registryCredential
+        self.preset = preset
         self.source = source
         self.snapshot = snapshot
         self.process = process

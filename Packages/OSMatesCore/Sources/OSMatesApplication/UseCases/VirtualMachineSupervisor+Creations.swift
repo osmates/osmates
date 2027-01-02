@@ -211,9 +211,11 @@ extension VirtualMachineSupervisor {
     }
 
     // Runs a new creation to its machine; only jobs call it, JobQueue's and a run's or a clone's that makes the template
-    // for agents, so that a creation is always a job. `progress` hears each of its steps.
+    // for agents, so that a creation is always a job. `progress` hears each of its steps. `credential` is the login at a
+    // container image's registry, which only this call holds: a creation's record is a file.
     public func createMachine(
-        _ request: MachineRequest, media: HandedSource? = nil, job: JobID? = nil, progress: CreationProgress? = nil
+        _ request: MachineRequest, media: HandedSource? = nil, credential: RegistryCredential? = nil,
+        job: JobID? = nil, progress: CreationProgress? = nil
     ) async throws -> MachineConfiguration {
         // Every creation ends in a process or a file of the bundle (ADR-0093 point 5).
         try await gate.allowLaunch()
@@ -255,7 +257,7 @@ extension VirtualMachineSupervisor {
         }
         // Its task is a creation the image cache's move sees from here on.
         creationsStarting[starting] = nil
-        return try await run(creation, media: media, job: job, progress: progress)
+        return try await run(creation, media: media, credential: credential, job: job, progress: progress)
     }
 
     // What only the running machines, the library and the Mac's ports tell, before the creation is recorded. The ports
@@ -315,7 +317,8 @@ extension VirtualMachineSupervisor {
     // Runs a recorded creation again: a download goes on from its partial file, an installation starts over, and a
     // copy that was cut takes the file again. A file that was refused stays refused until another comes (ADR-0104).
     public func resumeCreation(
-        named name: String, media: HandedSource? = nil, job: JobID? = nil, progress: CreationProgress? = nil
+        named name: String, media: HandedSource? = nil, credential: RegistryCredential? = nil, job: JobID? = nil,
+        progress: CreationProgress? = nil
     ) async throws -> MachineConfiguration {
         guard let creation = try await library.creation(named: name) else { throw ServiceError.noSuchMachine(name) }
         if deleting.contains(creation.id) {
@@ -352,18 +355,21 @@ extension VirtualMachineSupervisor {
             throw error
         }
         interruptions[creation.id] = nil
-        return try await run(resumed, media: media, job: job, resuming: true, progress: progress)
+        return try await run(
+            resumed, media: media, credential: credential, job: job, resuming: true, progress: progress)
     }
 
     // The creation's work runs in a task of its own, which a cancelled job and a deleted creation both cancel. Every
     // step its reporter sends is applied in order, none dropped.
     private func run(
-        _ creation: MachineCreation, media: HandedSource?, job: JobID?, resuming: Bool = false,
-        progress: CreationProgress? = nil
+        _ creation: MachineCreation, media: HandedSource?, credential: RegistryCredential?, job: JobID?,
+        resuming: Bool = false, progress: CreationProgress? = nil
     ) async throws -> MachineConfiguration {
         let (steps, reporter) = AsyncStream.makeStream(of: CreationStep.self, bufferingPolicy: .unbounded)
         let task = Task {
-            try await self.perform(creation, media: media, resuming: resuming) { reporter.yield($0) }
+            try await self.perform(creation, media: media, credential: credential, resuming: resuming) {
+                reporter.yield($0)
+            }
         }
         activeCreations[creation.id] = ActiveCreation(
             record: creation, step: .preparing, job: job, task: task, progress: progress)
@@ -420,11 +426,13 @@ extension VirtualMachineSupervisor {
     }
 
     private func perform(
-        _ creation: MachineCreation, media: HandedSource?, resuming: Bool, progress: @escaping ImageProgress
+        _ creation: MachineCreation, media: HandedSource?, credential: RegistryCredential?, resuming: Bool,
+        progress: @escaping ImageProgress
     ) async throws -> MachineConfiguration {
         let id = creation.id
         do {
-            let machine = try await make(creation, media: media, resuming: resuming, progress: progress)
+            let machine = try await make(
+                creation, media: media, credential: credential, resuming: resuming, progress: progress)
             await settleSteps(of: id)
             activeCreations[id] = nil
             append(.created, for: id, name: machine.name, configuration: machine)
@@ -478,8 +486,10 @@ extension VirtualMachineSupervisor {
             throw CancellationError()
         }
         // A resume could only be refused again, so the creation goes and its name is free; the image stays cached
-        // (ADR-0167).
-        if case .secureBootNeedsSignedLoader? = error as? ServiceError {
+        // (ADR-0167). A container image that wasn't found or isn't for this Mac left nothing to go on with (ADR-0303).
+        let isRefused = if case .secureBootNeedsSignedLoader? = error as? ServiceError { true } else { false }
+        let isEmpty = creation.request.containerImage == nil ? false : await !library.isStaged(id)
+        if isRefused || isEmpty {
             await library.discardCreation(id, removingPartial: false)
             thumbnails[id] = nil
             activeCreations[id] = nil
@@ -512,7 +522,8 @@ extension VirtualMachineSupervisor {
     }
 
     private func make(
-        _ creation: MachineCreation, media source: HandedSource?, resuming: Bool, progress: @escaping ImageProgress
+        _ creation: MachineCreation, media source: HandedSource?, credential: RegistryCredential?, resuming: Bool,
+        progress: @escaping ImageProgress
     ) async throws -> MachineConfiguration {
         var creation = creation
         let template = try library.template(named: creation.request.image)
@@ -556,6 +567,14 @@ extension VirtualMachineSupervisor {
             if template.needsDisc {
                 progress(.finishing)
                 return try await library.finishLinuxISOCreation(creation)
+            }
+            if template.source == .containerImage {
+                // The same, for the boot that writes the image's layers to the disk (ADR-0303).
+                let (staged, _, unpack) = try await library.stageContainer(
+                    creation, credential: credential, progress: progress)
+                setRecord(staged)
+                try await sealTemplate(with: unpack, progress: progress)
+                return try await library.commitStagedTemplate(staged.id)
             }
             if template.becomesTemplate {
                 // A worker without a window boots the staged machine once: cloud-init sets it up, the seal empties what

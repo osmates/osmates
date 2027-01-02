@@ -74,6 +74,7 @@ public struct WorkspaceSync: Sendable {
         }
         let guestPath =
             request.guestPath
+            ?? machine.source?.container.map { GuestFile.appending(name, to: $0.folder ?? "/") }
             ?? WorkspaceRequest.defaultGuestPath(for: machine.operatingSystem, user: machine.account.user, name: name)
         try await checkGuestPath(guestPath, of: machine, in: id)
 
@@ -350,8 +351,10 @@ public struct WorkspaceSync: Sendable {
                 [GuestAgentPackage.program(for: .windows), "archive", "extract", "--links-as-files"] + owner + [parent],
                 takesInput: true)
         } else {
-            request = GuestProcessRequest(
-                FileTransfers.unpacking(into: parent), user: machine.account.user, takesInput: true)
+            // A container machine has its image's accounts, and osmatesd gives a program without one the image's user
+            // (ADR-0303).
+            let owner = machine.source?.container == nil ? machine.account.user : nil
+            request = GuestProcessRequest(FileTransfers.unpacking(into: parent), user: owner, takesInput: true)
         }
         let channel: FollowedProcess
         do {
@@ -461,7 +464,7 @@ public struct WorkspaceSync: Sendable {
         // The program and the agent both have `silence` to say something; a stop keeps the machine past it.
         let channel = try await service.startFollowing(
             GuestProcessRequest(
-                [GuestAgentPackage.program(for: machine.operatingSystem), "workspace", "changes", record.guestPath],
+                [GuestAgentPackage.program(in: machine), "workspace", "changes", record.guestPath],
                 takesInput: true),
             in: id, machine: machine.name,
             rule: GuestWait(stall: tools.silence, cap: tools.silence, kind: .following))

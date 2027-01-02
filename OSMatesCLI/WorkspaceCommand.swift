@@ -19,9 +19,10 @@ struct WorkspaceCommand: AsyncParsableCommand {
                 its submodules, and a .git of its objects, refs, index, hooks and a configuration OSMates writes, \
                 without credentials or the Mac's settings. Any other folder goes in whole. The Mac's git runs with no \
                 fsmonitor and reads only. A folder that is, holds or is inside a share a machine can write is \
-                refused, as are the folders OSMates keeps. The guest path is the account's home and \
-                the folder's name unless --to names another, which must not exist or be an empty folder. A machine \
-                has one workspace; --replace forgets the one it had, whose copy stays in the guest.
+                refused, as are the folders OSMates keeps. The guest path is the account's home, or \
+                the folder a container image names, and the folder's name unless --to names another, which must not \
+                exist or be an empty folder. A machine has one workspace; --replace forgets the one it had, whose \
+                copy stays in the guest.
                 """)
 
         @Argument(help: MachineArgument.help, completion: .names(.machines))

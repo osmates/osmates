@@ -328,6 +328,9 @@ extension VirtualMachineToolbox {
             inputSchema: object(
                 [
                     "source": string("The machine to clone; default the template for agents."),
+                    "image": string(
+                        "Instead of source, an arm64 Linux container image such as python:3.12-slim; the clone is an "
+                            + "agent-sandbox, made as a job."),
                     "snapshot": string("A snapshot of it to clone instead of its current state."),
                     "name": string("The clone's name."),
                     "ephemeral": boolean("Delete the clone once it stops; default false."),
@@ -349,8 +352,9 @@ extension VirtualMachineToolbox {
                     "force": boolean("Go ahead even if it may stall Windows; default false."),
                     // tpmChoiceRequired says what each keeps, within tools/list's budget.
                     "tpm": string("For a Windows source.", TPMChoice.allCases.map(\.rawValue)),
+                    "wait_seconds": waitSeconds,
                 ], required: ["name"]),
-            annotations: annotations(readOnly: false)),
+            annotations: annotations(readOnly: false), supportsTasks: true),
         MCPTool(
             name: "vm_rename", title: "Rename a virtual machine",
             description: """
@@ -722,13 +726,15 @@ extension VirtualMachineToolbox {
             inputSchema: object(
                 commandProperties.merging([
                     "source": string("The machine to clone; default the template for agents."),
+                    "image": string("Instead of source, an arm64 Linux container image such as python:3.12-slim."),
                     "snapshot": string("A snapshot of it to clone instead."),
                     "copy_in": copies, "copy_out": copiesOut, "queue": queue, "wait_seconds": waitSeconds,
                     "workspace": object(
                         [
                             "host_path": string("A folder on this Mac, a git work tree's top or any other."),
                             "guest_path": string(
-                                "Where it goes in the guest; default the account's home and the folder's name."),
+                                "Where it goes in the guest; default the account's home, or the folder a container image names, "
+                                    + "and the folder's name."),
                             "diff_path": string(
                                 "Where the patch goes on this Mac; default "
                                     + "~/Library/Application Support/OSMates/Workspaces."),

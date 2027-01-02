@@ -100,6 +100,16 @@ import Testing
         #expect(AuditDetail.clone(CloneRequest(source: "mac", name: "copy"))["keepsIdentifier"] == nil)
     }
 
+    @Test func recordsTheContainerImageOfACloneAndARun() throws {
+        let image = try RegistryReference(parsing: "python")
+        let clone = AuditDetail.clone(CloneRequest(source: nil, name: "py", containerImage: image))
+        let run = AuditDetail.run(
+            RunRequest(source: nil, process: GuestProcessRequest(["true"]), containerImage: image))
+
+        #expect(clone["containerImage"] == "docker.io/library/python:latest")
+        #expect(run["containerImage"] == "docker.io/library/python:latest")
+    }
+
     // A step forced past a disk that may stall Windows is in the trail (ADR-0053).
     @Test func recordsAForcedCloneAndSnapshot() {
         #expect(AuditDetail.clone(CloneRequest(source: "win", name: "copy", force: true))["force"] == true)

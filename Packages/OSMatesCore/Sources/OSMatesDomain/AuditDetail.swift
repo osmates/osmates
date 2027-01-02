@@ -155,6 +155,9 @@ public enum AuditDetail {
         if let source = request.source {
             detail["source"] = AuditValue(source)
         }
+        if let image = request.containerImage {
+            detail["containerImage"] = AuditValue(ContainerTemplate.location(of: image))
+        }
         if let snapshot = request.snapshot {
             detail["snapshot"] = AuditValue(snapshot)
         }
@@ -199,6 +202,9 @@ public enum AuditDetail {
         var detail: Detail = ["process": .object(exec(request.process))]
         if let source = request.source {
             detail["source"] = AuditValue(source)
+        }
+        if let image = request.containerImage {
+            detail["containerImage"] = AuditValue(ContainerTemplate.location(of: image))
         }
         if let snapshot = request.snapshot {
             detail["snapshot"] = AuditValue(snapshot)

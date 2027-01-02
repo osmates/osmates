@@ -206,7 +206,7 @@ fn failure(params: &WriteParams, action: &str, error: std::io::Error) -> RpcErro
 fn create(params: &WriteParams) -> Result<File, RpcError> {
     let owner = match &params.owner {
         Some(name) => Some(
-            Account::named(name)
+            Account::requested(name)
                 .map_err(|error| RpcError::system("cannot read the account database", &error))?
                 .ok_or_else(|| RpcError::invalid_params(format!("there is no user \"{name}\"")))?,
         ),

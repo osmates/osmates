@@ -8,6 +8,7 @@ pub mod clipboard;
 
 use crate::clipboard_formats::{self, DibLayout};
 use crate::clipboard_limits::{MAX_PIXELS, MAX_STAGE};
+use crate::dhcp_wire::{self, Ask, Kind};
 use crate::display_wire;
 use crate::dns_wire::{self, Refusal, Transport};
 use crate::gitignore::{self, Matcher, Rules};
@@ -21,7 +22,7 @@ use crate::protocol::{self, MAX_MESSAGE};
 
 pub type Target = fn(&[u8]);
 
-pub const TARGETS: [(&str, Target); 11] = [
+pub const TARGETS: [(&str, Target); 12] = [
     ("agent_frame", frame),
     ("agent_helper_wire", helper_wire),
     ("agent_gitignore", gitignore),
@@ -30,6 +31,7 @@ pub const TARGETS: [(&str, Target); 11] = [
     ("agent_atspi_replies", atspi::replies),
     ("agent_input", input),
     ("agent_dns", dns),
+    ("agent_dhcp", dhcp),
     ("agent_display_layout", display_layout),
     ("agent_clipboard_files", clipboard::lists),
     ("agent_clipboard_png", clipboard::png),
@@ -611,6 +613,54 @@ pub fn dns(data: &[u8]) {
     }
 }
 
+const DHCP_EXCHANGE: u32 = 0x0102_0304;
+const DHCP_CARD: [u8; 6] = [0x52, 0x54, 0, 1, 2, 3];
+
+// An answer on a container machine's network, made one to the guest's exchange and card, which a server can't miss.
+// What it gives the guest is a host's address, times within the lease and a domain that adds no line to resolv.conf
+// (ADR-0303).
+pub fn dhcp(data: &[u8]) {
+    let mut bytes = data.to_vec();
+    if let Some(header) = bytes.get_mut(..240) {
+        header[..3].copy_from_slice(&[2, 1, 6]);
+        header[4..8].copy_from_slice(&DHCP_EXCHANGE.to_be_bytes());
+        header[28..34].copy_from_slice(&DHCP_CARD);
+        header[236..].copy_from_slice(&[99, 130, 83, 99]);
+    }
+    let Some(reply) = dhcp_wire::reply(&bytes, DHCP_EXCHANGE, DHCP_CARD) else {
+        return;
+    };
+    if reply.kind != Kind::Nak {
+        let unusable = reply.address.is_unspecified()
+            || reply.address.is_loopback()
+            || reply.address.is_multicast()
+            || reply.address.is_broadcast();
+        assert!(!unusable, "the address is a host's");
+    }
+    assert!(reply.name_servers.len() <= 3, "at most 3 name servers");
+    if let Some(domain) = &reply.domain {
+        assert!(
+            !domain.contains(|sign: char| sign.is_whitespace() || sign.is_control()),
+            "a domain is one word"
+        );
+    }
+    if let Some(times) = reply.times() {
+        assert!(
+            0 < times.lease && times.renew <= times.rebind && times.rebind <= times.lease,
+            "times in their order within the lease"
+        );
+    }
+}
+
+fn dhcp_seed(options: &[u8]) -> Vec<u8> {
+    let mut bytes = dhcp_wire::message(DHCP_EXCHANGE, DHCP_CARD, Ask::Discover);
+    bytes.truncate(240);
+    bytes[0] = 2;
+    bytes[16..20].copy_from_slice(&[192, 168, 64, 7]);
+    bytes.extend_from_slice(options);
+    bytes
+}
+
 fn dns_seed(size: u8, query: &[u8], frames: &[Vec<u8>]) -> Vec<u8> {
     let mut bytes = vec![size];
     bytes.extend_from_slice(&(query.len() as u16).to_be_bytes());
@@ -1114,6 +1164,25 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
             label.to_string(),
             dns_seed(size, &query, &frames),
         ));
+    }
+    for (label, options) in [
+        (
+            "ack",
+            &[
+                53, 1, 5, 54, 4, 192, 168, 64, 1, 1, 4, 255, 255, 255, 0, 3, 4, 192, 168, 64, 1, 6,
+                4, 192, 168, 64, 1, 15, 3, b'l', b'a', b'n', 51, 4, 0, 0, 14, 16, 58, 4, 0, 0, 7,
+                8, 59, 4, 0, 0, 12, 78, 255,
+            ][..],
+        ),
+        ("nak", &[53, 1, 6, 255]),
+        ("one-second", &[53, 1, 2, 0, 0, 51, 4, 0, 0, 0, 1, 255]),
+        ("cut-short", &[53, 1, 5, 51, 200, 0]),
+        (
+            "domain-with-a-line",
+            &[53, 1, 5, 15, 3, b'a', b'\n', b'b', 255],
+        ),
+    ] {
+        seeds.push(("agent_dhcp", label.to_string(), dhcp_seed(options)));
     }
     seeds
 }

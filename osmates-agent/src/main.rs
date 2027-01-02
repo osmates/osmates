@@ -25,10 +25,14 @@ mod host;
 mod identity;
 mod info;
 #[cfg(target_os = "linux")]
+mod init;
+#[cfg(target_os = "linux")]
 mod input;
 #[cfg(any(windows, test))]
 mod install;
 mod keyboard;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod layers;
 #[cfg(target_os = "macos")]
 mod library;
 #[cfg(unix)]
@@ -71,7 +75,8 @@ use std::process::ExitCode;
 use osmates_agent::{gitignore, protocol};
 
 // Without an argument it serves on vsock; `workspace changes <root>` lists a workspace's changes for the host
-// (ADR-0082), and `host` asks OSMates for the machine's snapshots, reverts and restarts (ADR-0131). In Linux, `rosetta`
+// (ADR-0082), and `host` asks OSMates for the machine's snapshots, reverts and restarts (ADR-0131). In Linux, `init` is
+// the first process of a container machine (ADR-0303), `rosetta`
 // registers Rosetta once for the boot unit (ADR-0134), and the agent runs `session x11|wayland` as the user at the
 // screen to read the accessibility tree over AT-SPI (ADR-0146), `session clipboard x11|wayland` for the clipboard
 // (ADR-0290), `session capture <interval>` to send the X server's
@@ -91,6 +96,8 @@ fn main() -> ExitCode {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match mode(&arguments) {
         Some(Mode::Serve) => serve(),
+        #[cfg(target_os = "linux")]
+        Some(Mode::Init) => init::run(),
         #[cfg(target_os = "linux")]
         Some(Mode::Rosetta) => rosetta::run(),
         #[cfg(target_os = "linux")]
@@ -146,6 +153,8 @@ fn main() -> ExitCode {
 enum Mode<'a> {
     Serve,
     #[cfg(target_os = "linux")]
+    Init,
+    #[cfg(target_os = "linux")]
     Rosetta,
     #[cfg(target_os = "linux")]
     Session {
@@ -182,6 +191,8 @@ enum Mode<'a> {
 fn mode<'a>(arguments: &'a [&'a str]) -> Option<Mode<'a>> {
     match arguments {
         [] => Some(Mode::Serve),
+        #[cfg(target_os = "linux")]
+        ["init"] => Some(Mode::Init),
         #[cfg(target_os = "linux")]
         ["rosetta"] => Some(Mode::Rosetta),
         #[cfg(target_os = "linux")]
@@ -220,7 +231,7 @@ fn mode<'a>(arguments: &'a [&'a str]) -> Option<Mode<'a>> {
 #[cfg(target_os = "macos")]
 const USAGE: &str = "osmates-agent [setup | session [trusted | locale [--set]] | archive ... | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
 #[cfg(all(unix, not(target_os = "macos")))]
-const USAGE: &str = "osmates-agent [rosetta | session <x11 | wayland | clipboard <x11 | wayland> | capture <interval> | screencast <interval> | display ...> | capture console <interval> | archive ... | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
+const USAGE: &str = "osmates-agent [init | rosetta | session <x11 | wayland | clipboard <x11 | wayland> | capture <interval> | screencast <interval> | display ...> | capture console <interval> | archive ... | host <status | list | snapshot | revert | restart> | workspace changes <root>]";
 
 #[cfg(unix)]
 fn serve() -> ExitCode {

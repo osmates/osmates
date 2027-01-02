@@ -476,7 +476,13 @@ extension AgentGate: VirtualMachineService {
     public func cloneMachine(_ request: CloneRequest) async throws -> MachineDetails {
         var request = try agents(request)
         let name: String
-        if let named = request.source {
+        if let image = request.containerImage {
+            guard let template = try await containerTemplate(image, source: request.source) else {
+                throw ServiceError.noContainerTemplate(ContainerTemplate.location(of: image))
+            }
+            name = template.name
+            request.containerImage = nil
+        } else if let named = request.source {
             name = named
         } else {
             name = try await supervisor.agentTemplate().name
@@ -500,8 +506,9 @@ extension AgentGate: VirtualMachineService {
     // An agent's clone is never wider than its source (ADR-0086 decision 13), as a job or at once, and an agent
     // sandbox never wider than the network the preset gives it (ADR-0082 point 12).
     private func refuseWiderEgress(_ clone: CloneRequest) async throws {
-        guard let egress = clone.egress, let name = clone.source else { return }
-        let source = try await supervisor.egressPolicy(of: name)
+        guard let egress = clone.egress else { return }
+        // Without a source it is a container image's template still to be made, whose network is open.
+        let source = if let name = clone.source { try await supervisor.egressPolicy(of: name) } else { EgressPolicy.open }
         let widest = clone.preset.map { $0.egress(from: source).policy } ?? source
         guard !EgressEdit.replace(egress).narrows(widest) else { return }
         throw Self.personOnly("Cloning a machine with wider network access than its source's")
@@ -525,6 +532,7 @@ extension AgentGate: VirtualMachineService {
             request.boundToSession = false
         }
         request.creator = session.client.key
+        if request.containerImage != nil { request.preset = .agentSandbox }
         request.agentTerms = try Self.terms(request.agentTerms, isEphemeral: request.isEphemeral)
         request.shares = []
         request.clipboard = .off
@@ -723,6 +731,20 @@ extension AgentGate: JobService {
     // A run or a clone that names no machine takes the template for agents, which only the person makes (ADR-0162).
     private func namingAgentTemplate(_ request: JobRequest) async throws -> JobRequest {
         switch request {
+        // An image whose template the library has clones it like any other template, and one without is asked about as a
+        // new machine (ADR-0303).
+        case .cloneMachine(var clone) where clone.containerImage != nil:
+            guard let template = try await containerTemplate(clone.containerImage, source: clone.source) else {
+                return request
+            }
+            (clone.source, clone.containerImage) = (template.name, nil)
+            return .cloneMachine(clone)
+        case .run(var run) where run.containerImage != nil:
+            guard let template = try await containerTemplate(run.containerImage, source: run.source) else {
+                return request
+            }
+            (run.source, run.containerImage) = (template.name, nil)
+            return .run(run)
         case .cloneMachine(var clone) where clone.source == nil:
             clone.source = try await supervisor.agentTemplate().name
             return .cloneMachine(clone)
@@ -732,6 +754,12 @@ extension AgentGate: JobService {
         default:
             return request
         }
+    }
+
+    private func containerTemplate(_ image: RegistryReference?, source: String?) async throws -> MachineConfiguration? {
+        guard let image else { return nil }
+        guard source == nil else { throw ServiceError.sourceAndContainerImage }
+        return ContainerTemplate.newest(of: image, in: try await supervisor.library.machines())
     }
 
     // The machines a job names, which the rules look at.
@@ -778,6 +806,7 @@ extension AgentGate: JobService {
                 run.workspace = workspace
             }
             run.diffOutput = try run.diffOutput.map(resolved)
+            if run.containerImage != nil { run.preset = .agentSandbox }
             return .run(run)
         case .workspacePush(let machine, var workspace, let replace):
             workspace.folder = try resolved(workspace.folder)

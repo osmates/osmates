@@ -75,6 +75,7 @@ import Testing
             "sessionSnapshotChanged", "agentSandbox", "noSuchCredential", "credentialExists", "invalidCredential",
             "credentialNotGranted", "credentialNeedsAllowlist", "credentialHostNotAllowed", "openAccessWithCredentials",
             "credentialsStillGranted", "machineIsTemplate", "notATemplate", "noAgentTemplate",
+            "noContainerTemplate", "sourceAndContainerImage",
             "secureBootNeedsSignedLoader", "identifierNotKept", "accountFileRefused", "nothingToStartFrom",
             "machineExists", "invalidMachineName", "ambiguousMachine", "tpmChoiceRequired", "recoveryKeyRefused",
         ]
@@ -208,8 +209,8 @@ import Testing
                     switch problem {
                     case .tooManyRequests, .unreachable: .temporary
                     case .registryFailed(_, let status, _): status >= 500 ? .temporary : .failed
-                    case .unauthorized, .denied, .notFound, .insecure, .notAMachineImage, .tooLarge, .unsigned,
-                        .badSignature:
+                    case .unauthorized, .denied, .notFound, .insecure, .notAMachineImage, .notAContainerImage,
+                        .tooLarge, .unsigned, .badSignature:
                         .wrongInput
                     case .blobMissing, .digestMismatch: .failed
                     }

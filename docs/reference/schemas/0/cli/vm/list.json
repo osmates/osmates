@@ -124,6 +124,26 @@
       ],
       "type": "object"
     },
+    "ContainerDefaults": {
+      "properties": {
+        "environment": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment"
+      ],
+      "type": "object"
+    },
     "ControlSummary": {
       "properties": {
         "holder": {
@@ -882,6 +902,9 @@
         },
         "build": {
           "type": "string"
+        },
+        "container": {
+          "$ref": "#/$defs/ContainerDefaults"
         },
         "digest": {
           "type": "string"
@@ -2036,6 +2059,9 @@
         "clipboard": {
           "$ref": "#/$defs/ClipboardSharing"
         },
+        "containerImage": {
+          "$ref": "#/$defs/RegistryReference"
+        },
         "cpuCount": {
           "type": "integer"
         },
@@ -2462,6 +2488,10 @@
       ],
       "type": "string"
     },
+    "OCIDigest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
     "PartitionGrowth": {
       "properties": {
         "diskSize": {
@@ -2659,6 +2689,27 @@
         "trajectory"
       ],
       "type": "string"
+    },
+    "RegistryReference": {
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/OCIDigest"
+        },
+        "registry": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "registry",
+        "repository"
+      ],
+      "type": "object"
     },
     "RestoreImage": {
       "properties": {

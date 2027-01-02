@@ -1794,12 +1794,49 @@ extension VirtualMachineToolbox {
         return machines.first { $0.id.description == machine || $0.name == machine }
     }
 
-    func cloneMachine(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
+    private static func cloneRequest(_ arguments: [String: JSONValue], source: String?) throws -> CloneRequest {
         var preset: MachinePreset?
         if let name = arguments["preset"]?.stringValue {
             guard let named = MachinePreset(rawValue: name) else { throw ToolError("\(name) is not a preset.") }
             preset = named
         }
+        var request = CloneRequest(
+            source: source, snapshot: arguments["snapshot"]?.stringValue,
+            name: try string(arguments, "name"), isEphemeral: arguments["ephemeral"]?.boolValue ?? false,
+            boundToSession: arguments["bind_to_session"]?.boolValue ?? false, clipboard: .off, preset: preset,
+            keepsIdentifier: arguments["keep_identifier"]?.boolValue ?? false,
+            force: arguments["force"]?.boolValue ?? false, agentTerms: try terms(arguments),
+            containerImage: try containerImage(arguments))
+        if let text = arguments["tpm"]?.stringValue {
+            guard let choice = TPMChoice(rawValue: text) else { throw ToolError("tpm is copy or replace.") }
+            request.tpm = choice
+        }
+        request.name = MachineName.normalized(request.name)
+        try MachineName.validate(request.name)
+        return request
+    }
+
+    // The source's rules, or a sandbox's, under a narrower mode; osmatesd refuses a wider one (ADR-0086).
+    private static func narrowed(
+        _ arguments: [String: JSONValue], preset: MachinePreset?, source: EgressPolicy
+    ) throws -> EgressPolicy? {
+        guard let text = arguments["egress_mode"]?.stringValue else { return nil }
+        guard let mode = EgressMode(rawValue: text), mode != .open else {
+            throw ToolError("egress_mode is allowlist or blocked.")
+        }
+        return EgressPolicy(mode: mode, rules: preset.map { $0.egress(from: source).policy.rules } ?? source.rules)
+    }
+
+    // An image's clone is a job, which makes its template first when there is none (ADR-0303).
+    func cloneImage(_ arguments: [String: JSONValue]) throws -> JobRequest {
+        guard arguments["snapshot"] == nil else { throw ToolError("snapshot goes with a source.") }
+        var request = try Self.cloneRequest(arguments, source: nil)
+        request.preset = .agentSandbox
+        request.egress = try Self.narrowed(arguments, preset: request.preset, source: .open)
+        return .cloneMachine(request)
+    }
+
+    func cloneMachine(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
         // Without a source, the template for agents; osmatesd refuses the clone when there is none (ADR-0162).
         var sourceName = arguments["source"]?.stringValue
         if sourceName == nil {
@@ -1807,18 +1844,7 @@ extension VirtualMachineToolbox {
             let machines = try await service.library().machines.compactMap(\.configuration)
             sourceName = AgentTemplate.newest(in: machines)?.name
         }
-        var request = CloneRequest(
-            source: sourceName, snapshot: arguments["snapshot"]?.stringValue,
-            name: try Self.string(arguments, "name"), isEphemeral: arguments["ephemeral"]?.boolValue ?? false,
-            boundToSession: arguments["bind_to_session"]?.boolValue ?? false, clipboard: .off, preset: preset,
-            keepsIdentifier: arguments["keep_identifier"]?.boolValue ?? false,
-            force: arguments["force"]?.boolValue ?? false, agentTerms: try Self.terms(arguments))
-        if let text = arguments["tpm"]?.stringValue {
-            guard let choice = TPMChoice(rawValue: text) else { throw ToolError("tpm is copy or replace.") }
-            request.tpm = choice
-        }
-        request.name = MachineName.normalized(request.name)
-        try MachineName.validate(request.name)
+        var request = try Self.cloneRequest(arguments, source: sourceName)
         var source: MachineDetails?
         if let sourceName {
             source = await configuration(of: sourceName)
@@ -1827,14 +1853,7 @@ extension VirtualMachineToolbox {
         }
         let forwards = source?.forwards
         let sourceEgress = source?.egress ?? .open
-        // The source's rules, or a sandbox's, under a narrower mode; osmatesd refuses a wider one (ADR-0086).
-        if let text = arguments["egress_mode"]?.stringValue {
-            guard let mode = EgressMode(rawValue: text), mode != .open else {
-                throw ToolError("egress_mode is allowlist or blocked.")
-            }
-            let rules = preset.map { $0.egress(from: sourceEgress).policy.rules } ?? sourceEgress.rules
-            request.egress = EgressPolicy(mode: mode, rules: rules)
-        }
+        request.egress = try Self.narrowed(arguments, preset: request.preset, source: sourceEgress)
         let clone = try await service.cloneMachine(request)
         let from = clone.origin?.name ?? sourceName ?? AgentTemplate.spoken
         var notes: [String] = []

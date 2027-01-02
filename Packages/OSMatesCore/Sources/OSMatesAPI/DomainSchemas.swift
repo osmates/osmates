@@ -54,6 +54,11 @@ extension AccountTeamID: SchemaDescribed {
     public static var schemaPlaceholder: AccountTeamID { known(AccountTeamID("team_00000000000000000000000000")) }
 }
 
+extension OCIDigest: SchemaDescribed {
+    public static func schema(in types: TypeSchema) -> JSONSchema { .string(pattern: TeamMacReport.Pattern.digest) }
+    public static var schemaPlaceholder: OCIDigest { OCIDigest.of(Data()) }
+}
+
 extension FrameID: SchemaDescribed {
     public static func schema(in types: TypeSchema) -> JSONSchema { .string }
     public static var schemaPlaceholder: FrameID { FrameID(epoch: DisplayEpoch(rawValue: 0), number: 0) }

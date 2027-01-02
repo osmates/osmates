@@ -23,6 +23,8 @@ public struct FileMachineStore: MachineStore {
     // The folder with a folder for each of `WindowsDriver.all` and WinFsp's, and virtio-win's license.
     public let windowsDrivers: URL?
     public let androidBootloader: URL?
+    // The archive of an empty ext4 file system that container machines start from (ADR-0303).
+    public let containerDisk: URL?
     // Where deleted machines, snapshots and disks go, in each library (ADR-0053, ADR-0159).
     public let trash: LibraryTrash
     let volume: @Sendable (URL) throws -> LibraryVolume
@@ -38,6 +40,7 @@ public struct FileMachineStore: MachineStore {
     public init(
         library: URL = Self.defaultLibrary, sshConfiguration: URL, guestAgent: URL? = nil,
         windowsGuestAgent: URL? = nil, windowsDrivers: URL? = nil, androidBootloader: URL? = nil,
+        containerDisk: URL? = nil,
         volume: @escaping @Sendable (URL) throws -> LibraryVolume = Self.volume(holding:),
         volumes: any HostVolumes = SystemVolumes(),
         backsUpMachines: @escaping @Sendable () -> Bool = { false },
@@ -48,6 +51,7 @@ public struct FileMachineStore: MachineStore {
         self.windowsGuestAgent = windowsGuestAgent
         self.windowsDrivers = windowsDrivers
         self.androidBootloader = androidBootloader
+        self.containerDisk = containerDisk
         self.sshConfiguration = sshConfiguration
         self.volume = volume
         self.backsUpMachines = backsUpMachines
@@ -473,6 +477,37 @@ public struct FileMachineStore: MachineStore {
         return staging
     }
 
+    public func stageContainer(_ configuration: MachineConfiguration, layers: ContainerLayerList) async throws
+        -> MachineBundle
+    {
+        let staging = try prepareStaging(for: configuration)
+        let files = FileManager.default
+        do {
+            guard let containerDisk else {
+                throw StorageError.readFailed("disk.tar.gz", "this build of OSMates has no disk for containers")
+            }
+            try? trash.discard(staging.rootDisk)
+            let empty = staging.url.appending(path: "disk.raw")
+            try? files.removeItem(at: empty)
+            _ = try await Tool.run(
+                tools.bsdtar, ["-x", "-f", containerDisk.path, "-C", staging.url.path, empty.lastPathComponent])
+            try files.moveItem(at: empty, to: staging.rootDisk)
+            try files.createDirectory(at: staging.layers, withIntermediateDirectories: true)
+            let named = Set(layers.entries.flatMap { [$0.file, "\($0.file).download"] })
+            for left in try files.contentsOfDirectory(atPath: staging.layers.path) where !named.contains(left) {
+                try files.removeItem(at: staging.layers.appending(path: left))
+            }
+            try JSONEncoder.sorted().encode(layers).write(
+                to: staging.layers.appending(path: ContainerLayerList.fileName), options: .atomic)
+            try configuration.encoded().write(to: staging.configuration, options: .atomic)
+        } catch {
+            abandon(staging, written: [staging.rootDisk, staging.configuration])
+            if let error = error as? StorageError { throw error }
+            throw StorageError.writeFailed(staging.url.path, error.localizedDescription)
+        }
+        return staging
+    }
+
     public func stagedConfiguration(of id: VirtualMachineID) async throws -> MachineConfiguration {
         let file = stagingBundle(for: id).configuration
         do {
@@ -849,7 +884,7 @@ public struct FileMachineStore: MachineStore {
         discard(
             [
                 bundle.installationMedia, bundle.answerFile, bundle.restoreImage, bundle.creationRecord,
-                bundle.workerLock, bundle.passwordHash,
+                bundle.workerLock, bundle.passwordHash, bundle.layers,
             ],
             of: bundle)
     }

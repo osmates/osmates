@@ -176,6 +176,7 @@ public protocol ConfiguredMachine {
     var credentials: [CredentialGrant]? { get }
     var templateSince: Date? { get }
     var macOS: MacOSRecord? { get }
+    var pulledFrom: PulledImage? { get }
     var appLaunchers: Bool? { get }
     var macPrinter: Bool? { get }
 }
@@ -195,7 +196,7 @@ extension ConfiguredMachine {
     }
 
     public var takesSecureBoot: Bool {
-        operatingSystem == .linux && engine.has(.secureBoot, for: operatingSystem)
+        operatingSystem == .linux && !isContainer && engine.has(.secureBoot, for: operatingSystem)
     }
 
     // Linux on either engine and Windows on the OSMates engine, with a display (ADR-0193).
@@ -307,6 +308,9 @@ extension ConfiguredMachine {
     public var egressPolicy: EgressPolicy {
         egress ?? .open
     }
+
+    // Made from a container image, whose files it runs on under OSMates' own kernel (ADR-0303).
+    public var isContainer: Bool { source?.container != nil }
 
     // Imported or installed by hand: no seed, whose cloud-init would change the person's system (ADR-0147, ADR-0204).
     public var takesAgentFromDisc: Bool {

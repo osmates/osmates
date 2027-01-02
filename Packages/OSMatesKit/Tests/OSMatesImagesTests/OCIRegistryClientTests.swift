@@ -56,6 +56,55 @@ import Testing
         #expect(methods.contains("PUT /v2/acme/base/manifests/1.0"))
     }
 
+    static func descriptor(_ blob: Data) -> OCIDescriptor {
+        OCIDescriptor(
+            mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", digest: OCIDigest.of(blob),
+            size: UInt64(blob.count))
+    }
+
+    func withFolder(_ body: (URL) async throws -> Void) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-blobs-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await body(folder)
+    }
+
+    @Test func downloadsALayerWithATokenFromTheHostItMovedTo() async throws {
+        let login = RegistryCredential(username: "ada", secret: "s3cret")
+        let fake = FakeOCIRegistry(access: .bearer(user: "ada", password: "s3cret"))
+        let storage = FakeOCIRegistry()
+        let layer = Data("a layer".utf8)
+        try await repository(fake, login).upload(layer, digest: OCIDigest.of(layer))
+        try await repository(storage).upload(layer, digest: OCIDigest.of(layer))
+        fake.redirectBlobs(to: storage.host)
+        try await withFolder { folder in
+            let file = folder.appending(path: "layer")
+            try await repository(fake, login).download(Self.descriptor(layer), to: file) { _ in }
+            #expect(try Data(contentsOf: file) == layer)
+        }
+        let sent = storage.requests.filter { $0.method == "GET" }
+        #expect(!sent.isEmpty && sent.allSatisfy { $0.authorization == nil })
+    }
+
+    @Test func aLayerThatIsNotItsDigestsIsDeleted() async throws {
+        let fake = FakeOCIRegistry()
+        let layer = Data("a layer".utf8)
+        try await repository(fake).upload(layer, digest: OCIDigest.of(layer))
+        fake.corrupt(OCIDigest.of(layer))
+        try await withFolder { folder in
+            let file = folder.appending(path: "layer")
+            await #expect(
+                throws: ServiceError.imageTransfer(
+                    .digestMismatch(
+                        reference: fake.reference("acme/base").description, digest: OCIDigest.of(layer).description))
+            ) {
+                try await repository(fake).download(Self.descriptor(layer), to: file) { _ in }
+            }
+            let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            #expect(left.isEmpty)
+        }
+    }
+
     @Test func aMissingManifestOrBlobSaysWhich() async throws {
         let fake = FakeOCIRegistry()
         let registry = repository(fake)

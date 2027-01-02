@@ -1,0 +1,32 @@
+{
+  "name": "Linux",
+  "supplier": "Organization: TablePro",
+  "version": "6.18.71",
+  "homepage": "https://www.kernel.org",
+  "source": {
+    "url": "https://github.com/osmates/linux/releases/download/v6.18.71-1/Image",
+    "sha256": "779f1401680208dc7372ecf9c0e480b7b894a65c6a12204d041b9b10d88676e1"
+  },
+  "sourceArchive": {
+    "name": "linux-6.18.71-osmates-source.tar",
+    "url": "https://github.com/osmates/linux/releases/download/v6.18.71-1/linux-6.18.71-osmates-source.tar",
+    "sha256": "a6259df40552935ad7ec75e1de081f753f4c5c65364adfafc706a1a424e24360"
+  },
+  "files": {
+    "COPYING": "fb5a425bd3b3cd6071a3a9aff9909a859e7c1158d54d32e07658398cd67eb6a0",
+    "GPL-2.0": "8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa",
+    "Linux-syscall-note": "8e378ab93586eb55135d3bc119cce787f7324f48394777d00c34fa3d0be3303f"
+  },
+  "purl": "pkg:github/osmates/linux",
+  "license": "GPL-2.0-only",
+  "licenseComments": "The kernel a container machine starts with, kernel.org's release unchanged, which https://github.com/osmates/linux configures and builds. The kernel as a whole is under GPL-2.0-only with the syscall note, which says that programs that use it through system calls are not derived from it: COPYING, GPL-2.0 and Linux-syscall-note, unchanged. Files of it offered under a choice are taken under the GPL. It is a file of its own that runs in the guest and that nothing of OSMates links; its source, kernel.org's archive with its configuration and build scripts, is beside each release.",
+  "copyright": "Copyright (C) 1991-2026 Linus Torvalds and the other holders its sources name",
+  "notices": [
+    "COPYING",
+    "GPL-2.0",
+    "Linux-syscall-note"
+  ],
+  "usage": [
+    "inOSMates"
+  ]
+}

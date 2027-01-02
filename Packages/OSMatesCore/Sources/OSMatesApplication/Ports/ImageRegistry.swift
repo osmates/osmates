@@ -12,6 +12,9 @@ public protocol ImageRegistry: Sendable {
     func manifest(_ reference: String, limit: Int) async throws -> FetchedManifest
     // Exactly `size` bytes, or it throws; the caller checks their digest.
     func blob(_ digest: OCIDigest, size: UInt64) async throws -> Data
+    // `file` appears once its bytes are the digest's, and one already there is kept. Until then a part beside it is what
+    // the next attempt goes on from; `progress` hears the bytes it has.
+    func download(_ blob: OCIDescriptor, to file: URL, progress: @escaping @Sendable (UInt64) -> Void) async throws
     // The repository's tags in the registry's order, at most `limit` (ADR-0197).
     func tags(limit: Int) async throws -> [String]
     // The manifests that name `digest` as their subject with `artifactType`: the referrers API, or its tag schema on a

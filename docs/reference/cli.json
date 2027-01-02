@@ -1506,6 +1506,26 @@
                 "valueName": "host-name"
               },
               {
+                "abstract": "A container image to make the machine from, for arm64 Linux; give the clone's name alone.",
+                "discussion": "The first clone of an image downloads it and makes a template of it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "image"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "image"
+                },
+                "shouldDisplay": true,
+                "valueName": "reference"
+              },
+              {
                 "abstract": "A snapshot of the source to clone instead of its current state.",
                 "completionKind": {
                   "customAsync": {}
@@ -1749,7 +1769,7 @@
               }
             ],
             "commandName": "clone",
-            "discussion": "The clone gets a new name, MAC address and identity. A running source is cloned as it is now, and keeps running.\n\nWith the name alone, the clone is of the template for agents. The first clone that needs the template makes it, a minute or two more.\n\n--ephemeral and --owner-pid together make a machine for the life of a shell. The clone gets none of the source's port forwards.\n\n--preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start it, then run `osmates workspace push`. Its stop takes the workspace's diff.\n\nA clone of a Windows machine names what it gets of the source's TPM with --tpm.\n\nClones, templates and sandboxes: https://osmates.com/docs/clone\n\nExamples:\n$ osmates vm clone dev \"Dev Test\"\n$ osmates vm clone win win-test --tpm copy\n$ osmates vm clone dev scratch --ephemeral --owner-pid $$\n$ osmates vm clone dev sandbox --preset agent-sandbox",
+            "discussion": "The clone gets a new name, MAC address and identity. A running source is cloned as it is now, and keeps running.\n\nWith the name alone, the clone is of the template for agents. The first clone that needs the template makes it, a minute or two more.\n\n--ephemeral and --owner-pid together make a machine for the life of a shell. The clone gets none of the source's port forwards.\n\n--preset agent-sandbox makes an ephemeral clone for an agent to work in, on a copy of a folder. Start it, then run `osmates workspace push`. Its stop takes the workspace's diff.\n\nA clone of a Windows machine names what it gets of the source's TPM with --tpm.\n\nClones, templates and sandboxes: https://osmates.com/docs/clone\n\nExamples:\n$ osmates vm clone dev \"Dev Test\"\n$ osmates vm clone win win-test --tpm copy\n$ osmates vm clone dev scratch --ephemeral --owner-pid $$\n$ osmates vm clone dev sandbox --preset agent-sandbox\n$ osmates vm clone py --image python:3.12-slim --preset agent-sandbox",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",
@@ -7775,6 +7795,26 @@
             "valueName": "machine"
           },
           {
+            "abstract": "A container image to run on instead of a machine, for arm64 Linux.",
+            "discussion": "A name without a registry is Docker Hub's. `osmates template list` lists those it has.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "option",
+            "names": [
+              {
+                "kind": "long",
+                "name": "image"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "image"
+            },
+            "shouldDisplay": true,
+            "valueName": "reference"
+          },
+          {
             "abstract": "A snapshot of the machine to clone instead of its current state.",
             "completionKind": {
               "customAsync": {}
@@ -8032,7 +8072,7 @@
           }
         ],
         "commandName": "run",
-        "discussion": "Clones the machine, starts the clone, copies --copy-in files in and runs the program. Then it copies --copy-out files out and deletes the clone, whatever happened. The source doesn't change.\n\nThe output streams here as it comes. The command exits with the program's status, 124 when it ran out of time, 125 when the run failed, or 128 plus the signal that ended it.\n\nControl-C stops the program and deletes the clone. A clone a person took control of stays until they give it back.\n\nThrowaway clones and the template for agents: https://osmates.com/docs/clone\n\nExamples:\n$ osmates run -- uname -a\n$ osmates run dev --copy-in ./tests:/tmp/tests -- sh /tmp/tests/run.sh\n$ osmates run dev --workspace . -- make test",
+        "discussion": "Clones the machine, starts the clone, copies --copy-in files in and runs the program. Then it copies --copy-out files out and deletes the clone, whatever happened. The source doesn't change.\n\nThe output streams here as it comes. The command exits with the program's status, 124 when it ran out of time, 125 when the run failed, or 128 plus the signal that ended it.\n\nControl-C stops the program and deletes the clone. A clone a person took control of stays until they give it back.\n\n--image takes a container image, such as python:3.12-slim, and runs the program in a machine of its own on the image's files. The first run of an image downloads it, with the login `docker login` kept for its registry, and makes a template of it.\n\nThrowaway clones and the template for agents: https://osmates.com/docs/clone\n\nExamples:\n$ osmates run -- uname -a\n$ osmates run dev --copy-in ./tests:/tmp/tests -- sh /tmp/tests/run.sh\n$ osmates run dev --workspace . -- make test\n$ osmates run --image python:3.12-slim -- python3 -c 'print(6 * 7)'",
         "shouldDisplay": true,
         "superCommands": [
           "osmates"
@@ -8937,7 +8977,7 @@
               }
             ],
             "commandName": "push",
-            "discussion": "A git work tree's top goes in with its tracked files and the untracked ones no rule ignores, with its submodules, and a .git of its objects, refs, index, hooks and a configuration OSMates writes, without credentials or the Mac's settings. Any other folder goes in whole. The Mac's git runs with no fsmonitor and reads only. A folder that is, holds or is inside a share a machine can write is refused, as are the folders OSMates keeps. The guest path is the account's home and the folder's name unless --to names another, which must not exist or be an empty folder. A machine has one workspace; --replace forgets the one it had, whose copy stays in the guest.",
+            "discussion": "A git work tree's top goes in with its tracked files and the untracked ones no rule ignores, with its submodules, and a .git of its objects, refs, index, hooks and a configuration OSMates writes, without credentials or the Mac's settings. Any other folder goes in whole. The Mac's git runs with no fsmonitor and reads only. A folder that is, holds or is inside a share a machine can write is refused, as are the folders OSMates keeps. The guest path is the account's home, or the folder a container image names, and the folder's name unless --to names another, which must not exist or be an empty folder. A machine has one workspace; --replace forgets the one it had, whose copy stays in the guest.",
             "shouldDisplay": true,
             "superCommands": [
               "osmates",

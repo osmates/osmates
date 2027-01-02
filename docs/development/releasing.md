@@ -32,6 +32,7 @@ OSMates before the release; the component's `README.md` in [`ThirdParty`](../../
 | virtio-win | [Security advisories](https://github.com/virtio-win/kvm-guest-drivers-windows/security/advisories) and the [changelog](https://fedorapeople.org/groups/virt/virtio-win/CHANGELOG) |
 | viogpu3d | [Releases](https://github.com/utmapp/viogpu-wddm/releases) |
 | U-Boot | [Commits of `u-boot-mainline`](https://android.googlesource.com/platform/external/u-boot/+log/refs/heads/u-boot-mainline) and [U-Boot's tags](https://source.denx.de/u-boot/u-boot/-/tags) |
+| Linux | [kernel.org](https://www.kernel.org), the newest 6.18 release, and its [CVE announcements](https://lore.kernel.org/linux-cve-announce/) |
 | ANGLE | [Chrome Releases](https://chromereleases.googleblog.com/), the stable desktop posts that name ANGLE |
 | Mesa | [Release notes](https://docs.mesa3d.org/relnotes.html) |
 | virglrenderer, and venus-protocol with it | [Tags](https://gitlab.freedesktop.org/virgl/virglrenderer/-/tags) |

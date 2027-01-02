@@ -306,6 +306,10 @@ public enum ServiceError: Error, Codable, Hashable, Sendable {
     case notATemplate(String)
     // A request that names no machine where none of the templates for agents has been made (ADR-0162).
     case noAgentTemplate
+    // A container image without a template, which only a job makes, and a request that names a machine as well
+    // (ADR-0303).
+    case noContainerTemplate(String)
+    case sourceAndContainerImage
     // Why Update macOS… installed nothing, or why softwareupdate failed after the snapshot (ADR-0133).
     case macOSUpdate(machine: String, MacOSUpdateProblem)
     // Why a firmware update changed nothing, or what it left after a step in Windows (ADR-0172).
@@ -1388,6 +1392,13 @@ extension ServiceError: CustomStringConvertible {
                     makes it, in about a minute.
                     """,
                 kind: .wrongInput)
+        case .noContainerTemplate(let image):
+            words.explanation(
+                problem: "OSMates has no template of \(image) yet.",
+                suggestion: "Run a program on the image first, which makes it.", kind: .wrongInput)
+        case .sourceAndContainerImage:
+            words.explanation(
+                problem: "Name a machine to clone or a container image, not both.", suggestion: nil, kind: .wrongInput)
         case .agentSandbox(let machine, let refused):
             words.explanation(
                 stating: HostText(host: refused.sentence(of: machine, in: words)),

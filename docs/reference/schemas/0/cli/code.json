@@ -82,6 +82,26 @@
       ],
       "type": "string"
     },
+    "ContainerDefaults": {
+      "properties": {
+        "environment": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment"
+      ],
+      "type": "object"
+    },
     "CredentialExpiry": {
       "oneOf": [
         {
@@ -412,6 +432,9 @@
         },
         "build": {
           "type": "string"
+        },
+        "container": {
+          "$ref": "#/$defs/ContainerDefaults"
         },
         "digest": {
           "type": "string"

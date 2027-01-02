@@ -37,6 +37,44 @@ import Virtualization
         try Self.expectEmptySharesDevice(configuration.directorySharingDevices)
     }
 
+    static func container(layers: URL? = nil) -> VirtualMachineSpec {
+        VirtualMachineSpec(
+            name: "python", cpuCount: 2, memorySize: 1 << 30,
+            boot: .container(ContainerBoot(hostName: "python", layers: layers)), guestSystem: .linux)
+    }
+
+    @Test func aContainerMachineStartsTheAppsKernelAndAgent() throws {
+        let folder = URL(filePath: "/Applications/OSMates.app/Contents/Resources/ContainerMachines")
+        let builder = VirtualMachineConfigurationBuilder(containerBoot: ContainerBootFiles(folder: folder))
+
+        let configuration = try builder.assemble(for: Self.container(), networkAttachment: nil)
+
+        let boot = try #require(configuration.bootLoader as? VZLinuxBootLoader)
+        #expect(boot.kernelURL.path == "\(folder.path)/Image")
+        #expect(boot.initialRamdiskURL?.path == "\(folder.path)/initramfs.gz")
+        #expect(boot.commandLine == "console=hvc0 quiet osmates.hostname=python -- init")
+        try Self.expectEmptySharesDevice(configuration.directorySharingDevices)
+        #expect(throws: VirtualizationError.self) {
+            try VirtualMachineConfigurationBuilder().assemble(for: Self.container(), networkAttachment: nil)
+        }
+    }
+
+    @Test func theStartThatWritesATemplateReadsTheLayers() throws {
+        let layers = FileManager.default.temporaryDirectory
+        let builder = VirtualMachineConfigurationBuilder(
+            containerBoot: ContainerBootFiles(folder: URL(filePath: "/resources")))
+
+        let configuration = try builder.assemble(for: Self.container(layers: layers), networkAttachment: nil)
+
+        let boot = try #require(configuration.bootLoader as? VZLinuxBootLoader)
+        #expect(boot.commandLine == "console=hvc0 quiet osmates.hostname=python osmates.layers=layers -- init")
+        let device = try #require(
+            configuration.directorySharingDevices.lazy.compactMap { $0 as? VZVirtioFileSystemDeviceConfiguration }
+                .first { $0.tag == "layers" })
+        let share = try #require(device.share as? VZSingleDirectoryShare)
+        #expect(share.directory.isReadOnly && share.directory.url.path == layers.path)
+    }
+
     // The console reads the guest's input from a pipe only for a sign-in (ADR-0156).
     @Test func theConsoleTakesInputOnlyWhenGiven() throws {
         let spec = VirtualMachineSpec(

@@ -543,6 +543,7 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, Worded {
     // A token server or a redirect over plain HTTP away from this Mac, which would carry the credential in the clear.
     case insecure(registry: String, url: String)
     case notAMachineImage(reference: String, reason: String)
+    case notAContainerImage(reference: String, ContainerImageError)
     // Bytes that are not the ones their digest names.
     case digestMismatch(reference: String, digest: String)
     // More ranges than one manifest takes; `bytes` is the size of the template's files.
@@ -605,6 +606,10 @@ public enum ImageTransferProblem: Error, Codable, Hashable, Sendable, Worded {
             words.explanation(
                 problem: "\(reference) isn't an OSMates machine image: \(reason.clause).",
                 suggestion: "Pull an image that a template was pushed as.", kind: .wrongInput)
+        case .notAContainerImage(let reference, let error):
+            words.explanation(
+                problem: "\(reference) can't make a machine: \(error.reason).",
+                suggestion: "Use a container image built for linux/arm64.", kind: .wrongInput)
         case .digestMismatch(let reference, let digest):
             words.explanation(
                 problem: "\(reference)'s registry sent bytes that are not \(digest).",

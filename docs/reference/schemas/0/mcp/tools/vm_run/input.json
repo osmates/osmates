@@ -76,6 +76,10 @@
       },
       "type": "array"
     },
+    "image": {
+      "description": "Instead of source, an arm64 Linux container image such as python:3.12-slim.",
+      "type": "string"
+    },
     "queue": {
       "description": "Waits while two macOS machines run, Apple's limit; false refuses. Default true.",
       "type": "boolean"
@@ -113,7 +117,7 @@
           "type": "string"
         },
         "guest_path": {
-          "description": "Where it goes in the guest; default the account's home and the folder's name.",
+          "description": "Where it goes in the guest; default the account's home, or the folder a container image names, and the folder's name.",
           "type": "string"
         },
         "host_path": {

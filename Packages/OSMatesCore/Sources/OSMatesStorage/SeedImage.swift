@@ -167,6 +167,7 @@ struct StorageTools: Sendable {
     var hdiutil = DiscImage.hdiutil
     var diskutil = MountedImage.diskutil
     var sshKeygen = "/usr/bin/ssh-keygen"
+    var bsdtar = "/usr/bin/bsdtar"
 }
 
 enum Tool {

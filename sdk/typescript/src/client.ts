@@ -61,6 +61,8 @@ export interface CreateOptions extends Cancellable {
 }
 
 export interface CloneOptions extends Cancellable {
+    // A container image, such as python:3.12-slim, in place of a source.
+    image?: string | undefined;
     snapshot?: string | undefined;
     ephemeral?: boolean | undefined;
     bindToSession?: boolean | undefined;
@@ -79,6 +81,8 @@ export interface ProgramOptions extends Cancellable {
 
 export interface RunOptions extends ProgramOptions {
     source?: string | undefined;
+    // A container image, such as python:3.12-slim, in place of a source.
+    image?: string | undefined;
     snapshot?: string | undefined;
     copyIn?: Paths | undefined;
     copyOut?: Paths | undefined;
@@ -265,6 +269,7 @@ export class OSMates {
             dropUndefined({
                 source,
                 name,
+                image: options.image,
                 snapshot: options.snapshot,
                 ephemeral: options.ephemeral,
                 bind_to_session: options.bindToSession,
@@ -284,6 +289,7 @@ export class OSMates {
             dropUndefined({
                 argv,
                 source: options.source,
+                image: options.image,
                 snapshot: options.snapshot,
                 copy_in: options.copyIn?.map(([host, guest]) => ({ host_path: host, guest_path: guest })),
                 copy_out: options.copyOut?.map(([guest, host]) => ({ guest_path: guest, host_path: host })),

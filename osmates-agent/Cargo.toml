@@ -28,6 +28,10 @@ libc = "0.2.191"
 
 # AT-SPI over D-Bus for the accessibility tree (ADR-0146).
 [target.'cfg(target_os = "linux")'.dependencies]
+# A container image's layers (ADR-0303), in Rust alone.
+flate2 = { version = "1.2.0", default-features = false, features = ["rust_backend"] }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+tar = { version = "0.4.47", default-features = false }
 atspi = { version = "0.30.0", default-features = false, features = ["proxies"] }
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 async-io = { version = "2.6.0", default-features = false }
@@ -108,6 +112,9 @@ zvariant = { version = "5.15.1", default-features = false }
 
 # The clipboard's tests run on any Unix, against a compositor and an X server of their own (ADR-0290).
 [target.'cfg(unix)'.dev-dependencies]
+flate2 = { version = "1.2.0", default-features = false, features = ["rust_backend"] }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+tar = { version = "0.4.47", default-features = false }
 png = { version = "0.18.1", default-features = false }
 wayland-client = { version = "0.31.15", default-features = false }
 wayland-protocols = { version = "0.32.13", default-features = false, features = ["client", "server", "staging"] }

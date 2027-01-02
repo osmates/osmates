@@ -2041,9 +2041,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // Its agent comes from its seed, its disc or the macOS share, which the person may need to run (ADR-0147 points 3
-    // and 5).
+    // and 5). A container machine's comes with its kernel, so there is nothing to install (ADR-0303).
     private static func isToldOfTheAgent(_ machine: MachineConfiguration) -> Bool {
-        machine.operatingSystem == .linux || machine.imported != nil
+        (machine.operatingSystem == .linux && !machine.isContainer) || machine.imported != nil
     }
 
     private static func stopped(_ forwards: [PortForward]?) -> [ForwardStatus]? {
@@ -2583,7 +2583,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         if request.isUse { beginCall(to: id) }
         defer { if request.isUse { endCall(to: id) } }
         let control = try await startedMachine(id, allowingPaused: request.continuesAProcess)
-        let sent = await withCredentials(request, in: id)
+        let sent = await withCredentials(await withContainerDefaults(request, in: id), in: id)
         let reply: GuestReply
         do {
             reply = try await guest(sent, in: id, with: control)
@@ -2609,6 +2609,14 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             break
         }
         return reply
+    }
+
+    // The image's environment, user and folder, as its config gives them (ADR-0303).
+    private func withContainerDefaults(_ request: GuestRequest, in id: VirtualMachineID) async -> GuestRequest {
+        guard case .startProcess(let process, let processID, let again) = request,
+            let defaults = await library.machine(id: id)?.source?.container
+        else { return request }
+        return .startProcess(defaults.applied(to: process), id: processID, again: again)
     }
 
     private static func followedProcess(of request: GuestRequest) -> String? {
@@ -3644,28 +3652,58 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     func agentTemplate(making job: JobID, progress: @escaping CreationProgress) async throws
         -> MachineConfiguration
     {
+        try await template(
+            AgentTemplate.spoken, job: job, progress: progress, newest: { AgentTemplate.newest(in: $0) },
+            isMaking: AgentTemplate.isMaking,
+            request: { library, taken in
+                MachineRequest(
+                    template: try library.template(named: AgentTemplate.image),
+                    name: AgentTemplate.name(avoiding: taken))
+            })
+    }
+
+    // The template of a container image, made first within `job` when the library has none (ADR-0303).
+    func containerTemplate(
+        of image: RegistryReference, credential: RegistryCredential? = nil, making job: JobID,
+        progress: @escaping CreationProgress
+    ) async throws -> MachineConfiguration {
+        try await template(
+            "the template of \(ContainerTemplate.location(of: image))", credential: credential, job: job,
+            progress: progress,
+            newest: { ContainerTemplate.newest(of: image, in: $0) },
+            isMaking: { ContainerTemplate.isMaking(image, $0) },
+            request: { _, taken in
+                var request = MachineRequest(
+                    template: .container, name: ContainerTemplate.name(of: image, avoiding: taken))
+                request.containerImage = image
+                return request
+            })
+    }
+
+    private func template(
+        _ spoken: String, credential: RegistryCredential? = nil, job: JobID, progress: @escaping CreationProgress,
+        newest: ([MachineConfiguration]) -> MachineConfiguration?, isMaking: (MachineCreation) -> Bool,
+        request: (MachineLibrary, MachineNameIndex) throws -> MachineRequest
+    ) async throws -> MachineConfiguration {
         var waited = false
         while true {
-            let machines = try await library.machines()
-            if let template = AgentTemplate.newest(in: machines) { return template }
-            let creations = try await library.creations()
-            if let creation = creations.first(where: AgentTemplate.isMaking) {
+            if let template = newest(try await library.machines()) { return template }
+            if let creation = try await library.creations().first(where: isMaking) {
                 guard isWorkedOn(creation.id) else {
-                    return try await resumeCreation(named: creation.name, job: job, progress: progress)
+                    return try await resumeCreation(
+                        named: creation.name, credential: credential, job: job, progress: progress)
                 }
                 if !waited {
                     waited = true
                     progress(
-                        JobProgress(message: "Waiting for \(host: creation.name), the template for agents, to be made"))
+                        JobProgress(message: "Waiting for \(host: creation.name), \(host: spoken), to be made"))
                 }
                 try await Task.sleep(for: Self.agentTemplatePoll)
                 continue
             }
-            let name = AgentTemplate.name(avoiding: try await library.nameIndex())
+            let request = try request(library, try await library.nameIndex())
             do {
-                return try await createMachine(
-                    MachineRequest(template: try library.template(named: AgentTemplate.image), name: name), job: job,
-                    progress: progress)
+                return try await createMachine(request, credential: credential, job: job, progress: progress)
             } catch ServiceError.creationExists {
                 // Another request began it after the look above.
                 try await Task.sleep(for: Self.agentTemplatePoll)

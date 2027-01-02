@@ -44,6 +44,7 @@ extension VirtualMachineSupervisorTests {
         #expect(boot.layers == store.stagingBundle(for: template.id).layers)
         #expect(assignment.spec.network == nil && assignment.spec.display == nil && !assignment.opensWindow)
         #expect(template.isTemplate && template.isContainer && template.name == "python-3-12-slim")
+        #expect(!template.takesSecureBoot && template.takesRosetta)
         #expect(template.source?.location == "docker.io/library/python:3.12-slim")
         #expect(template.source?.digest == registry.digest.description)
         #expect(template.source?.container == registry.defaults)

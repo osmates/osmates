@@ -121,7 +121,8 @@
         "diskImage",
         "otherApp",
         "installerDisc",
-        "androidImage"
+        "androidImage",
+        "containerImage"
       ],
       "type": "string"
     },

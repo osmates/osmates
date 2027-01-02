@@ -257,6 +257,26 @@
       ],
       "type": "object"
     },
+    "ContainerDefaults": {
+      "properties": {
+        "environment": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment"
+      ],
+      "type": "object"
+    },
     "ControlSummary": {
       "properties": {
         "holder": {
@@ -1381,6 +1401,9 @@
         },
         "build": {
           "type": "string"
+        },
+        "container": {
+          "$ref": "#/$defs/ContainerDefaults"
         },
         "digest": {
           "type": "string"

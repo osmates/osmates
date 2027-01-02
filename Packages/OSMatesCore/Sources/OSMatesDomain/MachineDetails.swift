@@ -195,7 +195,7 @@ extension ConfiguredMachine {
     }
 
     public var takesSecureBoot: Bool {
-        operatingSystem == .linux && engine.has(.secureBoot, for: operatingSystem)
+        operatingSystem == .linux && !isContainer && engine.has(.secureBoot, for: operatingSystem)
     }
 
     // Linux on either engine and Windows on the OSMates engine, with a display (ADR-0193).

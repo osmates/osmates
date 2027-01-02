@@ -1308,6 +1308,9 @@
         "clipboard": {
           "$ref": "#/$defs/ClipboardSharing"
         },
+        "containerImage": {
+          "$ref": "#/$defs/RegistryReference"
+        },
         "cpuCount": {
           "type": "integer"
         },
@@ -1513,6 +1516,10 @@
       ],
       "type": "string"
     },
+    "OCIDigest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
     "PauseReason": {
       "oneOf": [
         {
@@ -1627,6 +1634,27 @@
         "wrongInput"
       ],
       "type": "string"
+    },
+    "RegistryReference": {
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/OCIDigest"
+        },
+        "registry": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "registry",
+        "repository"
+      ],
+      "type": "object"
     },
     "RestoreImage": {
       "properties": {

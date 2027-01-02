@@ -87,7 +87,10 @@ public struct SandboxAPIEndpoint: RemoteRoutes {
             else { throw SandboxAPIError.unauthorized }
             guard target.path.count > 2 else { throw SandboxAPIError.notImplemented(head) }
             do {
-                return try await respond(access.sandbox, try await link(access.owner, head, peer: peer))
+                let reply = try await respond(access.sandbox, try await link(access.owner, head, peer: peer))
+                guard case .content(let fields, let body) = reply else { return reply }
+                return .content(
+                    fields, AttendedBody(body) { _ = try await link(access.owner, head, peer: peer) })
             } catch SandboxError.noSuchSandbox(let id) {
                 tokens.forget(id, of: access.owner)
                 throw SandboxError.noSuchSandbox(id)
@@ -104,6 +107,27 @@ public struct SandboxAPIEndpoint: RemoteRoutes {
         let program = head.value("User-Agent")?.prefix { $0 != "/" && $0 != " " }.prefix(64)
         return try await sessions.link(
             for: token, peer: peer, reportedName: program.flatMap { $0.isEmpty ? nil : String($0) })
+    }
+
+    // A long answer's session would end as idle while it is read, so each minute of it counts as a request; a token
+    // revoked meanwhile ends it.
+    private actor AttendedBody: HTTPBodySource {
+        private let body: any HTTPBodySource
+        private let attend: @Sendable () async throws -> Void
+        private var attended = ContinuousClock.now
+
+        init(_ body: any HTTPBodySource, attend: @escaping @Sendable () async throws -> Void) {
+            self.body = body
+            self.attend = attend
+        }
+
+        func next() async throws -> Data? {
+            if ContinuousClock.now - attended > .seconds(60) {
+                try await attend()
+                attended = .now
+            }
+            return try await body.next()
+        }
     }
 
     // MARK: - Sandboxes

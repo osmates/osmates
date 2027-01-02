@@ -125,6 +125,23 @@ extension VirtualMachineSupervisorTests {
 
         #expect(launcher.launched.isEmpty)
         #expect(await store.configurations.isEmpty)
+        #expect(try await supervisor.library.creations().isEmpty, "no interrupted creation")
+    }
+
+    @Test func aDownloadThatStoppedGoesOnWithItsLayers() async throws {
+        let registry = try FakeContainerRegistry()
+        registry.fails.withLock { $0 = true }
+        let supervisor = makeContainerSupervisor(registry)
+        let image = try RegistryReference(parsing: Self.python)
+        await #expect(throws: (any Error).self) {
+            try await supervisor.containerTemplate(of: image, making: JobID(), progress: { _ in })
+        }
+        let stopped = try #require(try await supervisor.library.creations().first)
+        registry.fails.withLock { $0 = false }
+
+        let (template, _) = try await makePython(in: supervisor)
+
+        #expect(template.id == stopped.id)
     }
 }
 
@@ -137,6 +154,7 @@ final class FakeContainerRegistry: ImageRegistries, ImageRegistry {
     private let manifest: Data
     private let downloads = Mutex(0)
     private let asked = Mutex<[RegistryCredential?]>([])
+    let fails = Mutex(false)
 
     var downloaded: Int { downloads.withLock { $0 } }
     var credentials: [RegistryCredential?] { asked.withLock { $0 } }
@@ -175,6 +193,7 @@ final class FakeContainerRegistry: ImageRegistries, ImageRegistry {
     func blob(_ digest: OCIDigest, size: UInt64) async throws -> Data { config }
 
     func download(_ blob: OCIDescriptor, to file: URL, progress: @escaping @Sendable (UInt64) -> Void) async throws {
+        if fails.withLock({ $0 }) { throw URLError(.networkConnectionLost) }
         downloads.withLock { $0 += 1 }
         progress(blob.size)
     }

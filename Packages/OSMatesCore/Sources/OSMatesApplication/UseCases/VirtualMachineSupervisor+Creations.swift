@@ -486,8 +486,10 @@ extension VirtualMachineSupervisor {
             throw CancellationError()
         }
         // A resume could only be refused again, so the creation goes and its name is free; the image stays cached
-        // (ADR-0167).
-        if case .secureBootNeedsSignedLoader? = error as? ServiceError {
+        // (ADR-0167). A container image that wasn't found or isn't for this Mac left nothing to go on with (ADR-0303).
+        let isRefused = if case .secureBootNeedsSignedLoader? = error as? ServiceError { true } else { false }
+        let isEmpty = creation.request.containerImage == nil ? false : await !library.isStaged(id)
+        if isRefused || isEmpty {
             await library.discardCreation(id, removingPartial: false)
             thumbnails[id] = nil
             activeCreations[id] = nil

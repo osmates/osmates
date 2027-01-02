@@ -1056,6 +1056,11 @@ extension MachineLibrary {
         return pid
     }
 
+    // Whether a creation's machine has begun to take its files.
+    func isStaged(_ id: VirtualMachineID) async -> Bool {
+        (try? await store.stagedConfiguration(of: id)) != nil
+    }
+
     // A creation's staging bundle goes, its record with it, and its password. False when it had no record, as when
     // the creation joined the library meanwhile, whose password stays the machine's. A delete also removes its disk
     // image download's partial file, unless another creation fetches the same (ADR-0090).

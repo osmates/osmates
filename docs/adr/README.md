@@ -309,3 +309,4 @@ and 0137 to 0140 were never used.
 | 0300 | [A VPN Compatible network, whose connections are the Mac's own](0300-vpn-compatible-network.md) | accepted |
 | 0301 | [A proxy per machine on the VPN Compatible network](0301-proxy-per-machine.md) | accepted |
 | 0302 | [The SDKs are published on PyPI and npm, from a tag of their own](0302-sdks-on-pypi-and-npm.md) | accepted |
+| 0303 | [A container image becomes a template that boots OSMates' kernel on the image's files](0303-machines-from-container-images.md) | proposed |

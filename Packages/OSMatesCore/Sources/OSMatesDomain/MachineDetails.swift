@@ -176,6 +176,7 @@ public protocol ConfiguredMachine {
     var credentials: [CredentialGrant]? { get }
     var templateSince: Date? { get }
     var macOS: MacOSRecord? { get }
+    var pulledFrom: PulledImage? { get }
     var appLaunchers: Bool? { get }
     var macPrinter: Bool? { get }
 }

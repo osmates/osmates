@@ -171,11 +171,19 @@ fn group_named(name: &str) -> io::Result<Option<libc::gid_t>> {
             buffer.resize(buffer.len() * 2, 0);
             continue;
         }
+        if lists_nobody(status) {
+            return Ok(None);
+        }
         if status != 0 {
             return Err(io::Error::from_raw_os_error(status));
         }
         return Ok((!result.is_null()).then_some(entry.gr_gid));
     }
+}
+
+// musl's answer where the file itself is missing, as in an image made from scratch.
+fn lists_nobody(status: libc::c_int) -> bool {
+    matches!(status, libc::ENOENT | libc::ENOTDIR)
 }
 
 fn lookup(
@@ -190,6 +198,9 @@ fn lookup(
         if status == libc::ERANGE && buffer.len() < 1 << 20 {
             buffer.resize(buffer.len() * 2, 0);
             continue;
+        }
+        if lists_nobody(status) {
+            return Ok(None);
         }
         if status != 0 {
             return Err(io::Error::from_raw_os_error(status));
@@ -239,6 +250,13 @@ mod tests {
         assert_eq!(Account::named("osmates-no-such-user").unwrap(), None);
         assert!(Account::named("nul\0name").is_err());
         assert_eq!(Account::with_uid(3_999_999_999).unwrap(), None);
+    }
+
+    #[test]
+    fn a_missing_account_file_lists_nobody() {
+        let found = lookup(|_, _, _| libc::ENOENT).unwrap();
+        assert_eq!(found, None);
+        assert!(lookup(|_, _, _| libc::EIO).is_err());
     }
 
     #[test]

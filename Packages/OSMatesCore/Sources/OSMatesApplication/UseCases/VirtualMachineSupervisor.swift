@@ -2041,9 +2041,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // Its agent comes from its seed, its disc or the macOS share, which the person may need to run (ADR-0147 points 3
-    // and 5).
+    // and 5). A container machine's comes with its kernel, so there is nothing to install (ADR-0303).
     private static func isToldOfTheAgent(_ machine: MachineConfiguration) -> Bool {
-        machine.operatingSystem == .linux || machine.imported != nil
+        (machine.operatingSystem == .linux && !machine.isContainer) || machine.imported != nil
     }
 
     private static func stopped(_ forwards: [PortForward]?) -> [ForwardStatus]? {

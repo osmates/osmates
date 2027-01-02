@@ -96,6 +96,24 @@ extension VirtualMachineSupervisorTests {
         #expect(ContainerTemplate.newest(of: image, in: [sandbox]) == nil, "a clone is never the image's template")
     }
 
+    // Its disk holds the image's files and no boot loader, and no cloud-init reads a seed in it.
+    @Test func aCloneOfAnImageStartsOnTheKernelAndNeedsNoSeed() async throws {
+        let supervisor = makeContainerSupervisor(try FakeContainerRegistry())
+        _ = try await makePython(in: supervisor)
+        let clone = try await supervisor.clone(
+            CloneRequest(source: nil, name: "py", containerImage: try RegistryReference(parsing: Self.python)))
+        await store.setDiskUsage(DiskUsage(size: 64 << 30, allocated: 1 << 28), of: clone.id)
+        await store.setRootDiskHoldsLoader(false, of: clone.id)
+
+        _ = try await supervisor.change(.rename(name: nil, hostName: "web"), of: "py")
+        _ = try await supervisor.startMachine(named: "web")
+        let assignment = try await supervisor.checkIn(clone.id, worker: 10, control: control)
+
+        #expect(assignment.spec.boot == .container(ContainerBoot(hostName: "web")) && !assignment.startsFromDisc)
+        #expect(await store.seeds[clone.id] == nil)
+        #expect(await store.configurations[clone.id]?.guestHostName == nil)
+    }
+
     @Test func anImageForAnotherProcessorMakesNothing() async throws {
         let supervisor = makeContainerSupervisor(try FakeContainerRegistry(architecture: "amd64"))
         let image = try RegistryReference(parsing: Self.python)

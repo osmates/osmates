@@ -484,7 +484,8 @@ public actor MachineLibrary {
         for machine: MachineConfiguration, userData: GuestUserData?, passwordHash: String? = nil,
         sealing: Bool = false
     ) -> CloudInitSeed? {
-        guard machine.operatingSystem == .linux, let macAddress = machine.network?.macAddress else { return nil }
+        guard machine.operatingSystem == .linux, !machine.isContainer, let macAddress = machine.network?.macAddress
+        else { return nil }
         let template = machine.source.flatMap { MachineTemplate.named($0.image, in: templates) }
         // The instance stays the same, so cloud-init does not set the machine up again.
         return CloudInitSeed(
@@ -698,7 +699,9 @@ public actor MachineLibrary {
     // A disk the check cannot read starts as before (ADR-0204). Android starts from its system disk, and its first start
     // finds an empty data disk (ADR-0299).
     public func startsFromDisc(_ machine: MachineConfiguration) async -> Bool {
-        guard machine.operatingSystem != .android, let usage = await store.diskUsage(of: machine.id) else {
+        guard machine.operatingSystem != .android, !machine.isContainer,
+            let usage = await store.diskUsage(of: machine.id)
+        else {
             return false
         }
         if usage.allocated == 0 { return true }
@@ -848,7 +851,8 @@ public actor MachineLibrary {
         let hostNameChanged = names.hostName != current.hostName
         current.name = names.name
         current.hostName = names.hostName
-        if hostNameChanged, current.operatingSystem == .linux {
+        // A container machine takes its name from OSMates at each start.
+        if hostNameChanged, current.operatingSystem == .linux, !current.isContainer {
             current.guestHostName = names.hostName
         }
         do {

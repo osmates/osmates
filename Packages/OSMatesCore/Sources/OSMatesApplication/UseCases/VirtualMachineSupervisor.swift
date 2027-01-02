@@ -3663,11 +3663,13 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     // The template of a container image, made first within `job` when the library has none (ADR-0303).
-    func containerTemplate(of image: RegistryReference, making job: JobID, progress: @escaping CreationProgress)
-        async throws -> MachineConfiguration
-    {
+    func containerTemplate(
+        of image: RegistryReference, credential: RegistryCredential? = nil, making job: JobID,
+        progress: @escaping CreationProgress
+    ) async throws -> MachineConfiguration {
         try await template(
-            "the template of \(ContainerTemplate.location(of: image))", job: job, progress: progress,
+            "the template of \(ContainerTemplate.location(of: image))", credential: credential, job: job,
+            progress: progress,
             newest: { ContainerTemplate.newest(of: image, in: $0) },
             isMaking: { ContainerTemplate.isMaking(image, $0) },
             request: { _, taken in
@@ -3679,7 +3681,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     }
 
     private func template(
-        _ spoken: String, job: JobID, progress: @escaping CreationProgress,
+        _ spoken: String, credential: RegistryCredential? = nil, job: JobID, progress: @escaping CreationProgress,
         newest: ([MachineConfiguration]) -> MachineConfiguration?, isMaking: (MachineCreation) -> Bool,
         request: (MachineLibrary, MachineNameIndex) throws -> MachineRequest
     ) async throws -> MachineConfiguration {
@@ -3688,7 +3690,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if let template = newest(try await library.machines()) { return template }
             if let creation = try await library.creations().first(where: isMaking) {
                 guard isWorkedOn(creation.id) else {
-                    return try await resumeCreation(named: creation.name, job: job, progress: progress)
+                    return try await resumeCreation(
+                        named: creation.name, credential: credential, job: job, progress: progress)
                 }
                 if !waited {
                     waited = true
@@ -3700,7 +3703,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             let request = try request(library, try await library.nameIndex())
             do {
-                return try await createMachine(request, job: job, progress: progress)
+                return try await createMachine(request, credential: credential, job: job, progress: progress)
             } catch ServiceError.creationExists {
                 // Another request began it after the look above.
                 try await Task.sleep(for: Self.agentTemplatePoll)

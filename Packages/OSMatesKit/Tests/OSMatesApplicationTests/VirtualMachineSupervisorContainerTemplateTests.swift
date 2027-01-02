@@ -18,10 +18,14 @@ extension VirtualMachineSupervisorTests {
     }
 
     private func makePython(
-        in supervisor: VirtualMachineSupervisor, worker: Int32 = 9, launches: Int = 1
+        in supervisor: VirtualMachineSupervisor, credential: RegistryCredential? = nil, worker: Int32 = 9,
+        launches: Int = 1
     ) async throws -> (MachineConfiguration, MachineAssignment) {
         let image = try RegistryReference(parsing: Self.python)
-        let making = Task { try await supervisor.containerTemplate(of: image, making: JobID(), progress: { _ in }) }
+        let making = Task {
+            try await supervisor.containerTemplate(
+                of: image, credential: credential, making: JobID(), progress: { _ in })
+        }
         let (id, assignment) = try await settingUpTemplate(supervisor, worker: worker, launches: launches)
         try await sealed(id, worker: worker, in: supervisor)
         return (try await making.value, assignment)
@@ -45,6 +49,19 @@ extension VirtualMachineSupervisorTests {
         #expect(template.source?.container == registry.defaults)
         #expect(await store.layers[template.id]?.entries.count == registry.layers.count)
         #expect(registry.downloaded == registry.layers.count)
+    }
+
+    @Test func aLoginReachesTheRegistryAndNoRecord() async throws {
+        let registry = try FakeContainerRegistry()
+        let supervisor = makeContainerSupervisor(registry)
+        let login = RegistryCredential(username: "dat", secret: "only-for-the-registry")
+
+        let (template, assignment) = try await makePython(in: supervisor, credential: login)
+
+        #expect(registry.credentials.allSatisfy { $0 == login } && !registry.credentials.isEmpty)
+        for record in [try JSONEncoder().encode(template), try JSONEncoder().encode(assignment)] {
+            #expect(!String(decoding: record, as: UTF8.self).contains(login.secret))
+        }
     }
 
     @Test func anImageHasOneTemplateWhicheverWayItIsWritten() async throws {
@@ -100,8 +117,10 @@ final class FakeContainerRegistry: ImageRegistries, ImageRegistry {
     private let config: Data
     private let manifest: Data
     private let downloads = Mutex(0)
+    private let asked = Mutex<[RegistryCredential?]>([])
 
     var downloaded: Int { downloads.withLock { $0 } }
+    var credentials: [RegistryCredential?] { asked.withLock { $0 } }
 
     init(architecture: String = "arm64") throws {
         config = try JSONSerialization.data(withJSONObject: [
@@ -125,7 +144,10 @@ final class FakeContainerRegistry: ImageRegistries, ImageRegistry {
         digest = OCIDigest.of(manifest)
     }
 
-    func repository(_ reference: RegistryReference, credential: RegistryCredential?) -> any ImageRegistry { self }
+    func repository(_ reference: RegistryReference, credential: RegistryCredential?) -> any ImageRegistry {
+        asked.withLock { $0.append(credential) }
+        return self
+    }
 
     func manifest(_ reference: String, limit: Int) async throws -> FetchedManifest {
         FetchedManifest(data: manifest, mediaType: OCIMediaType.imageManifest)

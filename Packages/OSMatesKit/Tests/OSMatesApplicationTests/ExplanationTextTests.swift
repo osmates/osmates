@@ -209,8 +209,8 @@ import Testing
                     switch problem {
                     case .tooManyRequests, .unreachable: .temporary
                     case .registryFailed(_, let status, _): status >= 500 ? .temporary : .failed
-                    case .unauthorized, .denied, .notFound, .insecure, .notAMachineImage, .tooLarge, .unsigned,
-                        .badSignature:
+                    case .unauthorized, .denied, .notFound, .insecure, .notAMachineImage, .notAContainerImage,
+                        .tooLarge, .unsigned, .badSignature:
                         .wrongInput
                     case .blobMissing, .digestMismatch: .failed
                     }

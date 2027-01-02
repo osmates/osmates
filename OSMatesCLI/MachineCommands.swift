@@ -1044,12 +1044,17 @@ extension VirtualMachineCommand {
 
         func run() async throws {
             let service = makeService()
-            let request = CloneRequest(
+            let containerImage = try image.map(RegistryLogin.reference)
+            var request = CloneRequest(
                 source: sourceMachine, snapshot: snapshot, name: cloneName, hostName: hostName, isEphemeral: ephemeral,
                 ownerProcess: owner,
                 clipboard: clipboard?.sharing, preset: preset?.preset,
                 egress: try EgressRules.policy(mode: egress, allow: allow), keepsIdentifier: keepsIdentifier,
-                force: force, tpm: tpm?.choice, containerImage: try image.map(RegistryLogin.reference))
+                force: force, tpm: tpm?.choice, containerImage: containerImage)
+            if let containerImage {
+                request.registryCredential = try await RegistryLogin.credential(
+                    forContainerImage: containerImage, in: service)
+            }
             let clone: MachineDetails
             if sourceMachine != nil {
                 clone = try await service.cloneMachine(request)

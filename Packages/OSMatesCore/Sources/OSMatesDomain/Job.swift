@@ -630,6 +630,7 @@ public struct RunRequest: Codable, Hashable, Sendable {
     public var source: String?
     // The container image whose template it clones, made first when there is none (ADR-0303).
     public var containerImage: RegistryReference?
+    public var registryCredential: RegistryCredential?
     public var snapshot: String?
     // Settings its clone takes together: an agent's run of a container image is an agent sandbox.
     public var preset: MachinePreset?
@@ -645,9 +646,11 @@ public struct RunRequest: Codable, Hashable, Sendable {
     public init(
         source: String?, snapshot: String? = nil, process: GuestProcessRequest, copiesIn: [FileCopy] = [],
         copiesOut: [FileCopy] = [], workspace: WorkspaceRequest? = nil, diffOutput: String? = nil, queue: Bool = false,
-        containerImage: RegistryReference? = nil, preset: MachinePreset? = nil
+        containerImage: RegistryReference? = nil, registryCredential: RegistryCredential? = nil,
+        preset: MachinePreset? = nil
     ) {
         self.containerImage = containerImage
+        self.registryCredential = registryCredential
         self.preset = preset
         self.source = source
         self.snapshot = snapshot

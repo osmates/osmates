@@ -22,7 +22,8 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
             give it back.
 
             --image takes a container image, such as python:3.12-slim, and runs the program in a machine of its \
-            own on the image's files. The first run of an image downloads it and makes a template of it.
+            own on the image's files. The first run of an image downloads it, with the login `docker login` kept \
+            for its registry, and makes a template of it.
 
             Throwaway clones and the template for agents: https://osmates.com/docs/clone
 
@@ -123,6 +124,10 @@ struct RunCommand: AsyncParsableCommand, CommandExitStatuses {
         let request = try runRequest()
         try await exitingOnOwnFailure {
             let service = makeService()
+            var request = request
+            if let image = request.containerImage {
+                request.registryCredential = try await RegistryLogin.credential(forContainerImage: image, in: service)
+            }
             let job = try await service.startJob(.run(request))
             async let output: Void = stream(job.id, from: service)
             let status = try await follow(job, in: service)

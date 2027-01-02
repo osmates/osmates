@@ -4,6 +4,7 @@ import OSMatesClients
 import OSMatesDomain
 import OSMatesMCP
 import OSMatesPlatform
+import OSMatesXPC
 
 // A shut-down machine becomes a template that `vm clone` makes machines from (ADR-0161).
 struct TemplateCommand: AsyncParsableCommand {
@@ -300,5 +301,15 @@ enum RegistryLogin {
         } catch let error as DockerCredentialError {
             throw CommandLineFailure.explained(Explanation(problem: error.description, kind: .wrongInput))
         }
+    }
+
+    // For a container image whose template isn't made yet: a helper may ask in the keychain, so nothing asks it once the
+    // image is here.
+    static func credential(
+        forContainerImage image: RegistryReference, in service: XPCVirtualMachineService
+    ) async throws -> RegistryCredential? {
+        let machines = try await service.library(includingSpace: false).machines.compactMap(\.configuration)
+        guard ContainerTemplate.newest(of: image, in: machines) == nil else { return nil }
+        return try await credential(for: image, username: nil)
     }
 }

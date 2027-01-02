@@ -54,8 +54,12 @@ date: 2027-01-02
 6. **Names.** `osmates run --image <reference> -- <program>` and `vm_run` with `image` run in a throwaway one.
    `osmates vm clone <name> --image <reference> --preset agent-sandbox` and `vm_clone` make one that stays until it is
    stopped. A reference without a registry is Docker Hub's, as Docker reads it.
-7. **Agents.** Pulling an image is a download the person allows as they allow a new machine. What an agent makes from
-   one is an agent sandbox.
+7. **Private images.** The command sends the login Docker keeps for the registry, as `osmates template pull` does, and
+   only while the library has no template of the image. osmatesd holds it for the job that makes the template; the
+   creation's record, which is a file, never has it.
+8. **Agents.** Pulling an image is a download the person allows as they allow a new machine, without a login, so an
+   agent pulls public images only. It may run a private image once the person's own command made its template. What an
+   agent makes from an image is an agent sandbox.
 
 ## Consequences
 

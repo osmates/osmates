@@ -100,7 +100,8 @@ import Testing
             ) {
                 try await repository(fake).download(Self.descriptor(layer), to: file) { _ in }
             }
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+            let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            #expect(left.isEmpty)
         }
     }
 

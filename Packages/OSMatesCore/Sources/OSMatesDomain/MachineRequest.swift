@@ -268,6 +268,8 @@ public struct CloneRequest: Codable, Hashable, Sendable {
     public var source: String?
     // The container image whose template it clones, made first by a clone job when there is none (ADR-0303).
     public var containerImage: RegistryReference?
+    // The person's login at the image's registry, for the job that makes the template; no creation records it.
+    public var registryCredential: RegistryCredential?
     public var snapshot: String?
     // The clone's name; its host name, nil for one osmatesd makes from the name (ADR-0235).
     public var name: String
@@ -313,9 +315,11 @@ public struct CloneRequest: Codable, Hashable, Sendable {
         preset: MachinePreset? = nil, recording: RecordingSetting? = nil, muted: Bool? = nil,
         egress: EgressPolicy? = nil, keepsDisc: Bool? = nil, keepsIdentifier: Bool = false,
         sharesSourceAccess: Bool = false, force: Bool = false, tpm: TPMChoice? = nil,
-        agentTerms: AgentMachineTerms? = nil, containerImage: RegistryReference? = nil
+        agentTerms: AgentMachineTerms? = nil, containerImage: RegistryReference? = nil,
+        registryCredential: RegistryCredential? = nil
     ) {
         self.containerImage = containerImage
+        self.registryCredential = registryCredential
         self.agentTerms = agentTerms
         self.tpm = tpm
         self.source = source

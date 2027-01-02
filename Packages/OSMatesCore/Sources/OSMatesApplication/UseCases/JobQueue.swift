@@ -219,8 +219,9 @@ public actor JobQueue {
             // A clone that names no machine takes the template for agents, made first when there is none (ADR-0162).
             let source: String
             if let image = clone.containerImage {
-                source = try await containerTemplate(of: image, making: id, source: clone.source)
-                (clone.source, clone.containerImage) = (source, nil)
+                source = try await containerTemplate(
+                    of: image, credential: clone.registryCredential, making: id, source: clone.source)
+                (clone.source, clone.containerImage, clone.registryCredential) = (source, nil, nil)
             } else if let named = clone.source {
                 source = named
             } else {
@@ -299,8 +300,9 @@ public actor JobQueue {
             return .process(try await execute(process, input: input, in: running(machine), job: id, output: write))
         case .run(var run):
             if let image = run.containerImage {
-                run.source = try await containerTemplate(of: image, making: id, source: run.source)
-                run.containerImage = nil
+                run.source = try await containerTemplate(
+                    of: image, credential: run.registryCredential, making: id, source: run.source)
+                (run.containerImage, run.registryCredential) = (nil, nil)
             } else if run.source == nil {
                 run.source = try await agentTemplate(making: id)
             }
@@ -500,12 +502,12 @@ public actor JobQueue {
         }
     }
 
-    private func containerTemplate(of image: RegistryReference, making id: JobID, source: String?) async throws
-        -> String
-    {
+    private func containerTemplate(
+        of image: RegistryReference, credential: RegistryCredential?, making id: JobID, source: String?
+    ) async throws -> String {
         guard source == nil else { throw ServiceError.sourceAndContainerImage }
         return try await following(id) { [service] steps in
-            try await service.containerTemplate(of: image, making: id, progress: steps).name
+            try await service.containerTemplate(of: image, credential: credential, making: id, progress: steps).name
         }
     }
 

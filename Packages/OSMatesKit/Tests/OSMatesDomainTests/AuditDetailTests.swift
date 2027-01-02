@@ -25,6 +25,15 @@ import Testing
         }
     }
 
+    @Test func aFoldersRequestNamesItsPaths() throws {
+        let text = try lines([
+            AuditDetail.guest(.folders(.remove(path: "/srv/old", recursive: true))),
+            AuditDetail.guest(.folders(.move(from: "/srv/a", to: "/srv/b"))),
+        ])
+        #expect(text.contains(#""path":"/srv/old""#) && text.contains(#""recursive":true"#), "\(text)")
+        #expect(text.contains(#""path":"/srv/a""#) && text.contains(#""to":"/srv/b""#), "\(text)")
+    }
+
     @Test func keepsNoSecretTypedTextOrClipboard() throws {
         let userData = try GuestUserData(Data("#cloud-config\nwrite_files: [{content: TOKEN=k-91}]".utf8))
         let creation = MachineRequest(

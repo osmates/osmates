@@ -718,6 +718,16 @@ public enum AuditDetail {
             ["ref": AuditValue(action.ref), "action": AuditValue(String(describing: action.kind))]
                 .merging(action.value.map { ["valueCharacters": AuditValue($0.count)] } ?? [:]) { _, new in new }
         case .homeFiles(let request): homeFiles(request)
+        case .folders(let request): folders(request)
+        }
+    }
+
+    private static func folders(_ request: GuestFolderRequest) -> Detail {
+        let path: Detail = ["path": AuditValue(request.path)]
+        return switch request {
+        case .list, .describe, .makeFolder: path
+        case .remove(_, let recursive): path.merging(["recursive": AuditValue(recursive)]) { _, new in new }
+        case .move(_, let to): path.merging(["to": AuditValue(to)]) { _, new in new }
         }
     }
 
@@ -762,6 +772,14 @@ public enum AuditDetail {
             case .write: "writeHomeFile"
             case .finish: "finishHomeFile"
             case .discard: "discardHomeFile"
+            }
+        case .folders(let request):
+            switch request {
+            case .list: "listFolder"
+            case .describe: "describeFile"
+            case .makeFolder: "makeFolder"
+            case .remove: "removeFile"
+            case .move: "moveFile"
             }
         }
     }

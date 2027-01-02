@@ -30,6 +30,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     case accessibilityTree(AccessibilityReadRequest)
     case elementAction(ElementAction)
     case homeFiles(HomeFileRequest)
+    case folders(GuestFolderRequest)
     // The TCP ports programs in the guest listen on (ADR-0285).
     case listeningPorts
 
@@ -42,7 +43,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess(_, _, let again): again
         case .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction, .homeFiles, .listeningPorts: false
+        case .accessibilityTree, .elementAction, .homeFiles, .folders, .listeningPorts: false
         }
     }
 
@@ -62,7 +63,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess: true
         case .signalProcess, .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
-        case .accessibilityTree, .elementAction, .homeFiles, .listeningPorts: false
+        case .accessibilityTree, .elementAction, .homeFiles, .folders, .listeningPorts: false
         }
     }
 
@@ -70,7 +71,7 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     public static let waitMargin = Duration.seconds(10)
     // Windows scans a program it has not seen before it starts it, which took 24 seconds on Windows 11.
     public static let startDeadline = Duration.seconds(90)
-    // Reading a large file through takes a while.
+    // Reading a large file through takes a while, and so does removing a large folder.
     public static let digestDeadline = Duration.seconds(300)
 
     // How long the agent has to answer once the worker sends the request: the waits the request asks for and the
@@ -82,12 +83,12 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             wait + Self.waitMargin
         // The agent gives its helper 10 s to start and the wait plus 5 s to answer.
         case .loginFocus(let wait): wait + Self.waitMargin * 2
-        case .fileDigest: Self.digestDeadline
+        case .fileDigest, .folders(.remove): Self.digestDeadline
         case .readClipboard, .setClipboard: .seconds(300)
         case .accessibilityTree(let request): (request.timeout + .seconds(15)) * 2
         case .elementAction(let action): action.timeout + .seconds(15)
         case .signalProcess, .releaseProcess, .readFile, .writeFile, .fileStatus, .info, .sessionState,
-            .clipboardState, .stageClipboard, .homeFiles, .listeningPorts:
+            .clipboardState, .stageClipboard, .homeFiles, .folders, .listeningPorts:
             .seconds(30)
         }
     }
@@ -151,6 +152,8 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             try action.validate()
         case .homeFiles(let request):
             try request.validate()
+        case .folders(let request):
+            try request.validate()
         }
     }
 
@@ -184,6 +187,7 @@ public enum GuestReply: Codable, Hashable, Sendable {
     case accessibilityTree(AccessibilityRead)
     case elementAction(ElementActionResult)
     case homeFiles(HomeFileReply)
+    case folders(GuestFolderReply)
     case listeningPorts(ListeningPorts)
     case done
 }

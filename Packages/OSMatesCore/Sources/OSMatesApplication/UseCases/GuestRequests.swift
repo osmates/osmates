@@ -148,6 +148,11 @@ extension VirtualMachineService {
         return digest
     }
 
+    public func folders(_ request: GuestFolderRequest, in id: VirtualMachineID) async throws -> GuestFolderReply {
+        guard case .folders(let reply) = try await guest(.folders(request), in: id) else { throw unexpected() }
+        return reply
+    }
+
     public func guestInfo(of id: VirtualMachineID) async throws -> GuestInfo {
         guard case .info(let info) = try await guest(.info, in: id) else { throw unexpected() }
         return info

@@ -190,6 +190,8 @@ public enum GuestRequestError: Error, Equatable, Sendable {
     case chunkTooLarge(Int)
     case invalidReadLength(Int)
     case invalidMode(UInt16)
+    case invalidDepth(Int)
+    case invalidListLimit(Int)
     case invalidProcess(String)
     case invalidWait(Duration)
     case invalidStage(offset: UInt64, total: UInt64)
@@ -216,6 +218,11 @@ extension GuestRequestError: CustomStringConvertible {
             "A chunk can be at most \(GuestFile.maximumChunk) bytes, not \(size)."
         case .invalidReadLength(let length):
             "A read must ask for 1 to \(GuestFile.maximumChunk) bytes, not \(length)."
+        case .invalidDepth(let depth):
+            "A folder is listed \(GuestFolderRequest.depths.lowerBound) to "
+                + "\(GuestFolderRequest.depths.upperBound) levels deep, not \(depth)."
+        case .invalidListLimit(let limit):
+            "A folder's list has 1 to \(GuestFolderRequest.maximumItems) entries, not \(limit)."
         case .invalidMode(let mode):
             "\(String(mode, radix: 8)) is not a valid file mode."
         case .invalidProcess(let process):

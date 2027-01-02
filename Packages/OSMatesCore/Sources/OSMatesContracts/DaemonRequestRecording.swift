@@ -17,6 +17,8 @@ extension DaemonRequest {
                 false
             case .homeFiles(let request):
                 request.isWrite
+            case .folders(let request):
+                request.isWrite
             }
         default:
             !isReadOnly

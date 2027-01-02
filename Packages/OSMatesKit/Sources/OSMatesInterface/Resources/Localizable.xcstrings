@@ -26313,6 +26313,16 @@
         }
       }
     },
+    "Make a folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo một thư mục"
+          }
+        }
+      }
+    },
     "Make a full clone in its app, or choose the folder that holds every disk." : {
       "localizations" : {
         "vi" : {
@@ -26929,6 +26939,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển máy ảo đến đây"
+          }
+        }
+      }
+    },
+    "Move a file" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển một tệp"
           }
         }
       }
@@ -34431,6 +34451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xóa thông tin đăng nhập"
+          }
+        }
+      }
+    },
+    "Remove a file or folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa một tệp hoặc thư mục"
           }
         }
       }

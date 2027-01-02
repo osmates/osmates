@@ -200,6 +200,8 @@ import Testing
         .homeFiles(.list(home, limit: 10, after: nil)), .homeFiles(.read(home, offset: 0, length: 1, version: nil)),
         .homeFiles(.write(home, upload: upload, offset: 0, data: Data(), begins: true, size: nil)),
         .homeFiles(.finish(home, upload: upload, name: "a")), .homeFiles(.discard(home, upload: upload)),
+        .folders(.list(path: "/x", limit: 1)), .folders(.describe(path: "/x")), .folders(.makeFolder(path: "/x")),
+        .folders(.remove(path: "/x", recursive: true)), .folders(.move(from: "/x", to: "/y")),
     ]
 
     static let home = HomePlace(user: "me", folder: .downloads, path: "Work")
@@ -245,6 +247,7 @@ import Testing
                 .readClipboard, .accessibilityTree, .listeningPorts:
                 .read
             case .homeFiles(let request): request.isWrite ? .change : .read
+            case .folders(let request): request.isWrite ? .change : .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
             }
         case .status, .listVirtualMachines, .displayState, .waitForDisplay, .showWindow, .waitForGuestAgent,

@@ -1395,7 +1395,7 @@ extension ServiceError: CustomStringConvertible {
         case .noContainerTemplate(let image):
             words.explanation(
                 problem: "OSMates has no template of \(image) yet.",
-                suggestion: "`osmates run --image \(image) -- true` makes it.", kind: .wrongInput)
+                suggestion: "Run a program on the image first, which makes it.", kind: .wrongInput)
         case .sourceAndContainerImage:
             words.explanation(
                 problem: "Name a machine to clone or a container image, not both.", suggestion: nil, kind: .wrongInput)

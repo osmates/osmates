@@ -279,7 +279,7 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, Worded {
         case .imageURLNotForTemplate:
             words("A URL and a checksum go with a Linux machine from a disk image's URL.")
         case .containerImageMismatch:
-            words("A container image goes with \(MachineTemplate.containerID), which is made from one.")
+            words("Only a run or a clone that names a container image makes a machine from one.")
         case .macOSVersionNotForTemplate:
             words("Only a macOS machine takes a version of macOS.")
         case .macOSVersionWithFile:

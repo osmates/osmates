@@ -248,12 +248,13 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         let cloudImages = images.filter { !$0.isInstaller && $0.system == .linux }.map(cloudImage)
         return cloudImages + desktopTemplates(images: images) + agentTemplates(images: images)
             + installerTemplates(images: images) + freeBSDTemplates(images: images)
-            + [linuxImage, linuxISO, container, macOS, macOSXcode, windows] + (offersAndroid ? [android] : [])
+            + [linuxImage, linuxISO, macOS, macOSXcode, windows] + (offersAndroid ? [android] : [])
             + [windowsImport, linuxImport, macOSImport]
     }
 
+    // `container` is in no catalog, since only a run or a clone that names its image makes one (ADR-0303).
     public static func named(_ id: String, in catalog: [MachineTemplate] = catalog()) -> MachineTemplate? {
-        catalog.first { $0.id == id }
+        (catalog + [container]).first { $0.id == id }
     }
 
     private static func cloudImage(_ image: GuestImage) -> MachineTemplate {

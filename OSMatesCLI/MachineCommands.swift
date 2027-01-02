@@ -1232,7 +1232,7 @@ extension VirtualMachineCommand {
                         "\(template.title), from the zip that --android-image names, of a public build at "
                             + OSMatesLink.androidBuilds.url.absoluteString
                     case .containerImage:
-                        "A container image: a template that `osmates run --image` and `vm clone --image` make"
+                        template.title
                     case .otherApp:
                         "\(template.title), with `osmates vm import`"
                     case .installerDisc:

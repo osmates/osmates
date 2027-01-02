@@ -400,3 +400,6 @@ Tools on this platform:
 - Points 7 and 8 are amended by [ADR-0303](0303-machines-from-container-images.md) on 2027-01-02: `agent_dhcp` reads
   the answers on a container machine's network, and the library gains `dhcp_wire`. An image's layers have no target:
   the agent reads them in a machine without a network, on the empty disk they are written to.
+- Point 7 is amended by [ADR-0304](0304-sandbox-sdks-run-against-this-mac.md) on 2027-01-02: `OSMatesRemoteTests` has
+  `sandbox-http`, a sandbox's uploads in pieces, which must read the same however they are cut, and the sandbox API's
+  paths, JSON bodies and log cursors.

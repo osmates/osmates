@@ -268,3 +268,7 @@ date: 2026-11-04
   checks the helper for `OSMatesLicensing`. The module went with license files
   ([ADR-0141](0141-license-files-and-payment-messages-removed.md)), so no build carries it. `make release` checks
   instead that no program but osmatesd carries `OSMatesPro` ([ADR-0164](0164-free-pro-and-team-editions.md)).
+- Points 1, 4, 5 and 8 are amended by [ADR-0304](0304-sandbox-sdks-run-against-this-mac.md) on 2027-01-02: Local's
+  listener also serves `/sandboxes/v2`, with the same Host, Origin and tokens, and a token's requests there share the
+  agent session of its 2026-07-28 requests to `/mcp`. Only an upload of that API is read as it comes, without the limit
+  of 16 MiB, and each part of it has the 30 seconds.

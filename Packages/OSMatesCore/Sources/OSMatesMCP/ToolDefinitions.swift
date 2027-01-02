@@ -733,7 +733,8 @@ extension VirtualMachineToolbox {
                         [
                             "host_path": string("A folder on this Mac, a git work tree's top or any other."),
                             "guest_path": string(
-                                "Where it goes in the guest; default the account's home and the folder's name."),
+                                "Where it goes in the guest; default the account's home, or the folder a container image names, "
+                                    + "and the folder's name."),
                             "diff_path": string(
                                 "Where the patch goes on this Mac; default "
                                     + "~/Library/Application Support/OSMates/Workspaces."),

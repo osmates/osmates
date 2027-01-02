@@ -127,6 +127,22 @@ import Testing
         #expect(try await library.machine(named: "dev").workspace == record)
     }
 
+    // Its image has no account of the person's name (ADR-0303).
+    @Test(arguments: [("/srv", "/srv/app", "/srv"), (nil, "/app", "/")])
+    func aContainerMachineTakesItInTheImagesFolderAsTheImagesUser(folder: String?, path: String, parent: String)
+        async throws
+    {
+        var machine = try await runningMachine()
+        machine.source = ImageSource(
+            image: MachineTemplate.containerID, container: ContainerDefaults(user: "node", folder: folder))
+        try await store.update(machine)
+        _ = repository()
+
+        #expect(try await push().guestPath == path)
+        let unpack = try #require(guest.given.withLock { $0.last })
+        #expect(unpack.arguments.contains(["-C", parent]) && unpack.user == "node")
+    }
+
     @Test func aLinkedWorkTreeTakesItsCommonFolderOnceItIsNamedBack() async throws {
         _ = try await runningMachine()
         let common = "/Users/me/main/.git"

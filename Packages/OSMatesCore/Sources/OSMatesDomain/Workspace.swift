@@ -4,7 +4,7 @@ import Foundation
 public struct WorkspaceRequest: Codable, Hashable, Sendable {
     // An absolute path on the Mac.
     public var folder: String
-    // Nil puts the copy in the account's home under the folder's name.
+    // Nil puts the copy in the account's home under the folder's name, or in the folder a container image names.
     public var guestPath: String?
 
     public init(folder: String, guestPath: String? = nil) {

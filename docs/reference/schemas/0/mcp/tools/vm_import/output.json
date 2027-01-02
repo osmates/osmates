@@ -1287,6 +1287,10 @@
       ],
       "type": "string"
     },
+    "OCIDigest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
     "PortForward": {
       "properties": {
         "guest": {
@@ -1467,6 +1471,49 @@
         "missing"
       ],
       "type": "string"
+    },
+    "SandboxDetails": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "request": {
+          "$ref": "#/$defs/SandboxRequestKey"
+        },
+        "stopsAfterIdle": {
+          "type": "integer"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "labels"
+      ],
+      "type": "object"
+    },
+    "SandboxRequestKey": {
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/OCIDigest"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "key"
+      ],
+      "type": "object"
     },
     "SharedFolder": {
       "properties": {
@@ -2089,6 +2136,9 @@
         },
         "rosetta": {
           "type": "boolean"
+        },
+        "sandbox": {
+          "$ref": "#/$defs/SandboxDetails"
         },
         "secureBoot": {
           "type": "boolean"

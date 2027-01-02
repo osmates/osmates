@@ -163,9 +163,10 @@ import Testing
             let asked = try creation(environment: ["TOKEN": "s3"], cpuCount: 3, memorySize: 3 << 30)
             let first = try await sandboxes.create(asked, for: link)
             #expect(first.id == asked.request.record.id && first.state == .preparing && first.machine == nil)
-            return try await running(asked, link)
+            return try #require(try await wait(for: first.id, .running, link))
         }
 
+        #expect(sandbox.state == .running)
         #expect(sandbox.name == "py" && sandbox.labels == ["team": "web"] && sandbox.image.hasSuffix(Self.image))
         #expect(sandbox.cpuCount == 3 && sandbox.memorySize == 3 << 30 && sandbox.stopsAfterIdle == 15)
         #expect(sandbox.user == "1000:1000" && sandbox.folder == "/app")

@@ -17,8 +17,12 @@ import Testing
         let unset = Mirror(reflecting: machine).children.filter { Self.isNil($0.value) }.compactMap(\.label)
         #expect(unset.isEmpty, "set \(unset) in everyFieldSet")
 
-        let stored = Dictionary(
+        var stored = Dictionary(
             uniqueKeysWithValues: try Self.object(machine).map { (Self.resolved[$0.key] ?? $0.key, $0.value) })
+        // A sandbox's environment can hold secrets, so osmatesd keeps it too.
+        var sandbox = try #require(stored["sandbox"] as? [String: Any])
+        #expect(sandbox.removeValue(forKey: "environment") != nil)
+        stored["sandbox"] = sandbox
         let details = try Self.object(MachineDetails(machine))
         #expect(Set(stored.keys).symmetricDifference(details.keys) == Self.keptByOsmatesd)
         #expect(
@@ -55,6 +59,7 @@ import Testing
             dataDisks: [], diskBus: .nvme, egress: .open, disc: URL(filePath: "/Users/me/x.iso"),
             guestHostName: "dev-2", credentials: [], templateSince: date)
         machine.macOS = MacOSRecord(version: try #require(MacOSVersion("27.2")), reportedAt: date)
+        machine.sandbox = SandboxRecord(labels: ["team": "web"], environment: ["TOKEN": "s"])
         machine.seedHoldsPassword = true
         machine.sealedTPM = true
         machine.firmware = FirmwareRecord(version: "2025.02-8+deb13u1", sha256: String(repeating: "a", count: 64))

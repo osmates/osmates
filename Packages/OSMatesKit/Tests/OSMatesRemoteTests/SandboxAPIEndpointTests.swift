@@ -198,10 +198,11 @@ import Testing
 
     @Test func aDeleteEndsItsTokens() async throws {
         let id = try await mac.machine("one")
+        let machine = try #require(await mac.store.configurations.keys.first)
         let token = endpoint.tokens.make(for: id, owner: mac.secret.digest).secret
         let (status, json, _) = try await send("DELETE", "/sandboxes/\(id.wireID)")
         #expect(status == 202 && json["status"] as? String == "deleting" && json["id"] as? String == id.wireID)
-        #expect(await mac.jobs.requests == [.deleteMachine("one")])
+        #expect(await mac.jobs.requests == [.deleteMachine(machine.description)])
         #expect(endpoint.tokens.access(token) == nil)
     }
 
@@ -322,7 +323,7 @@ final class SandboxAPIMac: RemoteTokenSessions {
     let otherSecret = RemoteTokenSecret.make()
     let jobs = SandboxAPIJobs()
     private let credentials = [RemoteCredentialID.token(RemoteTokenID()), .token(RemoteTokenID())]
-    private let store = FakeMachineStore()
+    let store = FakeMachineStore()
     private let supervisor: VirtualMachineSupervisor
     private let reported = Mutex<[String?]>([])
 

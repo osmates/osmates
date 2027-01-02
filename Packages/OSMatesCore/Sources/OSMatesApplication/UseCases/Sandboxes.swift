@@ -10,16 +10,19 @@ public struct SandboxCreation: Sendable {
     // Nil is the preset's; one that lets more out is refused, as for any agent (ADR-0086).
     public var egress: EgressPolicy?
     public var timeLimitHours: Int?
+    // How long it has to be running, the person's answer included. Nil gives it as long as it takes.
+    public var timeout: Duration?
 
     public init(
         image: RegistryReference, name: String? = nil, request: SandboxRequest, egress: EgressPolicy? = nil,
-        timeLimitHours: Int? = nil
+        timeLimitHours: Int? = nil, timeout: Duration? = nil
     ) {
         self.image = image
         self.name = name
         self.request = request
         self.egress = egress
         self.timeLimitHours = timeLimitHours
+        self.timeout = timeout
     }
 }
 
@@ -74,6 +77,7 @@ public actor Sandboxes {
         var sandbox: Sandbox
         var key: SandboxRequestKey?
         var task: Task<Void, Never>?
+        var isLate = false
         var failedAt: ContinuousClock.Instant?
     }
 
@@ -132,16 +136,16 @@ public actor Sandboxes {
         }
     }
 
-    // Until `isReached` holds for every one of them, and for those gone with nil; what they are at the deadline.
+    // Until `isReached` holds for them, in the order asked and nil for one gone; what they are at the deadline.
     public func wait(
         for ids: [UUID], upTo limit: Duration, for link: any RemoteSessionLink,
-        until isReached: @Sendable (Sandbox?) -> Bool
+        until isReached: @Sendable ([Sandbox?]) -> Bool
     ) async throws -> [Sandbox] {
         let deadline = ContinuousClock.now + limit
         while true {
             let all = try await sandboxes(for: link)
             let found = ids.map { id in all.first { $0.id == id } }
-            if found.allSatisfy(isReached) || ContinuousClock.now >= deadline { return found.compactMap(\.self) }
+            if isReached(found) || ContinuousClock.now >= deadline { return found.compactMap(\.self) }
             try await Task.sleep(for: Self.poll)
         }
     }
@@ -158,23 +162,46 @@ public actor Sandboxes {
             task.cancel()
             return
         }
-        let found = try await sandbox(id, for: link)
-        _ = try await allowed(link, id: nil) { try await link.jobs.startJob(.deleteMachine(found.name)) }
+        _ = try await sandbox(id, for: link)
+        try await remove(id, of: owner, link)
+    }
+
+    // A temporary machine that runs goes by itself once it is off.
+    private func remove(_ id: UUID, of owner: String, _ link: any RemoteSessionLink) async throws {
+        let listed = try await link.service.library().machines.first {
+            $0.configuration?.creator == owner && $0.configuration?.sandbox?.id == id
+        }
+        guard let status = listed?.status else { return }
+        try await allowed(link, id: nil) {
+            if status.state.isFinal {
+                // By its ID: another may have the name by now, or a second request took it back first.
+                do {
+                    _ = try await finished(try await link.jobs.startJob(.deleteMachine(status.id.description)), link)
+                } catch ServiceError.noSuchMachine {}
+            } else {
+                _ = try await link.service.stop(
+                    status.id, force: true, workspace: .discard, discardingMemory: true)
+            }
+        }
     }
 
     // MARK: - Making one
 
     private func make(_ creation: SandboxCreation, named name: String, id: UUID, _ link: any RemoteSessionLink) async {
-        var clone = CloneRequest(
+        let clone = CloneRequest(
             source: nil, name: name, isEphemeral: true, preset: .agentSandbox, egress: creation.egress,
             agentTerms: AgentMachineTerms(timeLimitHours: creation.timeLimitHours), containerImage: creation.image,
             sandbox: creation.request)
-        clone.clipboard = nil
-        var made: MachineDetails?
+        let timer = creation.timeout.map { limit in
+            Task {
+                try await Task.sleep(for: limit)
+                self.late(id)
+            }
+        }
+        defer { timer?.cancel() }
         do {
             let job = try await allowed(link, id: id) { try await link.jobs.startJob(.cloneMachine(clone)) }
             guard case .machine(let machine) = try await finished(job, link) else { throw CancellationError() }
-            made = machine
             show(machine, as: id)
             let start = try await allowed(link, id: id) {
                 try await link.jobs.startJob(
@@ -184,18 +211,25 @@ public actor Sandboxes {
             try Task.checkCancellation()
             pending[id] = nil
         } catch {
-            if let made {
-                // Not in the cancelled task: the machine goes whatever ended its creation.
-                await Task { _ = try? await link.jobs.startJob(.deleteMachine(made.name)) }.value
-            }
-            if Task.isCancelled {
+            // Not in the cancelled task. A clone that ended as it was cancelled left its machine without saying so.
+            await Task { try? await self.remove(id, of: Self.owner(link), link) }.value
+            let isLate = pending[id]?.isLate == true
+            if Task.isCancelled, !isLate {
                 pending[id] = nil
             } else {
-                pending[id]?.sandbox.state = .failed(Self.explanation(of: error))
+                pending[id]?.sandbox.state = .failed(
+                    isLate
+                        ? Explanation(problem: "It was not running in the time it had.") : Self.explanation(of: error))
                 pending[id]?.failedAt = .now
                 pending[id]?.task = nil
             }
         }
+    }
+
+    private func late(_ id: UUID) {
+        guard let making = pending[id], making.sandbox.state != .stopping, making.failedAt == nil else { return }
+        pending[id]?.isLate = true
+        making.task?.cancel()
     }
 
     private func show(_ machine: MachineDetails, as id: UUID) {
@@ -206,16 +240,16 @@ public actor Sandboxes {
 
     // Runs `call` again once the person answered each question it met, for as long as a question stays open. `id` is
     // the sandbox whose state says so.
-    private func allowed(
-        _ link: any RemoteSessionLink, id: UUID?, _ call: () async throws -> JobStatus
-    ) async throws -> JobStatus {
+    private func allowed<Result>(
+        _ link: any RemoteSessionLink, id: UUID?, _ call: () async throws -> Result
+    ) async throws -> Result {
         let before = id.flatMap { pending[$0]?.sandbox.state }
         var deadline: Date?
         while true {
             do {
-                let status = try await call()
+                let result = try await call()
                 setState(before, of: id)
-                return status
+                return result
             } catch ServiceError.approvalPending(let ticket) {
                 guard let access = link.access else { throw ServiceError.approvalPending(ticket) }
                 let last = deadline ?? ticket.expiresAt
@@ -223,13 +257,18 @@ public actor Sandboxes {
                 setState(.waiting, of: id)
                 var isOver = false
                 while !isOver {
-                    guard now() < last else { throw ServiceError.approvalPending(ticket) }
+                    guard now() < last else { throw Self.unanswered }
                     isOver = try await access.waitForApproval(ticket.id, waiting: Self.personPoll, keepingOpen: false)
                     try Task.checkCancellation()
                 }
+                // A question that expired is over too, and another would be asked in its place.
+                guard now() < last else { throw Self.unanswered }
             }
         }
     }
+
+    private static let unanswered = ServiceFailure(
+        explanation: Explanation(problem: "Nobody answered OSMates' question on the Mac in time."))
 
     private func setState(_ state: Sandbox.State?, of id: UUID?) {
         guard let id, let state, let current = pending[id]?.sandbox.state, current != .stopping else { return }
@@ -337,6 +376,11 @@ public actor Sandboxes {
         }
         guard let listed, let machine = listed.configuration, let details = machine.sandbox else { return nil }
         guard details.request == key else { throw SandboxError.keyReused(details.id) }
+        // Its maker ended between its clone and its start, and a temporary machine that stopped is gone.
+        if listed.status.state == .stopped {
+            try await remove(details.id, of: owner, link)
+            return nil
+        }
         return Self.sandbox(machine, state: Self.state(listed.status))
     }
 

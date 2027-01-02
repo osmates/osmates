@@ -95,3 +95,10 @@ path = "fuzz_targets/agent_clipboard_png.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "agent_dhcp"
+path = "fuzz_targets/agent_dhcp.rs"
+test = false
+doc = false
+bench = false

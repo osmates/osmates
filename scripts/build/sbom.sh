@@ -44,7 +44,7 @@ fetch_sources() {
         name="$(field "$manifest" sourceArchive.name)" || continue
         url="$(field "$manifest" sourceArchive.url)"
         digest="$(field "$manifest" sourceArchive.sha256)"
-        commit="$(field "$manifest" sourceArchive.commit)"
+        commit="$(field "$manifest" sourceArchive.commit)" || commit=""
         archive="$WORK/sources/$name"
         if ! echo "$digest  $archive" | shasum -a 256 -c -s 2>/dev/null; then
             curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
@@ -53,7 +53,7 @@ fetch_sources() {
                 die "$url is not the archive whose SHA-256 $manifest names"
             mv "$archive.download" "$archive"
         fi
-        [[ "$(commit_of "$archive")" == "$commit" ]] || die "$name is not an archive of commit $commit"
+        [[ -z "$commit" || "$(commit_of "$archive")" == "$commit" ]] || die "$name is not an archive of commit $commit"
     done
 }
 

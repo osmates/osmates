@@ -397,3 +397,6 @@ Tools on this platform:
   status and what Android's programs print, and `ui-dump`, the XML of `uiautomator dump`.
 - Point 7 is amended by [ADR-0117](0117-imported-windows-machines-keep-system-uuid.md) on 2027-01-01: `machine-bundle`
   takes a `config.pvs` beside two `.hdd` folders.
+- Points 7 and 8 are amended by [ADR-0303](0303-machines-from-container-images.md) on 2027-01-02: `agent_dhcp` reads
+  the answers on a container machine's network, and the library gains `dhcp_wire`. An image's layers have no target:
+  the agent reads them in a machine without a network, on the empty disk they are written to.

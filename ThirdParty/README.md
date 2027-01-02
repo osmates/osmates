@@ -69,6 +69,11 @@ The app also carries U-Boot, the firmware an Android machine starts from, under 
 `AndroidFirmware/u-boot.bin`, with its license beside it. OSMates builds it from its fork and links it into nothing.
 Each release puts the source it was built from, `u-boot-<commit>-source.tar.gz`, beside the disk image.
 
+A machine made from a container image starts with [Linux](linux/README.md), under GPLv2 with its syscall note as a file
+of its own, `ContainerMachines/Image`, with its license beside it. <https://github.com/osmates/linux> builds it from
+kernel.org's release, unchanged. Each release puts its source, `linux-<version>-osmates-source.tar`, beside the disk
+image.
+
 The app updates itself with [Sparkle](https://github.com/sparkle-project/Sparkle).
 Sparkle uses MIT and the other licenses in its `LICENSE`, including bsdiff's BSD license.
 The command-line tool links Swift Argument Parser under Apache 2.0 with its Runtime Library Exception.

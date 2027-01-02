@@ -28,7 +28,8 @@ public struct ComponentManifest: Hashable, Sendable {
         public var name: String
         public var url: URL
         public var sha256: String
-        public var commit: String
+        // The commit a git archive is of; nil for an archive git didn't make.
+        public var commit: String?
     }
 
     // OSMates' fork that the component is built from: a branch of upstream plus OSMates' commits (ADR-0183).

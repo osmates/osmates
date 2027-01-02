@@ -8,11 +8,14 @@ import OSMatesDomain
 final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // The bytes the file has, an earlier attempt's included, and the whole file's when the server says.
     typealias Progress = @Sendable (_ received: UInt64, _ expected: UInt64?) -> Void
+    // The request a redirect becomes, or an error that ends the download.
+    typealias Redirect = @Sendable (URLRequest) throws -> URLRequest
 
     // Unchecked: the state below is touched only on `queue`, the session's serial delegate queue.
     private let queue: OperationQueue
     private let destination: URL
     private let progress: Progress?
+    private let redirect: Redirect
     private var handle: FileHandle?
     private var hasher: StreamingHasher
     private var resumedFrom: UInt64 = 0
@@ -23,7 +26,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var isCancelled = false
     // The bytes this download may add to what an earlier attempt kept, which the room was measured with.
     private let limit: UInt64?
-    private var source: URL?
+    private var source: URLRequest?
     // A range from the end of the partial file was refused: it is whole, or is fetched again from its start.
     private var isWhole = false
     private var startsOver = false
@@ -33,11 +36,14 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // Progress is reported at most once for this many bytes.
     static let progressStep: UInt64 = 4 << 20
 
-    private init(destination: URL, algorithm: DigestAlgorithm, limit: UInt64?, progress: Progress?) {
+    private init(
+        destination: URL, algorithm: DigestAlgorithm, limit: UInt64?, redirect: @escaping Redirect, progress: Progress?
+    ) {
         queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         self.destination = destination
         self.progress = progress
+        self.redirect = redirect
         self.limit = limit
         hasher = StreamingHasher(algorithm)
     }
@@ -47,7 +53,24 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         _ url: URL, to destination: URL, algorithm: DigestAlgorithm, limit: UInt64? = nil,
         configuration: URLSessionConfiguration = .ephemeral, progress: Progress? = nil
     ) async throws -> FileDigest {
-        let download = Download(destination: destination, algorithm: algorithm, limit: limit, progress: progress)
+        try await fetch(
+            URLRequest(url: url), to: destination, algorithm: algorithm, limit: limit, configuration: configuration,
+            redirect: overHTTPS, progress: progress)
+    }
+
+    private static let overHTTPS: Redirect = { request in
+        guard let target = request.url, target.scheme?.lowercased() == "https" else {
+            throw request.url.map(ImageError.insecureSource) ?? URLError(.badURL)
+        }
+        return request
+    }
+
+    static func fetch(
+        _ request: URLRequest, to destination: URL, algorithm: DigestAlgorithm, limit: UInt64?,
+        configuration: URLSessionConfiguration, redirect: @escaping Redirect, progress: Progress?
+    ) async throws -> FileDigest {
+        let download = Download(
+            destination: destination, algorithm: algorithm, limit: limit, redirect: redirect, progress: progress)
         let session = URLSession(configuration: configuration, delegate: download, delegateQueue: download.queue)
         defer { session.finishTasksAndInvalidate() }
         return try await withTaskCancellationHandler {
@@ -58,7 +81,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
                         return
                     }
                     do {
-                        let request = try download.prepare(url)
+                        let request = try download.prepare(request)
                         download.continuation = continuation
                         let task = session.dataTask(with: request)
                         download.task = task
@@ -102,30 +125,30 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard let target = request.url, target.scheme?.lowercased() == "https" else {
-            failure = ImageError.insecureSource(request.url ?? response.url ?? destination)
+        do {
+            completionHandler(try redirect(request))
+        } catch {
+            failure = error
             task.cancel()
             completionHandler(nil)
-            return
         }
-        completionHandler(request)
     }
 
     // Opens the destination, hashes what an earlier attempt left there, and asks for the rest.
-    private func prepare(_ url: URL) throws -> URLRequest {
+    private func prepare(_ request: URLRequest) throws -> URLRequest {
         if !FileManager.default.fileExists(atPath: destination.path) {
             FileManager.default.createFile(atPath: destination.path, contents: nil)
         }
         let handle = try FileHandle(forUpdating: destination)
         self.handle = handle
-        source = url
+        source = request
         while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
             hasher.update(chunk)
             resumedFrom += UInt64(chunk.count)
         }
         received = resumedFrom
-        var request = URLRequest(url: url)
-        if resumedFrom > 0, url.scheme == "https" || url.scheme == "http" {
+        var request = request
+        if resumedFrom > 0, let scheme = request.url?.scheme, scheme == "https" || scheme == "http" {
             request.setValue("bytes=\(resumedFrom)-", forHTTPHeaderField: "Range")
         }
         return request
@@ -214,7 +237,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         if startsOver, !isCancelled, let source {
             startsOver = false
-            let task = session.dataTask(with: URLRequest(url: source))
+            let task = session.dataTask(with: source)
             self.task = task
             task.resume()
             return

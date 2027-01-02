@@ -231,7 +231,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
             } catch let error as ProcessorModelError {
                 throw VirtualMachineSpecError.invalidProcessor(error)
             }
-        case .linuxKernel:
+        case .linuxKernel, .container:
             break
         }
         if case .macOS = boot, display == nil {
@@ -331,7 +331,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
         // Virtualization.framework's NVMe controller is its generic platform's only.
         if disks.contains(where: { $0.bus == .nvme }) {
             switch boot {
-            case .uefi, .linuxKernel: break
+            case .uefi, .linuxKernel, .container: break
             case .macOS, .firmware: throw VirtualMachineSpecError.nvmeNotHere
             }
         }
@@ -481,6 +481,7 @@ public struct VirtualMachineSpec: Codable, Hashable, Sendable, Identifiable {
     public var isLinux: Bool {
         switch boot {
         case .linuxKernel: guestSystem == nil || guestSystem == .linux
+        case .container: true
         case .uefi, .firmware: guestSystem == .linux
         case .macOS: false
         }
@@ -574,6 +575,7 @@ public enum SavedStateSource: Codable, Hashable, Sendable {
 
 public enum BootMethod: Hashable, Sendable {
     case linuxKernel(LinuxKernelBoot)
+    case container(ContainerBoot)
     case uefi(UEFIBoot)
     case macOS(MacOSBoot)
     // UEFI firmware on OSMates' own engine (ADR-0018), the way Windows will boot.
@@ -620,6 +622,7 @@ public struct FirmwareBoot: Codable, Hashable, Sendable {
 extension BootMethod: Codable {
     private struct MethodKey: CodingKey {
         static let linuxKernel = MethodKey(stringValue: "linuxKernel")
+        static let container = MethodKey(stringValue: "container")
         static let uefi = MethodKey(stringValue: "uefi")
         static let macOS = MethodKey(stringValue: "macOS")
         static let firmware = MethodKey(stringValue: "firmware")
@@ -646,6 +649,8 @@ extension BootMethod: Codable {
         switch key.stringValue {
         case MethodKey.linuxKernel.stringValue:
             self = .linuxKernel(try container.decode(LinuxKernelBoot.self, forKey: key))
+        case MethodKey.container.stringValue:
+            self = .container(try container.decode(ContainerBoot.self, forKey: key))
         case MethodKey.uefi.stringValue:
             self = .uefi(try container.decode(UEFIBoot.self, forKey: key))
         case MethodKey.macOS.stringValue:
@@ -666,6 +671,8 @@ extension BootMethod: Codable {
         switch self {
         case .linuxKernel(let boot):
             try container.encode(boot, forKey: .linuxKernel)
+        case .container(let boot):
+            try container.encode(boot, forKey: .container)
         case .uefi(let boot):
             try container.encode(boot, forKey: .uefi)
         case .macOS(let boot):
@@ -685,6 +692,28 @@ public struct LinuxKernelBoot: Codable, Hashable, Sendable {
         self.kernel = kernel
         self.initialRamdisk = initialRamdisk
         self.commandLine = commandLine
+    }
+}
+
+// OSMates' own kernel on a container image's files, with the guest agent as its first process; the worker takes both
+// from its app, so each start has the newest (ADR-0303).
+public struct ContainerBoot: Codable, Hashable, Sendable {
+    public static let layersTag = "layers"
+
+    public var hostName: String
+    // A folder of the image's layers and their list, which this start writes to the empty disk before the machine
+    // turns itself off.
+    public var layers: URL?
+
+    public init(hostName: String, layers: URL? = nil) {
+        self.hostName = hostName
+        self.layers = layers
+    }
+
+    // `osmates-agent/src/init.rs` reads it: what follows `--` is the agent's mode.
+    public var commandLine: String {
+        let unpacks = layers == nil ? "" : " osmates.layers=\(Self.layersTag)"
+        return "console=hvc0 quiet osmates.hostname=\(hostName)\(unpacks) -- init"
     }
 }
 

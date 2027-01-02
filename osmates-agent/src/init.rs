@@ -1,7 +1,9 @@
 // `/init` of a container machine (ADR-0303): an image has files and no system, so this is the guest's first process. It
 // mounts the image's disk and the kernel's file systems, enters the disk, keeps the agent running from a tmpfs, holds
 // the machine's address, reaps what its programs leave behind and turns the machine off. The image's own files stay as
-// they were pulled, apart from resolv.conf, hosts and hostname, as container runtimes write them.
+// they were pulled, apart from resolv.conf, hosts and hostname, as container runtimes write them. With
+// `osmates.layers=<tag>` on the kernel's command line it writes that share's layers to an empty disk and turns the
+// machine off, which makes the image's template.
 
 mod network;
 
@@ -16,6 +18,7 @@ use std::{fs, io, thread};
 // Its folder says to the agent that SIGUSR2 to process 1 turns the machine off, as BusyBox's init has it.
 pub const MARKER: &str = "/run/osmates/init";
 const ROOT: &str = "/root";
+const LAYERS: &str = "/layers";
 const AGENT: &str = "/run/osmates/osmates-agent";
 const DEFAULT_DISK: &str = "/dev/vda";
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -35,7 +38,7 @@ pub fn run() -> ExitCode {
     }
     let Err(error) = start();
     // osmatesd reads the console for it.
-    eprintln!("OSMATES-INIT failed {}: {}", error.step, error.cause);
+    eprintln!("OSMATES-TEMPLATE failed {}: {}", error.step, error.cause);
     end(libc::RB_POWER_OFF)
 }
 
@@ -65,6 +68,9 @@ fn start() -> Result<std::convert::Infallible, Failure> {
     let settings =
         Settings::read(&fs::read_to_string("/proc/cmdline").step("read the command line")?);
     mount(&settings.disk, ROOT, "ext4", 0, "").step(format!("mount {}", settings.disk))?;
+    if let Some(tag) = &settings.layers {
+        return fill(tag);
+    }
     for file_system in FILE_SYSTEMS {
         file_system.mount_in(Path::new(ROOT))?;
     }
@@ -85,6 +91,30 @@ fn start() -> Result<std::convert::Infallible, Failure> {
         .step("start the network")?;
     println!("OSMATES-INIT ready");
     keep(&signals)
+}
+
+// osmatesd reads the same words from a template's seal (ADR-0162), and the bytes read so far for its progress.
+fn fill(tag: &str) -> Result<std::convert::Infallible, Failure> {
+    mount(tag, LAYERS, "virtiofs", libc::MS_RDONLY, "").step("mount the layers")?;
+    let layers = crate::layers::open(Path::new(LAYERS)).step("open the layers")?;
+    let total: u64 = layers.iter().map(|opened| opened.size).sum();
+    std::env::set_current_dir(ROOT).step("enter the disk")?;
+    std::os::unix::fs::chroot(".").step("enter the disk")?;
+    // mke2fs makes it, and no image has it.
+    let _ = fs::remove_dir("/lost+found");
+    // SAFETY: it only sets this process's mask, so that modes are the image's own.
+    unsafe { libc::umask(0) };
+    let mut said = Instant::now();
+    crate::layers::unpack(Path::new("/"), layers, |read| {
+        if said.elapsed() >= Duration::from_millis(200) {
+            said = Instant::now();
+            println!("OSMATES-LAYERS {read} {total}");
+        }
+    })
+    .step("unpack")?;
+    crate::layers::flush(Path::new("/")).step("write the disk")?;
+    println!("OSMATES-TEMPLATE sealed");
+    end(libc::RB_POWER_OFF)
 }
 
 // The agent runs until the machine stops. One that ends, as after an update of its file, starts again.
@@ -212,6 +242,7 @@ impl Signals {
 struct Settings {
     disk: String,
     host_name: String,
+    layers: Option<String>,
 }
 
 impl Settings {
@@ -227,6 +258,7 @@ impl Settings {
         Settings {
             disk: value("root").unwrap_or_else(|| DEFAULT_DISK.into()),
             host_name: value("osmates.hostname").unwrap_or_else(|| "localhost".into()),
+            layers: value("osmates.layers"),
         }
     }
 }
@@ -397,6 +429,7 @@ mod tests {
         assert_eq!(settings.host_name, "b");
         let plain = Settings::read("console=hvc0 rootwait root=");
         assert_eq!(plain.disk, DEFAULT_DISK);
+        assert_eq!(plain.layers, None);
         assert_eq!(plain.host_name, "localhost");
     }
 

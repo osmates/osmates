@@ -113,6 +113,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
     private let presentFurtherDisplays: FurtherDisplayPresenter?
     private let guestAgent: GuestAgentEndpoint
     private let macGuestTools: URL?
+    private let containerBoot: ContainerBootFiles?
     private let diskImages: any DiskImageCopier
     private let checkShareFolder: ShareFolderCheck
     private let consoleLogs: any ConsoleLogs
@@ -142,6 +143,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
     // - sound: without it, no run records the Mac's input and the microphone's answer stays unknown.
     // - makeGPURenderer: without it, every Linux display is the framework's.
     // - openGuestInput: without it, a Linux display on the accelerated GPU takes no input.
+    // - containerBoot: without it, no machine made from a container image starts (ADR-0303).
     // - openGuestDNS: without it, a Linux guest's DNS keeps the servers its network gives.
     // - fileDrags: without them, no display takes files dropped on it or dragged off it (ADR-0043).
     // - usbDevices: without them, no run takes a USB device of the Mac's.
@@ -152,6 +154,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         presentFurtherDisplays: FurtherDisplayPresenter? = nil,
         guestAgent: GuestAgentEndpoint,
         macGuestTools: URL? = nil,
+        containerBoot: ContainerBootFiles? = nil,
         diskImages: any DiskImageCopier,
         checkShareFolder: @escaping ShareFolderCheck,
         consoleLogs: any ConsoleLogs,
@@ -183,6 +186,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         self.presentFurtherDisplays = presentFurtherDisplays
         self.guestAgent = guestAgent
         self.macGuestTools = macGuestTools
+        self.containerBoot = containerBoot
         self.diskImages = diskImages
         self.consoleLogs = consoleLogs
         self.reserve = reserve
@@ -224,7 +228,8 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         var accelerated = await acceleratedGPU(for: spec, macOS: macOS)
         let configuration: VZVirtualMachineConfiguration
         do {
-            let builder = VirtualMachineConfigurationBuilder(macGuestTools: macGuestTools)
+            let builder = VirtualMachineConfigurationBuilder(
+                macGuestTools: macGuestTools, containerBoot: containerBoot)
             func make(gpu: (any AcceleratedDisplay)?) throws -> VZVirtualMachineConfiguration {
                 try builder.makeConfiguration(
                     for: built, networkAttachment: networkBinding?.binding.attachment,
@@ -255,7 +260,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         switch spec.boot {
         case .uefi(let boot): persistentFiles.append(boot.variableStore)
         case .macOS(let boot): persistentFiles.append(boot.auxiliaryStorage)
-        case .linuxKernel, .firmware: break
+        case .linuxKernel, .container, .firmware: break
         }
         if let caching {
             Self.logger.notice(
@@ -365,7 +370,9 @@ public final class VirtualizationEngine: VirtualMachineEngine {
             _ = try VZMacAuxiliaryStorage(
                 creatingStorageAt: boot.auxiliaryStorage, hardwareModel: requirements.hardwareModel)
             // The installer's machine has no console, and with osmatesd's silent streams no sink or source.
-            configuration = try VirtualMachineConfigurationBuilder(macGuestTools: macGuestTools).makeConfiguration(
+            configuration = try VirtualMachineConfigurationBuilder(
+                macGuestTools: macGuestTools, containerBoot: containerBoot
+            ).makeConfiguration(
                 for: spec, networkAttachment: nil, console: nil)
         } catch let error as VirtualizationError {
             throw error

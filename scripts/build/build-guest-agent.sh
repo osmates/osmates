@@ -10,6 +10,8 @@ set -euo pipefail
 # and license (ADR-0030, ADR-0042, ADR-0043), and the Windows 3D driver package's zip (ADR-0193).
 # When OSMATES_WINDOWS_AGENT, a build setting or an environment variable, names a file, it ships as the Windows agent
 # once scripts/build/check-authenticode.sh has found it to be this build with one Authenticode signature (ADR-0089).
+# ContainerMachines/initramfs.gz has the Linux agent alone in it, as the first process of a container machine
+# (ADR-0303).
 # OSMATES_AGENT_FEATURES names Cargo features, built in a target folder of their own: `make update-variant` sets
 # build-variant, which gives the agents another build with the same protocol (ADR-0093).
 
@@ -61,6 +63,13 @@ build aarch64-unknown-linux-musl
 build aarch64-pc-windows-gnullvm
 MACOSX_DEPLOYMENT_TARGET=14.0 build aarch64-apple-darwin
 install -m 0755 "$TARGET_DIR/aarch64-unknown-linux-musl/release/osmates-agent" "$OUTPUT/osmates-agent-linux-arm64"
+# Through a tar archive, whose entries have no inode, so that the same agent gives the same bytes on any Mac.
+mkdir -p "$OUTPUT/ContainerMachines"
+(
+    cd "$TARGET_DIR/aarch64-unknown-linux-musl/release"
+    printf '#mtree\ninit type=file mode=0755 uid=0 gid=0 time=0 contents=osmates-agent\n' |
+        /usr/bin/bsdtar -cf - @- | /usr/bin/bsdtar --format=newc -cf - @- | gzip -n -9
+) >"$OUTPUT/ContainerMachines/initramfs.gz"
 WINDOWS="$TARGET_DIR/aarch64-pc-windows-gnullvm/release/osmates-agent.exe"
 if [[ -n "$SIGNED_WINDOWS" ]]; then
     "$CRATE/../scripts/build/check-authenticode.sh" "$WINDOWS" "$SIGNED_WINDOWS"

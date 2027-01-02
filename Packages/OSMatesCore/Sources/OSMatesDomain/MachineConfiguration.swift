@@ -396,7 +396,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     // An imported Linux machine, or one installed by hand, has no seed: a new instance would change the person's
     // system (ADR-0147, ADR-0204).
     private func seedDisk(in bundle: MachineBundle) -> [DiskSpec] {
-        takesAgentFromDisc || operatingSystem == .android ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
+        takesAgentFromDisc || isContainer || operatingSystem == .android
+            ? [] : [DiskSpec(image: bundle.seed, readOnly: true)]
     }
 
     private func bootSpec(in bundle: MachineBundle) -> VirtualMachineSpec {
@@ -413,6 +414,19 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
                 disks: disks(in: bundle) + seedDisk(in: bundle),
                 network: network,
                 display: display,
+                serialConsoleLog: bundle.serialLog,
+                guestSystem: operatingSystem
+            )
+        case .linux where isContainer:
+            VirtualMachineSpec(
+                id: id,
+                name: name,
+                cpuCount: cpuCount,
+                memorySize: memorySize,
+                boot: .container(ContainerBoot(hostName: hostName)),
+                machineIdentifierFile: bundle.machineIdentifier,
+                disks: disks(in: bundle),
+                network: network,
                 serialConsoleLog: bundle.serialLog,
                 guestSystem: operatingSystem
             )
@@ -692,12 +706,15 @@ public struct ImageSource: Codable, Hashable, Sendable {
     public var androidSavedAs: UUID?
     // The Mac's Xcode that the template for Xcode work copied in (ADR-0179).
     public var xcode: XcodeApp?
+    // What the container image a machine runs on gives its programs; `location` is the image's reference and `digest`
+    // its manifest's (ADR-0303).
+    public var container: ContainerDefaults?
 
     public init(
         image: String, digest: String? = nil, build: String? = nil, version: String? = nil, installedOn: String? = nil,
         location: String? = nil, format: DiskImageFormat? = nil, virtualSize: UInt64? = nil,
         windows: WindowsSetup? = nil, macOSLocale: MacOSLocale? = nil, linuxLocale: LinuxLocale? = nil,
-        android: AndroidImage? = nil, xcode: XcodeApp? = nil
+        android: AndroidImage? = nil, xcode: XcodeApp? = nil, container: ContainerDefaults? = nil
     ) {
         self.image = image
         self.digest = digest
@@ -712,6 +729,7 @@ public struct ImageSource: Codable, Hashable, Sendable {
         self.linuxLocale = linuxLocale
         self.android = android
         self.xcode = xcode
+        self.container = container
     }
 }
 

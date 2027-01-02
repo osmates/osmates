@@ -31,6 +31,8 @@ mod input;
 #[cfg(any(windows, test))]
 mod install;
 mod keyboard;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod layers;
 #[cfg(target_os = "macos")]
 mod library;
 #[cfg(unix)]

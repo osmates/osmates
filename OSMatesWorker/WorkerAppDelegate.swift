@@ -225,6 +225,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 try await GuestAgentClient.connect(over: connection, frozenTime: frozenTime)
             },
             macGuestTools: resources.appending(path: "MacGuestTools", directoryHint: .isDirectory),
+            containerBoot: ContainerBootFiles(
+                folder: resources.appending(path: "ContainerMachines", directoryHint: .isDirectory)),
             diskImages: diskImages,
             checkShareFolder: { share, protected, others in
                 try FUSEServer.checkFolder(share, outside: protected, others: others).get()

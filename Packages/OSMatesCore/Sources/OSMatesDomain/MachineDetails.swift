@@ -308,6 +308,9 @@ extension ConfiguredMachine {
         egress ?? .open
     }
 
+    // Made from a container image, whose files it runs on under OSMates' own kernel (ADR-0303).
+    public var isContainer: Bool { source?.container != nil }
+
     // Imported or installed by hand: no seed, whose cloud-init would change the person's system (ADR-0147, ADR-0204).
     public var takesAgentFromDisc: Bool {
         imported != nil || (source?.image == MachineTemplate.linuxISOID && origin == nil)

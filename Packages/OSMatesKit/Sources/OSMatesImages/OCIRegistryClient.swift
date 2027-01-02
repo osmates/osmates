@@ -182,6 +182,47 @@ actor OCIRegistryClient: ImageRegistry {
         return data
     }
 
+    // The request for its presence signs in and finds a blob that is missing, so the download carries a token that
+    // holds. Another attempt goes on from what the last one wrote.
+    func download(
+        _ blob: OCIDescriptor, to file: URL, progress: @escaping @Sendable (UInt64) -> Void
+    ) async throws {
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        let part = file.appendingPathExtension("download")
+        let digest = blob.digest.description
+        var attempt = 0
+        while true {
+            guard try await hasBlob(blob.digest) else {
+                throw ServiceError.imageTransfer(.blobMissing(reference: reference.description, digest: digest))
+            }
+            do {
+                let url = url("blobs", digest)
+                var request = URLRequest(url: url)
+                request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+                request.setValue(authorization, forHTTPHeaderField: "Authorization")
+                let actual = try await Download.fetch(
+                    request, to: part, algorithm: .sha256, limit: blob.size, configuration: session.configuration,
+                    redirect: { try Self.redirected($0, from: url, keepsBody: false) },
+                    progress: { received, _ in progress(received) })
+                guard actual.hex == blob.digest.hex else {
+                    try? FileManager.default.removeItem(at: part)
+                    throw ServiceError.imageTransfer(.digestMismatch(reference: reference.description, digest: digest))
+                }
+                try FileManager.default.moveItem(at: part, to: file)
+                return
+            } catch ImageError.roomExceeded {
+                try? FileManager.default.removeItem(at: part)
+                throw ServiceError.imageTransfer(.digestMismatch(reference: reference.description, digest: digest))
+            } catch ImageError.downloadFailed(let reason) {
+                attempt += 1
+                guard attempt < Self.attempts else {
+                    throw ServiceError.imageTransfer(.unreachable(registry: registry, reason: reason))
+                }
+                try await wait(attempt)
+            }
+        }
+    }
+
     // MARK: - Tags and referrers (ADR-0197)
 
     static let tagListLimit = 1 << 20
@@ -496,32 +537,33 @@ actor OCIRegistryClient: ImageRegistry {
 
     // A redirect keeps the Authorization field only on the same origin and never goes from HTTPS to plain HTTP away from
     // this Mac. With `keepsBody`, a body goes to no other origin: a token request's holds the identity token.
+    private static func redirected(_ request: URLRequest, from origin: URL, keepsBody: Bool) throws -> URLRequest {
+        let registry = origin.host() ?? ""
+        guard let target = request.url else { throw URLError(.badURL) }
+        let scheme = target.scheme?.lowercased()
+        let secure =
+            scheme == "https"
+            || (scheme == "http" && target.host().map(isLoopback) == true && origin.scheme?.lowercased() == "http")
+        guard secure else {
+            throw ServiceError.imageTransfer(.insecure(registry: registry, url: target.absoluteString))
+        }
+        var redirected = request
+        if !sameOrigin(target, origin) {
+            if keepsBody, request.httpBody != nil || request.httpBodyStream != nil {
+                throw ServiceError.imageTransfer(
+                    .registryFailed(
+                        registry: registry, status: 307, message: "it redirects the sign-in to another host"))
+            }
+            redirected.setValue(nil, forHTTPHeaderField: "Authorization")
+        }
+        return redirected
+    }
+
     static func exchange(limit: Int, origin: URL, keepsBody: Bool = false) -> BoundedExchange {
         let registry = origin.host() ?? ""
         return BoundedExchange(
             limit: limit, errorLimit: errorBodyLimit,
-            redirect: { request in
-                guard let target = request.url else { return nil }
-                let scheme = target.scheme?.lowercased()
-                let secure =
-                    scheme == "https"
-                    || (scheme == "http" && target.host().map(isLoopback) == true
-                        && origin.scheme?.lowercased() == "http")
-                guard secure else {
-                    throw ServiceError.imageTransfer(.insecure(registry: registry, url: target.absoluteString))
-                }
-                var redirected = request
-                if !sameOrigin(target, origin) {
-                    if keepsBody, request.httpBody != nil || request.httpBodyStream != nil {
-                        throw ServiceError.imageTransfer(
-                            .registryFailed(
-                                registry: registry, status: 307,
-                                message: "it redirects the sign-in to another host"))
-                    }
-                    redirected.setValue(nil, forHTTPHeaderField: "Authorization")
-                }
-                return redirected
-            },
+            redirect: { try redirected($0, from: origin, keepsBody: keepsBody) },
             overflow: { response, bound in
                 ServiceError.imageTransfer(
                     .registryFailed(

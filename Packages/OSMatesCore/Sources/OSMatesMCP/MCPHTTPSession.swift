@@ -219,6 +219,11 @@ actor RemoteMCPSession {
         return exchange
     }
 
+    // A request of its token's that carries no MCP message, such as the sandbox API's (ADR-0304).
+    func noteUse() {
+        lastRequest = .now
+    }
+
     // An older client's notification, such as notifications/initialized or a cancel of one of its requests.
     func notify(_ post: StreamableHTTPExchange.Post) async {
         lastRequest = .now

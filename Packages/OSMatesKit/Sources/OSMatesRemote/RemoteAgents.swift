@@ -60,6 +60,15 @@ struct RemoteAgents: Sendable {
         switch reply {
         case .answer(let answer): return Self.response(answer)
         case .stream(let stream): return await response(stream)
+        case .content(let fields, let source):
+            return Response(
+                status: .ok, headers: Self.headers(fields),
+                body: ResponseBody { writer in
+                    while let part = try await source.next() {
+                        try await writer.write(ByteBuffer(bytes: part))
+                    }
+                    try await writer.finish(nil)
+                })
         }
     }
 

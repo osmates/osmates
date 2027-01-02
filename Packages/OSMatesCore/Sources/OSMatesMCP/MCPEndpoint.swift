@@ -4,7 +4,7 @@ import OSMatesDomain
 import os
 
 // One listener's MCP endpoint, without sockets (ADR-0150 points 4 to 9).
-public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
+public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint, RemoteTokenSessions {
     public struct Limits: Sendable {
         // A session without a request for this long ends, as an agent's lease does by default (ADR-0077 point 9).
         public var idle: Duration
@@ -103,7 +103,7 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
     private func caller(of secret: RemoteTokenSecret) async throws -> Caller {
         let digest = secret.digest
         guard case .cloud = rules.credentials else {
-            return Caller(key: "token:" + digest.hex, credential: .token(digest))
+            return Self.caller(of: digest)
         }
         let access: CloudAccess
         if let known = checked[digest] {
@@ -125,6 +125,22 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
             checked[digest] = access
         }
         return Caller(key: "grant:" + access.grant.rawValue, credential: .cloud(digest))
+    }
+
+    // The session its 2026-07-28 requests to `/mcp` share, so both have one lease.
+    public func link(
+        for token: RemoteTokenDigest, peer: String, reportedName: String?
+    ) async throws -> any RemoteSessionLink {
+        guard case .tokens = rules.credentials else { throw ServiceError.remoteTokenRefused }
+        guard !draining else { throw RemoteSessionRefusal.draining }
+        let session = try await modernSession(caller: Self.caller(of: token), peer: peer, reportedName: reportedName)
+        await session.noteUse()
+        activity()
+        return session.link
+    }
+
+    private static func caller(of token: RemoteTokenDigest) -> Caller {
+        Caller(key: "token:" + token.hex, credential: .token(token))
     }
 
     // A revoked or ended grant's access tokens are forgotten with osmatesd's next state.
@@ -266,7 +282,7 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
     private func adopt(_ session: RemoteMCPSession) async throws -> RemoteMCPSession {
         guard !draining else {
             await session.link.close()
-            throw Draining()
+            throw RemoteSessionRefusal.draining
         }
         modern[session.key] = session
         return session
@@ -309,7 +325,7 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
         detached[id] = nil
         guard !draining else {
             await link.close()
-            throw Draining()
+            throw RemoteSessionRefusal.draining
         }
         let session = RemoteMCPSession(
             link: link, era: .legacy, key: caller.key, mcpSession: id, address: peer, client: caller.client,
@@ -362,22 +378,20 @@ public actor MCPEndpoint: CloudMCPEndpoint, DeviceMCPEndpoint {
             checks = (second, 0)
         }
         checks.count += 1
-        guard checks.count <= limits.checksPerSecond else { throw Busy() }
+        guard checks.count <= limits.checksPerSecond else { throw RemoteSessionRefusal.busy }
     }
 
     private static let internalError = -32603
 
     private struct UnknownSession: Error {}
-    private struct Busy: Error {}
-    private struct Draining: Error {}
 
     private func answer(for error: any Error, id: JSONValue? = nil) -> HTTPAnswer {
         switch error {
         case is UnknownSession:
             return StreamableHTTPExchange.unknownSession
-        case is Busy:
+        case RemoteSessionRefusal.busy:
             return HTTPAnswer(status: 429, fields: [HTTPField("Retry-After", "1")])
-        case is Draining:
+        case RemoteSessionRefusal.draining:
             return HTTPAnswer(status: 503)
         case ServiceError.remoteTokenRefused:
             return rules.unauthorized(refused: true)

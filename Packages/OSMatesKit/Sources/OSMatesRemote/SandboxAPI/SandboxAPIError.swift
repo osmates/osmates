@@ -72,7 +72,10 @@ struct SandboxAPIError: Error, Hashable {
                 status: 409, code: "IDEMPOTENCY_KEY_REUSED",
                 message: "Sandbox \(id.uuidString.lowercased()) was asked for with this key and another request.")
         case SandboxError.notRunning(let sandbox):
-            self.init(status: 409, code: "SANDBOX_NOT_RUNNING", message: "Sandbox \(sandbox.name) is not running.")
+            let reason =
+                sandbox.state == .waiting
+                ? "waits for an answer to OSMates' question on the Mac." : "is not running."
+            self.init(status: 409, code: "SANDBOX_NOT_RUNNING", message: "Sandbox \(sandbox.name) \(reason)")
         case is SandboxRecordError, is GuestRequestError: self = .badRequest(String(describing: error))
         case ServiceError.remoteTokenRefused: self = .unauthorized
         case RemoteSessionRefusal.busy:

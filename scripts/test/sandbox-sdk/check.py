@@ -74,7 +74,9 @@ print("copied")
 
 assert [item.id for item in client.list().items] == [sandbox.id]
 found = client.get(sandbox.id)
-assert (found.name, found.labels) == ("check", {"team": "web"}), found
+# The SDK adds the name to the labels, and searches there.
+assert (found.name, found.labels) == ("check", {"team": "web", "name": "check"}), (found.name, found.labels)
+assert [item.id for item in client.find_by_name("check")] == [sandbox.id]
 
 assert "spot" in refused(BadRequestError, lambda: client.create("python:3.12-slim", spot=True))
 refused(UnsupportedOperationError, lambda: sandbox.process.start("cat", stdin="open"))

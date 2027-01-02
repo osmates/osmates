@@ -5,6 +5,7 @@ use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{fs, thread};
 
@@ -19,7 +20,8 @@ const LAST_WAIT: Duration = Duration::from_secs(16);
 // RFC 2131 4.4.5: a renewal is sent again no sooner than this.
 const RENEW_AGAIN: u32 = 60;
 
-pub fn hold() {
+// Says on `addressed` that the machine has its address. The sender goes away with a machine that has no card.
+pub fn hold(addressed: &Sender<()>) {
     if let Err(error) = up("lo") {
         eprintln!("The loopback interface didn't come up: {error}");
     }
@@ -33,7 +35,7 @@ pub fn hold() {
     };
     let mut wait = FIRST_WAIT;
     loop {
-        if let Err(error) = card.lease() {
+        if let Err(error) = card.lease(addressed) {
             eprintln!("No address on {}: {error}", card.name);
             thread::sleep(wait);
             wait = (wait * 2).min(LAST_WAIT);
@@ -70,11 +72,13 @@ impl Card {
     }
 
     // Returns once the lease is gone, for the next one to start anew.
-    fn lease(&self) -> io::Result<()> {
+    fn lease(&self, addressed: &Sender<()>) -> io::Result<()> {
         up(&self.name)?;
         let socket = self.socket()?;
         let mut held = self.take(&socket)?;
         self.configure(&held)?;
+        // Nothing waits for it after the first.
+        let _ = addressed.send(());
         while let Some(times) = held.times() {
             let clock = Alarm::new()?;
             let start = now();

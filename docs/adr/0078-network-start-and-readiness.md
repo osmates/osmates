@@ -99,7 +99,8 @@ Mac answers. A `pf` NAT rule fixes it, which needs root.
    - then `network/check`: TCP to port 53 of up to three of the Mac's name servers whose route leaves through the
      interface of the Mac's internet route, 3 seconds each, at once, closed without data (RFC 7766 makes TCP part of
      every name server), and one query for the root zone's name servers over UDP to up to three of the guest's own
-     (RFC 1035; resolv.conf(5), and the adapters' DNS servers on Windows);
+     (RFC 1035; resolv.conf(5), and the adapters' DNS servers on Windows), sent again every half second until its
+     answer, since macOS serves names on a new network only after about two seconds;
    - every target silent or unreachable is `isolated`, naming the interface, a tunnel such as a VPN when it is
      point-to-point; no route is `isolated` too; no lookup answered is `noDNS`; no target behind a tunnel is
      `tunnelUnchecked`, and no target otherwise `unchecked`; else `connected`; a lost attachment is `lost` until the
@@ -147,8 +148,8 @@ Mac answers. A `pf` NAT rule fixes it, which needs root.
 - Until the probe selects the worker's network, machines on Virtualization.framework's NAT still share one subnet and
   reach each other; after, each has a subnet of its own (ADR-0008 decision 1), and a revert to memory costs about 2
   seconds of link and a new address.
-- Each run makes one TCP connection from the guest to the Mac's name servers and one UDP query to its own, more only
-  while the guest is not connected. A guest learns the addresses of the Mac's name servers, which may be a company
+- Each run makes one TCP connection from the guest to the Mac's name servers and one UDP query to its own until it's
+  answered, more only while the guest is not connected. A guest learns the addresses of the Mac's name servers, which may be a company
   network's.
 - A guest that resolves names another way than the servers it lists, as through DNS over HTTPS, may read `noDNS`
   falsely; the reason names the servers tried. Readiness needs the agent: a machine without one has none.

@@ -1,5 +1,6 @@
 // network/check (ADR-0078): TCP connections to the targets the host names, closed without data, and with `lookup`
-// one query for the root zone's name servers (RFC 1035) to each of up to three of the guest's own name servers.
+// one query for the root zone's name servers (RFC 1035) to each of up to three of the guest's own name servers, sent again
+// until it is answered.
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io;
@@ -14,6 +15,8 @@ const MAX_TARGETS: usize = 4;
 const MAX_SERVERS: usize = 3;
 pub const TIMEOUTS_MS: std::ops::RangeInclusive<u64> = 100..=10_000;
 const DNS_PORT: u16 = 53;
+// A query is a datagram that may be lost: the Mac's name service answers a new network only after a second or so.
+const DNS_RESEND: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -383,27 +386,30 @@ fn look_up(server: SocketAddr, timeout: Duration) -> Lookup {
     };
     let deadline = Instant::now() + timeout;
     let id = query_id();
-    let sent = UdpSocket::bind(local).and_then(|socket| {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "DNS lookup deadline",
-            ));
-        }
-        socket.set_write_timeout(Some(left))?;
-        socket.send_to(&query(id), server)?;
-        Ok(socket)
-    });
-    let socket = match sent {
+    let socket = match UdpSocket::bind(local) {
         Ok(socket) => socket,
         Err(error) => return lookup(unreachable_or_timed_out(&error), None),
     };
+    let mut sends_at = Instant::now();
     // The largest UDP payload: Windows fails a receive into a buffer shorter than the datagram (WSAEMSGSIZE).
     let mut reply = vec![0u8; 65_535];
     loop {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() || socket.set_read_timeout(Some(left)).is_err() {
+        let now = Instant::now();
+        let left = deadline.saturating_duration_since(now);
+        if left.is_zero() {
+            return lookup(LookupOutcome::TimedOut, None);
+        }
+        if now >= sends_at {
+            let sent = socket
+                .set_write_timeout(Some(left))
+                .and_then(|()| socket.send_to(&query(id), server));
+            if let Err(error) = sent {
+                return lookup(unreachable_or_timed_out(&error), None);
+            }
+            sends_at = now + DNS_RESEND;
+        }
+        let wait = left.min(sends_at.saturating_duration_since(now));
+        if socket.set_read_timeout(Some(wait)).is_err() {
             return lookup(LookupOutcome::TimedOut, None);
         }
         match socket.recv_from(&mut reply) {
@@ -417,7 +423,10 @@ fn look_up(server: SocketAddr, timeout: Duration) -> Lookup {
                 }
             }
             Ok(_) => {}
-            Err(error) => return lookup(unreachable_or_timed_out(&error), None),
+            Err(error) => match unreachable_or_timed_out(&error) {
+                LookupOutcome::TimedOut => {}
+                outcome => return lookup(outcome, None),
+            },
         }
     }
 }
@@ -699,6 +708,27 @@ mod tests {
     fn a_reply_to_another_query_is_ignored() {
         let lookup = look_up(responder(0, true, 0), Duration::from_millis(300));
         assert_eq!(lookup.outcome, LookupOutcome::TimedOut);
+    }
+
+    #[test]
+    fn a_lost_query_is_sent_again() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let address = socket.local_addr().unwrap();
+        let responder = std::thread::spawn(move || {
+            let mut lost = [0u8; 512];
+            let (lost_length, _) = socket.recv_from(&mut lost).unwrap();
+            let mut bytes = [0u8; 512];
+            let (length, from) = socket.recv_from(&mut bytes).unwrap();
+            assert_eq!(bytes[..length], lost[..lost_length]);
+            bytes[2] |= 0x80;
+            socket.send_to(&bytes[..length], from).unwrap();
+        });
+        let lookup = look_up(address, Duration::from_secs(5));
+        responder.join().unwrap();
+        assert_eq!(lookup.outcome, LookupOutcome::Answered);
     }
 
     #[test]

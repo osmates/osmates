@@ -31,7 +31,7 @@ date: 2027-01-02
 ## Decision
 
 1. **A machine like the others.** A container machine is a Linux machine on Virtualization.framework, with
-   `BootMethod.linuxKernel` and no display. Its worker, guest agent, filter, credentials, snapshots and stop are those
+   `BootMethod.container` and no display. Its worker, guest agent, filter, credentials, snapshots and stop are those
    of every Linux machine. What its guest lacks, a capability says.
 2. **Its template.** osmatesd resolves the reference to its arm64 manifest and downloads config and layers with the
    registry client, each checked against its digest. A machine then unpacks them itself: a worker without a window
@@ -45,8 +45,9 @@ date: 2027-01-02
    has the source, the configuration and a build attestation. The app carries the two files as it carries U-Boot, pinned
    by SHA-256 and with the license beside them.
 4. **The init.** `osmates-agent init` is `/init` of an initramfs the app's build makes with the agent alone in it. It
-   mounts the disk and the kernel's file systems, enters the disk, starts the agent from a tmpfs, reaps what is
-   orphaned, and takes and renews the machine's address by DHCP, which the kernel's own `ip=dhcp` never renews. So the
+   mounts the disk and the kernel's file systems, enters the disk, takes and renews the machine's address by DHCP, which
+   the kernel's own `ip=dhcp` never renews, starts the agent from a tmpfs once it has the address or after two seconds,
+   and reaps what is orphaned. So the
    image's files stay as pulled, and an update of OSMates updates the agent of every container machine at its next
    start.
 5. **The image's config.** Its environment, user and folder are the defaults of a program run without its own. Its

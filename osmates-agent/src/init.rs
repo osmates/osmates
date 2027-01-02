@@ -12,6 +12,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
@@ -25,6 +26,8 @@ const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 // Docker's stop, which programs in images are written for.
 const STOP_WAIT: Duration = Duration::from_secs(10);
 const RESTART_AFTER: Duration = Duration::from_secs(1);
+// A program in a container finds its network there, so the agent takes none before the address. DHCP's first two asks fit.
+const ADDRESS_WAIT: Duration = Duration::from_secs(2);
 // systemd's limits: select(2) fails on descriptors past 1024, and a program that wants more raises its own.
 const OPEN_FILES: libc::rlimit = libc::rlimit {
     rlim_cur: 1024,
@@ -85,10 +88,12 @@ fn start() -> Result<std::convert::Infallible, Failure> {
     name(&settings.host_name).step("name the machine")?;
     // SAFETY: the limit is a whole structure, and the call takes no other pointer.
     check(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &OPEN_FILES) }).step("limits")?;
+    let (addressed, address) = mpsc::channel();
     thread::Builder::new()
         .name("network".into())
-        .spawn(network::hold)
+        .spawn(move || network::hold(&addressed))
         .step("start the network")?;
+    let _ = address.recv_timeout(ADDRESS_WAIT);
     println!("OSMATES-INIT ready");
     keep(&signals)
 }

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-02
 ---
 

@@ -7,6 +7,8 @@ public enum ContainerImageFormat {
     public static let largestConfig = 4 << 20
     // Docker's and containerd's overlay mounts take at most 127 layers, so no image that runs there has more.
     public static let mostLayers = 127
+    // Of the layers as the registry stores them; the disk they go to is never as large.
+    public static let largestImage: UInt64 = 1 << 40
 
     public static let configTypes: Set = [
         "application/vnd.oci.image.config.v1+json", "application/vnd.docker.container.image.v1+json",
@@ -170,9 +172,10 @@ public struct ContainerImage: Hashable, Sendable {
             guard ContainerImageFormat.layerTypes.contains(layer.mediaType) else {
                 throw .malformed("it has a layer of type \(layer.mediaType)")
             }
-            let (sum, overflow) = size.addingReportingOverflow(layer.size)
-            guard !overflow else { throw .malformed("its layers have no possible size") }
-            size = sum
+            guard layer.size <= ContainerImageFormat.largestImage - size else {
+                throw .malformed("its layers are too large")
+            }
+            size += layer.size
         }
         layers = zip(manifest.layers, diffIDs).map { Layer(stored: $0, diffID: $1) }
         defaults = ContainerDefaults(
@@ -214,24 +217,27 @@ public struct ContainerImage: Hashable, Sendable {
 public struct ContainerLayerList: Encodable, Hashable, Sendable {
     public static let fileName = "layers.json"
 
+    enum CodingKeys: String, CodingKey {
+        case entries = "layers"
+        case folder
+    }
+
     public struct Entry: Encodable, Hashable, Sendable {
         public var file: String
         public var diffId: OCIDigest
     }
 
     public var entries: [Entry]
+    // Where the image's programs start, which its layers need not have.
+    public var folder: String?
 
     // Two layers may be the same bytes, which are stored once.
     public init(_ image: ContainerImage) {
         entries = image.layers.map { Entry(file: Self.file(of: $0), diffId: $0.diffID) }
+        folder = image.defaults.folder
     }
 
     public static func file(of layer: ContainerImage.Layer) -> String {
         layer.stored.digest.hex
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(entries)
     }
 }

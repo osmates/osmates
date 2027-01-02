@@ -3,6 +3,9 @@
 // as root in a machine without a network, whose disk is the only thing it can write. Each layer's uncompressed bytes
 // are checked against the image's config.
 
+mod frames;
+mod records;
+
 use std::collections::HashSet;
 use std::ffi::{CString, OsStr, OsString};
 use std::fs::{self, File};
@@ -13,14 +16,24 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use tar::{Archive, Entry, EntryType};
+use tar::EntryType;
+
+use records::{Record, Records};
 
 pub const LIST: &str = "layers.json";
 const WHITEOUT: &[u8] = b".wh.";
 const OPAQUE: &[u8] = b".wh..wh..opq";
-const XATTR: &str = "SCHILY.xattr.";
 
-// What osmatesd writes beside the layers, lowest first.
+// What osmatesd writes beside the layers.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct List {
+    // Lowest first.
+    layers: Vec<Layer>,
+    // Where the image's programs start, which the image need not have.
+    folder: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Layer {
@@ -34,11 +47,16 @@ pub struct Opened {
     pub size: u64,
 }
 
+pub struct Image {
+    pub layers: Vec<Opened>,
+    pub folder: Option<String>,
+}
+
 // Opened before the disk becomes the root, which hides the share.
-pub fn open(share: &Path) -> io::Result<Vec<Opened>> {
-    let list = fs::read(share.join(LIST))?;
-    let layers: Vec<Layer> = serde_json::from_slice(&list)?;
-    layers
+pub fn open(share: &Path) -> io::Result<Image> {
+    let list: List = serde_json::from_slice(&fs::read(share.join(LIST))?)?;
+    let layers = list
+        .layers
         .into_iter()
         .map(|layer| {
             if Path::new(&layer.file).components().count() != 1 {
@@ -48,14 +66,18 @@ pub fn open(share: &Path) -> io::Result<Vec<Opened>> {
             let size = file.metadata()?.len();
             Ok(Opened { layer, file, size })
         })
-        .collect()
+        .collect::<io::Result<_>>()?;
+    Ok(Image {
+        layers,
+        folder: list.folder,
+    })
 }
 
 // `progress` hears how many of the layers' stored bytes have been read.
-pub fn unpack(root: &Path, layers: Vec<Opened>, mut progress: impl FnMut(u64)) -> io::Result<()> {
+pub fn unpack(root: &Path, image: Image, mut progress: impl FnMut(u64)) -> io::Result<()> {
     let mut folders = FolderTimes::default();
     let mut before = 0;
-    for opened in layers {
+    for opened in image.layers {
         let (size, start) = (opened.size, before);
         let stored = Counted {
             inner: opened.file,
@@ -79,7 +101,17 @@ pub fn unpack(root: &Path, layers: Vec<Opened>, mut progress: impl FnMut(u64)) -
         }
         before += size;
     }
-    folders.set()
+    folders.set()?;
+    // As runc makes it at a container's start.
+    if let Some(folder) = image.folder {
+        let folder = inside(folder.as_bytes())?;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o755)
+            .create(root.join(&folder))
+            .map_err(|error| about(&folder.display(), error))?;
+    }
+    Ok(())
 }
 
 fn decoder<'a>(mut stored: BufReader<impl Read + 'a>) -> io::Result<Box<dyn Read + 'a>> {
@@ -88,29 +120,21 @@ fn decoder<'a>(mut stored: BufReader<impl Read + 'a>) -> io::Result<Box<dyn Read
     if start.starts_with(&[0x1f, 0x8b]) {
         return Ok(Box::new(flate2::bufread::MultiGzDecoder::new(stored)));
     }
-    if start.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
-        let decoder = ruzstd::decoding::StreamingDecoder::new(stored).map_err(io::Error::other)?;
-        return Ok(Box::new(decoder));
+    if frames::starts(start) {
+        return Ok(Box::new(frames::Frames::new(stored)));
     }
     Ok(Box::new(stored))
 }
 
 fn apply(root: &Path, content: &mut dyn Read, folders: &mut FolderTimes) -> io::Result<()> {
-    let mut archive = Archive::new(content);
+    let mut records = Records::new(content);
     // A whiteout hides what lower layers have, never what its own layer wrote, in whatever order they come.
     let mut written = HashSet::new();
-    for entry in archive.entries()? {
-        let mut entry = entry?;
-        if matches!(
-            entry.header().entry_type(),
-            EntryType::XGlobalHeader | EntryType::XHeader
-        ) {
-            continue;
-        }
-        let name = inside(&entry.path_bytes())?;
+    while let Some(record) = records.next()? {
+        let name = inside(&record.name)?;
         let Some(base) = name.file_name().map(OsStr::to_owned) else {
             // The root's own entry carries its owner and mode.
-            attributes(&mut entry, root, folders)?;
+            attributes(&record, root, folders)?;
             continue;
         };
         let parent = name.parent().unwrap_or(Path::new(""));
@@ -119,14 +143,19 @@ fn apply(root: &Path, content: &mut dyn Read, folders: &mut FolderTimes) -> io::
             continue;
         }
         if let Some(hidden) = base.as_bytes().strip_prefix(WHITEOUT) {
-            let hidden = parent.join(OsStr::from_bytes(hidden));
-            if hidden != parent && !written.contains(&hidden) {
-                remove(&root.join(hidden))?;
+            let hidden = parent.join(inside(hidden)?);
+            if !written.contains(&hidden) {
+                if hidden != parent {
+                    remove(&root.join(hidden))?;
+                }
+            } else if fs::symlink_metadata(root.join(&hidden)).is_ok_and(|found| found.is_dir()) {
+                clear(root, &hidden, &written)?;
             }
             continue;
         }
         fs::create_dir_all(root.join(parent)).map_err(|error| about(&parent.display(), error))?;
-        write(root, &name, &mut entry, folders).map_err(|error| about(&name.display(), error))?;
+        write(root, &name, &record, &mut records, folders)
+            .map_err(|error| about(&name.display(), error))?;
         for ancestor in name.ancestors().take_while(|path| *path != Path::new("")) {
             written.insert(ancestor.to_path_buf());
         }
@@ -137,46 +166,45 @@ fn apply(root: &Path, content: &mut dyn Read, folders: &mut FolderTimes) -> io::
 fn write(
     root: &Path,
     name: &Path,
-    entry: &mut Entry<'_, impl Read>,
+    record: &Record,
+    content: &mut impl Read,
     folders: &mut FolderTimes,
 ) -> io::Result<()> {
     let path = root.join(name);
-    let kind = entry.header().entry_type();
+    let kind = record.kind;
+    let target = || {
+        record
+            .link
+            .as_deref()
+            .ok_or_else(|| invalid("a link without a target".into()))
+    };
     let found = fs::symlink_metadata(&path).ok();
     if kind == EntryType::Directory && found.as_ref().is_some_and(|found| found.is_dir()) {
-        return attributes(entry, &path, folders);
+        return attributes(record, &path, folders);
     }
     if found.is_some() {
         remove(&path)?;
     }
     match kind {
         EntryType::Directory => fs::DirBuilder::new().mode(0o700).create(&path)?,
-        EntryType::Regular | EntryType::Continuous | EntryType::GNUSparse => {
+        EntryType::Regular | EntryType::Continuous => {
             let mut file = fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .mode(0o600)
                 .open(&path)?;
-            io::copy(entry, &mut file)?;
+            io::copy(content, &mut file)?;
         }
         EntryType::Symlink => {
-            let target = entry
-                .link_name_bytes()
-                .ok_or_else(|| invalid("a link without a target".into()))?;
-            symlink(OsStr::from_bytes(&target), &path)?;
+            symlink(OsStr::from_bytes(target()?), &path)?;
         }
         EntryType::Link => {
-            let target = entry
-                .link_name_bytes()
-                .ok_or_else(|| invalid("a link without a target".into()))?;
             // It shares its target's owner, mode and attributes.
-            return fs::hard_link(root.join(inside(&target)?), &path);
+            return fs::hard_link(root.join(inside(target()?)?), &path);
         }
         EntryType::Fifo => node(&path, libc::S_IFIFO, 0)?,
         EntryType::Char | EntryType::Block => {
-            let header = entry.header();
-            let major = header.device_major()?.unwrap_or_default();
-            let minor = header.device_minor()?.unwrap_or_default();
+            let (major, minor) = record.device;
             let format = if kind == EntryType::Char {
                 libc::S_IFCHR
             } else {
@@ -186,47 +214,31 @@ fn write(
         }
         _ => return Err(invalid(format!("an entry of type {kind:?}"))),
     }
-    attributes(entry, &path, folders)
+    attributes(record, &path, folders)
 }
 
 // The owner first: a change of owner drops set-user-ID and file capabilities.
-fn attributes(
-    entry: &mut Entry<'_, impl Read>,
-    path: &Path,
-    folders: &mut FolderTimes,
-) -> io::Result<()> {
-    let header = entry.header();
-    let kind = header.entry_type();
-    let (owner, group) = (number(header.uid()?)?, number(header.gid()?)?);
-    let (mode, modified) = (header.mode()?, header.mtime()? as i64);
-    let mut modified = (modified, 0);
-    let mut extended = Vec::new();
-    if let Some(records) = entry.pax_extensions()? {
-        for record in records {
-            let record = record?;
-            let key = record.key().map_err(io::Error::other)?;
-            if let Some(name) = key.strip_prefix(XATTR) {
-                extended.push((name.to_owned(), record.value_bytes().to_vec()));
-            } else if key == "mtime" {
-                modified = time(record.value().map_err(io::Error::other)?).unwrap_or(modified);
-            }
-        }
-    }
+fn attributes(record: &Record, path: &Path, folders: &mut FolderTimes) -> io::Result<()> {
+    let (owner, group) = (number(record.owner)?, number(record.group)?);
     let name = c_string(path)?;
     // SAFETY: the name is a string that outlives the calls.
     check(unsafe { libc::lchown(name.as_ptr(), owner, group) })?;
-    if kind != EntryType::Symlink {
+    if record.kind != EntryType::Symlink {
         // SAFETY: as above.
-        check(unsafe { libc::chmod(name.as_ptr(), (mode & 0o7777) as libc::mode_t) })?;
+        check(unsafe { libc::chmod(name.as_ptr(), (record.mode & 0o7777) as libc::mode_t) })?;
     }
-    for (key, value) in extended {
-        set_attribute(&name, &key, &value)?;
+    for (key, value) in &record.extended {
+        match set_attribute(&name, key, value) {
+            // One for another system, such as `com.apple.provenance`.
+            Err(error) if error.raw_os_error() == Some(libc::EOPNOTSUPP) => {}
+            result => result?,
+        }
     }
-    if kind == EntryType::Directory {
-        folders.0.push((path.to_path_buf(), modified));
+    if record.kind == EntryType::Directory {
+        folders.0.push((path.to_path_buf(), record.modified));
         return Ok(());
     }
-    set_modified(&name, modified)
+    set_modified(&name, record.modified)
 }
 
 // Set once every layer is written: each file written into a folder changes the folder's time.
@@ -336,7 +348,7 @@ fn set_modified(name: &CString, (seconds, nanoseconds): (i64, i64)) -> io::Resul
 }
 
 #[cfg(target_os = "linux")]
-fn set_attribute(path: &CString, key: &str, value: &[u8]) -> io::Result<()> {
+fn set_attribute(path: &CString, key: &[u8], value: &[u8]) -> io::Result<()> {
     let key = CString::new(key)?;
     // SAFETY: both strings and the value outlive the call.
     check(unsafe {
@@ -351,7 +363,7 @@ fn set_attribute(path: &CString, key: &str, value: &[u8]) -> io::Result<()> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn set_attribute(_path: &CString, _key: &str, _value: &[u8]) -> io::Result<()> {
+fn set_attribute(_path: &CString, _key: &[u8], _value: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
@@ -457,6 +469,7 @@ mod tests {
                 let digest = hex(&Sha256::digest(tar));
                 list.push(serde_json::json!({"file": file, "diffId": format!("sha256:{digest}")}));
             }
+            let list = serde_json::json!({"layers": list, "folder": "/srv/app"});
             fs::write(self.0.join(LIST), serde_json::to_vec(&list)?)?;
             let mut heard = 0;
             unpack(&self.root(), open(&self.0)?, |read| heard = read)?;
@@ -549,6 +562,36 @@ mod tests {
     }
 
     #[test]
+    fn a_whiteout_hides_a_folder_its_own_layer_writes_to() {
+        for upper in [["a/new", "a/b/new", ".wh.a"], [".wh.a", "a/new", "a/b/new"]] {
+            let folder = Folder::new();
+            let lower = layer(&[("a/", ""), ("a/old", "1"), ("a/b/", ""), ("a/b/old", "1")]);
+            folder
+                .unpack(&[lower, layer(&upper.map(|name| (name, "")))])
+                .unwrap();
+            assert_eq!(folder.names("a"), ["b", "new"]);
+            assert_eq!(folder.names("a/b"), ["new"]);
+        }
+    }
+
+    #[test]
+    fn a_whiteout_never_names_the_folder_above() {
+        let folder = Folder::new();
+        let lower = layer(&[("a/", ""), ("a/kept", "1")]);
+        let error = folder.unpack(&[lower, layer(&[("a/.wh...", "")])]);
+        assert!(error.is_err());
+        assert_eq!(folder.names("a"), ["kept"]);
+    }
+
+    #[test]
+    fn the_folder_programs_start_in_is_made() {
+        let folder = Folder::new();
+        folder.unpack(&[layer(&[("srv/", "")])]).unwrap();
+        let made = fs::metadata(folder.root().join("srv/app")).unwrap();
+        assert!(made.is_dir());
+    }
+
+    #[test]
     fn an_opaque_folder_keeps_its_own_layers_files() {
         let folder = Folder::new();
         let lower = layer(&[("a/", ""), ("a/old", "1"), ("a/b/", ""), ("a/b/old", "1")]);
@@ -589,7 +632,7 @@ mod tests {
         let folder = Folder::new();
         folder.unpack(&[layer(&[("a", "1")])]).unwrap();
         let list = format!(
-            r#"[{{"file":"layer0","diffId":"sha256:{}"}}]"#,
+            r#"{{"layers":[{{"file":"layer0","diffId":"sha256:{}"}}]}}"#,
             "0".repeat(64)
         );
         fs::write(folder.0.join(LIST), list).unwrap();

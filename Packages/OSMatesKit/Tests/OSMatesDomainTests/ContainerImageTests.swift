@@ -85,6 +85,8 @@ import Testing
         (manifest(layers: 128), config(layers: 128)),
         (manifest(type: "application/vnd.osmates.machine.chunk"), config()),
         (manifest(size: .max), config()),
+        (manifest(layers: 1, size: 5_000_000_000_000_000_000), config(layers: 1)),
+        (manifest(size: ContainerImageFormat.largestImage / 2 + 1), config()),
         (manifest(), Data("{}".utf8)),
     ])
     func aManifestThatDoesNotFitItsConfigIsRefused(manifest: OCIManifest, config: Data) {
@@ -107,12 +109,13 @@ import Testing
     }
 
     @Test func theGuestReadsTheLayersLowestFirst() throws {
-        let image = try ContainerImage(manifest: Self.manifest(), config: Self.config())
+        let image = try ContainerImage(
+            manifest: Self.manifest(), config: Self.config(execution: #"{"WorkingDir":"/srv"}"#))
         let text = String(decoding: try JSONEncoder.sorted().encode(ContainerLayerList(image)), as: UTF8.self)
         let entries = zip([0, 1], [100, 101]).map { stored, diff in
             #"{"diffId":"\#(Self.digest(UInt8(diff)))","file":"\#(Self.digest(UInt8(stored)).hex)"}"#
         }
-        #expect(text == "[\(entries.joined(separator: ","))]")
+        #expect(text == #"{"folder":"\/srv","layers":[\#(entries.joined(separator: ","))]}"#)
     }
 
     @Test func aProgramTakesTheImagesDefaultsWhereItsRequestNamesNone() {

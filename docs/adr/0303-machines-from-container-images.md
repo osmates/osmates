@@ -38,8 +38,8 @@ date: 2027-01-02
    starts it once with an empty ext4 disk, the layers in a read-only share and no network. `osmates-agent init` writes
    the layers to the disk in order, checks each against the config's `diff_ids`, and turns the machine off, as
    ADR-0162's seal does. The result is a template of the library, named by its reference and digest, and the layers are
-   deleted. A sandbox is its clone. So nothing on the Mac reads what is inside a layer, and Linux itself makes the
-   owners, links and attributes the image asks for.
+   deleted. A sandbox is its clone, and never a clone of a template another registry names as the image's. So nothing
+   on the Mac reads what is inside a layer, and Linux itself makes the owners, links and attributes the image asks for.
 3. **The kernel.** One kernel for all of them: kernel.org's long-term release with its drivers built in and no
    modules, which <https://github.com/osmates/linux> builds on GitHub with the empty disk beside it. Each release there
    has the source, the configuration and a build attestation. The app carries the two files as it carries U-Boot, pinned
@@ -50,8 +50,10 @@ date: 2027-01-02
    and reaps what is orphaned. So the
    image's files stay as pulled, and an update of OSMates updates the agent of every container machine at its next
    start.
-5. **The image's config.** Its environment, user and folder are the defaults of a program run without its own. Its
-   entrypoint and command start nothing by themselves: a sandbox waits for work.
+5. **The image's config.** Its environment, user and folder are the defaults of a program run without its own, and a
+   workspace goes into that folder as that user. The folder is made where no layer has it. Its entrypoint and command
+   start nothing by themselves: a sandbox waits for work. The disk has no partition, so the agent has the kernel grow
+   its file system, without a tool of the image's.
 6. **Names.** `osmates run --image <reference> -- <program>` and `vm_run` with `image` run in a throwaway one.
    `osmates vm clone <name> --image <reference> --preset agent-sandbox` and `vm_clone` make one that stays until it is
    stopped. A reference without a registry is Docker Hub's, as Docker reads it.
@@ -60,7 +62,8 @@ date: 2027-01-02
    creation's record, which is a file, never has it.
 8. **Agents.** Pulling an image is a download the person allows as they allow a new machine, without a login, so an
    agent pulls public images only. It may run a private image once the person's own command made its template. What an
-   agent makes from an image is an agent sandbox.
+   agent makes from an image is an agent sandbox, whose network is never wider than the preset's, also while the image
+   has no template.
 
 ## Consequences
 

@@ -195,6 +195,11 @@ import Testing
             EgressEdit.replace(EgressPolicy(mode: .allowlist, rules: [try EgressRule("example.com")])).narrows(
                 Self.current))
         #expect(!EgressEdit.replace(.open).narrows(Self.current))
+        // A preset's rule is let out by the preset.
+        let preset = EgressPolicy(mode: .allowlist, rules: [try EgressRule("preset:github")])
+        let one = EgressPolicy(mode: .allowlist, rules: [try EgressRule("github.com")])
+        #expect(EgressEdit.replace(one).narrows(preset))
+        #expect(!EgressEdit.replace(preset).narrows(one))
         // Rules added while Open stays would apply once the person picks an allowlist.
         #expect(!EgressEdit.allow([try EgressRule("x.example")]).narrows(.open))
         #expect(!EgressEdit.replace(EgressPolicy(mode: .open, rules: [try EgressRule("x.example")])).narrows(.open))

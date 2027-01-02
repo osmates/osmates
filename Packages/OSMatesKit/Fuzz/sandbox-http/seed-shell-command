@@ -1,0 +1,1 @@
+{"kind":"exec","shellCommand":"echo hi","stdin":"closed","keepLogs":"on_exit_ttl"}
